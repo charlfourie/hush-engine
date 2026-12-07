@@ -1,0 +1,44 @@
+// A stand-in for the Web Audio API, just enough to run the engine headless in Node.
+// Time only moves when the test moves it, so runs are exactly repeatable.
+
+function param(value = 0) {
+  const p = { value, events: [] };
+  for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'cancelScheduledValues']) {
+    p[m] = (...args) => { p.events.push([m, ...args]); if (m === 'setValueAtTime' || m === 'setTargetAtTime') p.value = args[0]; return p; };
+  }
+  return p;
+}
+
+function node(ctx, kind) {
+  const n = {
+    kind, connections: [],
+    connect(dest) { n.connections.push(dest); ctx.stats.connects++; return dest; },
+    disconnect() { n.connections = []; },
+    start() { ctx.stats.started++; }, stop() { ctx.stats.stopped++; },
+  };
+  for (const k of ['gain', 'frequency', 'detune', 'Q', 'pan', 'delayTime', 'threshold', 'ratio', 'attack', 'release']) n[k] = param(k === 'gain' ? 1 : 0);
+  return n;
+}
+
+export class MockAudioContext {
+  constructor({ sampleRate = 4000 } = {}) {
+    this.sampleRate = sampleRate; this.currentTime = 0; this.state = 'running';
+    this.stats = { connects: 0, started: 0, stopped: 0, created: {} };
+    this.destination = node(this, 'destination');
+    const make = (kind) => () => { this.stats.created[kind] = (this.stats.created[kind] || 0) + 1; return node(this, kind); };
+    for (const k of ['Gain', 'BiquadFilter', 'DynamicsCompressor', 'Convolver', 'Delay', 'ChannelMerger', 'Oscillator', 'BufferSource', 'StereoPanner', 'Analyser']) this[`create${k}`] = make(k);
+  }
+  createBuffer(channels, length) {
+    const data = Array.from({ length: channels }, () => new Float32Array(length));
+    return { length, numberOfChannels: channels, getChannelData: (c) => data[c] };
+  }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  suspend() { this.state = 'suspended'; return Promise.resolve(); }
+  close() { this.state = 'closed'; return Promise.resolve(); }
+}
+
+// Run an engine for `seconds`, driving update() four times a second.
+export function advance(ctx, engine, seconds) {
+  const end = ctx.currentTime + seconds;
+  while (ctx.currentTime < end - 1e-9) { ctx.currentTime = +(ctx.currentTime + 0.25).toFixed(6); engine.update(); }
+}

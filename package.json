@@ -1,0 +1,45 @@
+{
+  "name": "hush-engine",
+  "version": "0.1.0",
+  "description": "Generative ambient music for the browser and games. Nothing pre-recorded, never loops; every place sounds like itself.",
+  "keywords": [
+    "generative music",
+    "ambient",
+    "web audio",
+    "procedural audio",
+    "game audio",
+    "adaptive music",
+    "synthesizer"
+  ],
+  "homepage": "https://github.com/charlfourie/hush-engine#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/charlfourie/hush-engine.git"
+  },
+  "bugs": "https://github.com/charlfourie/hush-engine/issues",
+  "author": "Charl Fourie (https://charl.space)",
+  "license": "MIT",
+  "main": "./dist/hush.js",
+  "module": "./dist/hush.mjs",
+  "types": "./hush.d.ts",
+  "exports": {
+    ".": {
+      "types": "./hush.d.ts",
+      "import": "./dist/hush.mjs",
+      "require": "./dist/hush.js"
+    }
+  },
+  "files": [
+    "dist",
+    "hush.d.ts",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node --test test/*.test.mjs",
+    "prepublishOnly": "npm test"
+  }
+}

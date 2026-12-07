@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hush Engine: generative ambient music for the browser and games</title>
+<meta name="description" content="A generative ambient music engine for the browser and games. Nothing pre-recorded, never loops. Move the sliders and hear key, mode and tempo change the way a musician would change them.">
+<meta property="og:title" content="Hush Engine">
+<meta property="og:description" content="Generative ambient music for the browser and games. Move the sliders and hear it change.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1216'/%3E%3Cpath d='M5 17 Q 9 9 13 17 T 21 17 T 27 15' fill='none' stroke='%23c9b8ff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0f1216; --surface: #161a20; --line: #262c35; --fg: #e6e8ec; --muted: #8d95a3; --accent: #c9b8ff; --accent-2: #8fd3c7;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--sans); }
+.wrap { max-width: 52rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; display: grid; gap: 2.75rem; }
+.label { font: 0.8125rem var(--mono); letter-spacing: 0.04em; color: var(--muted); text-transform: lowercase; }
+h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; margin: 0.25rem 0 0.75rem; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font: 500 0.8125rem var(--mono); letter-spacing: 0.04em; margin: 0 0 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); color: var(--muted); }
+p { margin: 0 0 0.75rem; } .lede { color: var(--muted); font-size: 1.0625rem; max-width: 40rem; }
+.lede strong, p strong { color: var(--fg); font-weight: 500; }
+a { color: var(--fg); text-decoration-color: var(--accent); text-underline-offset: 4px; }
+code, pre { font-family: var(--mono); font-size: 0.875rem; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.125rem; overflow-x: auto; line-height: 1.55; margin: 0 0 0.75rem; }
+button { font: inherit; }
+.player { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem; display: grid; gap: 1.25rem; }
+.top { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1rem; }
+.play { width: 3.5rem; height: 3.5rem; border-radius: 50%; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; display: grid; place-items: center; }
+.play:hover, .play[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.play svg { width: 1.25rem; height: 1.25rem; }
+.now { display: grid; gap: 0.125rem; min-width: 0; }
+.now strong { font-weight: 500; font-size: 1.125rem; }
+.now .moving { color: var(--accent-2); }
+.stage { display: grid; grid-template-columns: 220px 1fr; gap: 1.25rem; align-items: center; }
+@media (max-width: 640px) { .stage { grid-template-columns: 1fr; } .wheel { max-width: 240px; margin: 0 auto; } }
+.wheel { width: 100%; height: auto; display: block; }
+.wheel .k { cursor: pointer; }
+.wheel .k circle { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; transition: fill .4s, stroke .4s; }
+.wheel .k text { fill: var(--muted); font: 12px var(--mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.wheel .k.target circle { stroke: var(--accent-2); stroke-dasharray: 3 3; }
+.wheel .k.path circle { stroke: color-mix(in srgb, var(--accent-2) 60%, transparent); }
+.wheel .k.cur circle { fill: var(--accent); stroke: var(--accent); }
+.wheel .k.cur text { fill: var(--bg); font-weight: 600; }
+.wheel .k:hover circle { stroke: var(--accent); }
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.75rem; }
+.readout div { display: grid; gap: 0.125rem; }
+.readout dd { margin: 0; font: 500 1rem var(--mono); }
+.readout dt { font: 0.75rem var(--mono); color: var(--muted); }
+canvas { width: 100%; height: 80px; display: block; border-radius: 8px; background: #0b0e12; margin-top: 0.75rem; }
+.row { display: grid; gap: 0.5rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip { font: 0.875rem var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.375rem 0.875rem; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.125rem 1.75rem; }
+.slider { display: grid; gap: 0.25rem; }
+.slider .head { display: flex; justify-content: space-between; gap: 1rem; }
+.slider .val { font: 0.8125rem var(--mono); color: var(--fg); }
+.slider .ends { display: flex; justify-content: space-between; font: 0.75rem var(--mono); color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+details { border-top: 1px solid var(--line); padding-top: 1rem; }
+summary { cursor: pointer; font: 0.8125rem var(--mono); color: var(--muted); }
+details .controls { margin-top: 1rem; }
+.note { font-size: 0.875rem; color: var(--muted); }
+.theory { display: grid; gap: 0; }
+.theory div { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.theory dt { font: 0.8125rem var(--mono); color: var(--accent); }
+.theory dd { margin: 0; font-size: 0.9375rem; }
+@media (max-width: 560px) { .theory div { grid-template-columns: 1fr; gap: 0.25rem; } }
+footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+@media (prefers-reduced-motion: reduce) { canvas { display: none; } .wheel .k circle { transition: none; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <span class="label">open source · web audio · mit</span>
+    <h1>Hush Engine</h1>
+    <p class="lede">Generative ambient music for the browser and for games. <strong>Nothing is pre-recorded and it never loops.</strong> Move the sliders and the music follows the way a musician would: <strong>key changes one note at a time, tempo eases in, nothing jumps</strong>.</p>
+  </header>
+
+  <section class="player" aria-label="Playground">
+    <div class="top">
+      <button class="play" id="play" type="button" aria-pressed="false" aria-label="Play">
+        <svg id="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg>
+      </button>
+      <div class="now" aria-live="polite">
+        <span class="label" id="status">press play · headphones help</span>
+        <strong id="desc">D Dorian</strong>
+      </div>
+    </div>
+
+    <div class="stage">
+      <svg class="wheel" id="wheel" viewBox="0 0 220 220" role="group" aria-label="Circle of fifths: pick a key. Neighbouring keys share all but one note."></svg>
+      <div>
+        <dl class="readout">
+          <div><dt>tempo</dt><dd id="r-tempo">50 bpm</dd></div>
+          <div><dt>section</dt><dd id="r-section">–</dd></div>
+          <div><dt>bar</dt><dd id="r-bar">–</dd></div>
+          <div><dt>chord</dt><dd id="r-chord">–</dd></div>
+        </dl>
+        <canvas id="scope" aria-hidden="true"></canvas>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">start from a place</span>
+      <div class="chips" id="places" role="group" aria-label="Places"></div>
+    </div>
+
+    <div class="row">
+      <span class="label">mode · brightest to darkest</span>
+      <div class="chips" id="modes" role="group" aria-label="Mode"></div>
+    </div>
+
+    <div class="controls">
+      <label class="slider"><span class="head"><span class="label">key · around the circle</span><span class="val" id="v-key"></span></span>
+        <input type="range" id="key" min="0" max="11" step="1" value="2">
+        <span class="ends"><span>C</span><span>F</span></span></label>
+      <label class="slider"><span class="head"><span class="label">tempo</span><span class="val" id="v-tempo"></span></span>
+        <input type="range" id="tempo" min="30" max="120" step="1" value="50">
+        <span class="ends"><span>slow</span><span>lively</span></span></label>
+      <label class="slider"><span class="head"><span class="label">light</span><span class="val" id="v-bright"></span></span>
+        <input type="range" id="bright" min="0" max="100" value="45">
+        <span class="ends"><span>muffled</span><span>glassy</span></span></label>
+      <label class="slider"><span class="head"><span class="label">activity</span><span class="val" id="v-density"></span></span>
+        <input type="range" id="density" min="0" max="100" value="30">
+        <span class="ends"><span>sparse</span><span>busy</span></span></label>
+      <label class="slider"><span class="head"><span class="label">wind</span><span class="val" id="v-noise"></span></span>
+        <input type="range" id="noise" min="0" max="100" value="30">
+        <span class="ends"><span>still</span><span>gusty</span></span></label>
+      <label class="slider"><span class="head"><span class="label">space</span><span class="val" id="v-space"></span></span>
+        <input type="range" id="space" min="0" max="100" value="85">
+        <span class="ends"><span>close</span><span>vast</span></span></label>
+      <label class="slider"><span class="head"><span class="label">volume</span><span class="val" id="v-vol"></span></span>
+        <input type="range" id="vol" min="0" max="100" value="50">
+        <span class="ends"><span>quiet</span><span>full</span></span></label>
+    </div>
+
+    <details>
+      <summary>layers and scene</summary>
+      <div class="controls" id="mix"></div>
+      <div class="row" style="margin-top:1rem">
+        <span class="label">scene</span>
+        <div class="chips">
+          <button class="chip" id="motion" type="button" aria-pressed="false">in motion</button>
+          <button class="chip" id="near" type="button" aria-pressed="false">up close</button>
+        </div>
+      </div>
+    </details>
+    <p class="note">Changes wait half a second for you to stop dragging, then move off. A key or mode change walks one note at a time, about every three seconds, and the circle shows the route.</p>
+  </section>
+
+  <section aria-labelledby="theory-h">
+    <h2 id="theory-h">the music theory inside</h2>
+    <dl class="theory">
+      <div><dt>scales &amp; keys</dt><dd>Every note comes from the current scale, built on a home note. Seven calm modes, from bright Lydian down to dark Aeolian, plus two pentatonics, or your own scale.</dd></div>
+      <div><dt>key changes</dt><dd>The engine finds the shortest route around the circle of fifths and along the ladder of modes, so <strong>each step changes one note</strong>. Pad notes that stop fitting fade out instead of clashing, and the arrival is confirmed with the home chord.</dd></div>
+      <div><dt>chords &amp; harmony</dt><dd>Pad chords are stacked thirds on a scale degree. Home (the tonic) is where the music rests; the subdominant, relative and dominant lead away, and mostly return.</dd></div>
+      <div><dt>melody</dt><dd>Bells play short motifs of three to five notes: mostly steps, sometimes a leap, rising and then falling back. The drone holds the home note underneath.</dd></div>
+      <div><dt>rhythm &amp; meter</dt><dd>Bars of four beats, phrases of two bars. Notes sit on the beat grid, and tempo eases in a few percent per beat. The echoes are timed to the beat, and cross-fade when it changes.</dd></div>
+      <div><dt>tension &amp; resolution</dt><dd>Phrases come in pairs. A question ends on a tone of the current chord, often away from home; the answer comes home to the tonic chord.</dd></div>
+      <div><dt>repetition &amp; contrast</dt><dd>Each section restates its motif, varied by moving it up or down the scale and leaving notes out. New sections bring new motifs.</dd></div>
+      <div><dt>form</dt><dd>Sections of eight phrases follow a rondo: A A B A C A. A always comes back.</dd></div>
+      <div><dt>texture, dynamics &amp; timbre</dt><dd>Six layers (drone, pad, bells, wind, motion, blips) through one shared reverb. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Light sets the timbre, from muffled to glassy.</dd></div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="use-h">
+    <h2 id="use-h">use it in your game</h2>
+    <p>One file, no dependencies. <code>npm install hush-engine</code>, or drop in <a href="dist/hush.js"><code>dist/hush.js</code></a>.</p>
+<pre><code>import { create } from 'hush-engine';
+
+const hush = create({
+  seed: 1234,
+  places: {
+    harbour: { name: 'Harbour', root: 'D', mode: 'dorian',  bright: 0.45, density: 0.3 },
+    deepsea: { name: 'Deep sea', root: 'E', mode: 'aeolian', bright: 0.3,  density: 0.2, tempo: 42 },
+  },
+  context: game.audioContext,      // optional: play inside your own mixer
+  destination: game.musicBus,
+});
+startButton.onclick = () =&gt; hush.start();                       // after a user gesture
+hush.setScene({ place: 'deepsea', tint: -0.3, motion: true });   // cheap to call every frame
+hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visuals to the music</code></pre>
+    <p class="note">The same seed and the same calls give the same music, so a saved game sounds the same when it loads. Full API in the <a href="https://github.com/charlfourie/hush-engine#readme">README</a>.</p>
+  </section>
+
+  <footer>
+    <span>Made by <a href="https://charl.space/games/">Charl Fourie</a>. It started as the soundtrack for The Charted Dark.</span>
+    <a href="https://github.com/charlfourie/hush-engine">Source on GitHub</a>
+  </footer>
+</main>
+
+<script src="dist/hush.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const H = window.HushEngine;
+  const FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
+  const NAMES = H.NOTE_NAMES;
+  const MODES = [['lydian', 'Lydian'], ['ionian', 'major'], ['mixolydian', 'Mixolydian'], ['dorian', 'Dorian'], ['aeolian', 'Aeolian'], ['majpenta', 'major penta'], ['minpenta', 'minor penta']];
+  const PLACES = H.PRESETS.hush;
+  const ROMAN = ['home', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
+  let ui = { place: 'harbour', key: 2, mode: 'dorian' };
+
+  const hush = H.create({ seed: 0xC0FFEE, places: PLACES, place: 'harbour', volume: 0.5 });
+
+  // ---------- circle of fifths ----------
+  const wheel = $('wheel'), NS = 'http://www.w3.org/2000/svg';
+  const nodes = FIFTHS.map((root, i) => {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2, x = 110 + Math.cos(a) * 86, y = 110 + Math.sin(a) * 86;
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'k'); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
+    g.setAttribute('aria-label', 'Key of ' + NAMES[root]);
+    const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 15);
+    const t = document.createElementNS(NS, 'text'); t.setAttribute('x', x); t.setAttribute('y', y); t.textContent = NAMES[root];
+    g.append(c, t); wheel.appendChild(g);
+    const pick = () => { $('key').value = i; setKey(i); };
+    g.addEventListener('click', pick); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    return { root, g };
+  });
+  const centre = document.createElementNS(NS, 'text');
+  centre.setAttribute('x', 110); centre.setAttribute('y', 110); centre.setAttribute('text-anchor', 'middle'); centre.setAttribute('dominant-baseline', 'central');
+  centre.setAttribute('fill', 'var(--muted)'); centre.setAttribute('font-family', 'var(--mono)'); centre.setAttribute('font-size', '11');
+  wheel.appendChild(centre);
+
+  function paintWheel() {
+    const s = hush.state, cur = NAMES.indexOf(s.key), tgt = NAMES.indexOf(s.target.key);
+    // the route's keys, if moving: walk the fifths the short way round
+    const path = new Set();
+    if (cur !== tgt) {
+      const a = FIFTHS.indexOf(cur), b = FIFTHS.indexOf(tgt), d = ((b - a + 12) % 12) <= 6 ? 1 : -1;
+      for (let i = a; i !== b; i = (i + d + 12) % 12) path.add(FIFTHS[i]);
+    }
+    nodes.forEach(({ root, g }) => g.setAttribute('class', 'k' + (root === cur ? ' cur' : root === tgt ? ' target' : path.has(root) ? ' path' : '')));
+    centre.textContent = s.mode;
+  }
+
+  // ---------- controls ----------
+  const placeBox = $('places');
+  Object.entries(PLACES).forEach(([id, p]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.place = id; b.textContent = p.name;
+    b.addEventListener('click', () => usePlace(id)); placeBox.appendChild(b);
+  });
+  const modeBox = $('modes');
+  MODES.forEach(([id, label]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.mode = id; b.textContent = label;
+    b.addEventListener('click', () => { ui.mode = id; hush.setMood({ mode: id }); pressed(); status(); });
+    modeBox.appendChild(b);
+  });
+  function pressed() {
+    placeBox.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.place === ui.place)));
+    modeBox.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === ui.mode)));
+  }
+  const sliders = {
+    tempo: (v) => v + ' bpm', bright: (v) => v + '%', density: (v) => v + '%', noise: (v) => v + '%', space: (v) => v + '%', vol: (v) => v + '%',
+  };
+  function label(id) { if (id === 'key') $('v-key').textContent = NAMES[FIFTHS[+$('key').value]]; else $('v-' + id).textContent = sliders[id]($(id).value); }
+  function setKey(i) { ui.key = FIFTHS[i]; label('key'); hush.setMood({ key: ui.key }); status(); }
+  $('key').addEventListener('input', (e) => setKey(+e.target.value));
+  ['tempo', 'bright', 'density', 'noise', 'space'].forEach((id) => $(id).addEventListener('input', (e) => {
+    label(id); hush.setMood({ [id]: id === 'tempo' ? +e.target.value : e.target.value / 100 }); status();
+  }));
+  $('vol').addEventListener('input', (e) => { label('vol'); hush.setVolume(e.target.value / 100); });
+
+  // A place resets every slider to that place's character.
+  function usePlace(id) {
+    const p = hush.places[id];
+    ui.place = id; ui.key = p.root; ui.mode = p.mode;
+    hush.clearMood(); hush.setScene({ place: id });
+    $('key').value = FIFTHS.indexOf(p.root);
+    $('tempo').value = p.tempo; $('bright').value = Math.round(p.bright * 100); $('density').value = Math.round(p.density * 100);
+    $('noise').value = Math.round(p.noise * 100); $('space').value = Math.round(p.space * 100);
+    ['key', 'tempo', 'bright', 'density', 'noise', 'space'].forEach(label);
+    pressed(); status();
+  }
+
+  const mixBox = $('mix');
+  H.LAYERS.forEach((k) => {
+    const l = document.createElement('label'); l.className = 'slider';
+    l.innerHTML = '<span class="head"><span class="label">' + k + '</span><span class="val">100%</span></span><input type="range" min="0" max="200" value="100"><span class="ends"><span>off</span><span>double</span></span>';
+    const input = l.querySelector('input'), val = l.querySelector('.val');
+    input.addEventListener('input', () => { val.textContent = input.value + '%'; hush.setMix({ [k]: input.value / 100 }); });
+    mixBox.appendChild(l);
+  });
+  ['motion', 'near'].forEach((k) => $(k).addEventListener('click', (e) => {
+    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(on)); hush.setScene({ [k]: on });
+  }));
+
+  // ---------- readout ----------
+  function status() {
+    const s = hush.state;
+    $('desc').textContent = s.key + ' ' + s.mode;
+    const st = $('status');
+    if (!hush.playing) { st.textContent = 'press play · headphones help'; st.className = 'label'; }
+    else if (s.waiting) { st.textContent = 'listening for you to finish…'; st.className = 'label moving'; }
+    else if (s.stepsToGo) { st.textContent = 'moving to ' + s.target.key + ' ' + s.target.mode + ' · ' + s.stepsToGo + ' step' + (s.stepsToGo === 1 ? '' : 's') + ' to go'; st.className = 'label moving'; }
+    else if (s.tempo !== s.target.tempo) { st.textContent = 'easing to ' + s.target.tempo + ' bpm'; st.className = 'label moving'; }
+    else { st.textContent = 'now playing'; st.className = 'label'; }
+    $('r-tempo').textContent = s.tempo + ' bpm';
+    $('r-section').textContent = hush.playing ? s.section : '–';
+    $('r-bar').textContent = hush.playing ? s.bar : '–';
+    $('r-chord').textContent = hush.playing ? (ROMAN[s.chord] || s.chord) : '–';
+    paintWheel();
+  }
+  setInterval(status, 300);
+
+  $('play').addEventListener('click', () => {
+    try {
+      if (hush.playing) hush.stop(); else hush.start();
+      const on = hush.playing;
+      $('play').setAttribute('aria-pressed', String(on));
+      $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+      $('icon').innerHTML = on ? '<path d="M5 3.5h3.5v13H5zM11.5 3.5H15v13h-3.5z"/>' : '<path d="M6 3.5v13l11-6.5z"/>';
+      status(); if (on) draw();
+    } catch (e) { $('status').textContent = 'this browser has no web audio'; $('play').disabled = true; }
+  });
+
+  // A slow oscilloscope of the output.
+  const cv = $('scope'), g = cv.getContext('2d');
+  let raf = 0;
+  function draw() {
+    cancelAnimationFrame(raf);
+    const an = hush.analyser(), dpr = window.devicePixelRatio || 1;
+    cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr;
+    const buf = an ? new Float32Array(an.fftSize) : null;
+    (function frame() {
+      g.fillStyle = 'rgba(11,14,18,0.35)'; g.fillRect(0, 0, cv.width, cv.height);
+      if (an && hush.playing) {
+        an.getFloatTimeDomainData(buf);
+        g.strokeStyle = '#c9b8ff'; g.lineWidth = 1.5 * dpr; g.beginPath();
+        for (let i = 0; i < buf.length; i++) { const x = (i / (buf.length - 1)) * cv.width, y = cv.height / 2 + buf[i] * cv.height * 1.6; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke();
+      }
+      raf = requestAnimationFrame(frame);
+    })();
+  }
+
+  usePlace('harbour'); label('vol');
+})();
+</script>
+</body>
+</html>
