@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 · 7 December 2026
+
+Hours, not minutes: Eno's toolkit, and music that doesn't wear thin.
+
+- **Tape loops**, after *Music for Airports*: a new `loops` layer of a few home-chord notes, each repeating on its own loop length, chosen from the seed so no two are in a simple ratio (they almost never line up). `loops` on places, moods and styles; `loopLengths` and `setLoopLengths()`; a `loops` getter and a `loop` event. They follow key changes, keep their phase while silent, and share the voice budget.
+- **Drift** (`drift`, default 0.3; `setDrift()`): after each full form, motifs move on a little (a note steps, a note moves beat, now and then a motif is retired). Over three simulated hours, the share of third-hour phrase shapes already heard in the first half hour falls from about 90% to 4–33%, depending on the place. Leitmotifs never drift. A `drift` event.
+- **Breath** (`breath`): now and then a whole section rests; the pads fall back while the drone, wind and loops carry on. `section` and `phrase` events say `rest`; `state.resting`.
+- **Polymeter** (`cycle`: 5–15 eighth notes): the melody's cell runs against the 16-step phrase.
+- **Free echoes** (`echoes: 'free'`): long, dark tape echoes off the beat, cross-faded to and from the beat-timed ones. Delay lines now go up to 12 s.
+- **Tape treatments**: reversed swells into new chords (style `reverse`, on in `tape` and `airports`, with a `swell` event) and half-speed loop notes (style `slow`).
+- **New style `airports`** (recorded piano on tape loops, free echoes, a faint organ) and **new places** `terminal` (airports, with breath) and `tidepool` (kalimba in a 7-step cycle).
+- **`longestRepeat(seq)`**, exported, and `npm run report:repetition`, which measures how repetitive the music gets over simulated hours.
+- **Learn page** (`learn.html`): eight playable lessons, from Eno's loops to drift measured live in the browser. The playground gets an "Eno's toolkit" panel.
+- **Compatibility:** every new feature has its own random stream. With `drift: 0` a seed gives exactly the notes 0.4 gave, checked against a recorded fixture; with the default drift, the music is the same until the first full form has gone by.
+- Tests: 42 (from 31), including loops never in a simple ratio, Eno's lengths not lining up where 3·4·6 do, drift measured over two hours, rests, polymeter, free echoes and treatments never changing the notes. Every style, `airports` included, matched to the same loudness in the browser render.
+
 ## 0.4.0 · 7 December 2026
 
 Reacting to the game.

@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="canonical" href="https://hush.charl.space/learn.html">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn generative music · Hush Engine</title>
+<meta name="description" content="Eight short, playable lessons in how generative ambient music works: Eno's tape loops, rules instead of notes, modes, question and answer, key changes, music that follows a game, and keeping it fresh for hours.">
+<meta property="og:title" content="Learn generative music · Hush Engine">
+<meta property="og:description" content="Eight playable lessons, from Eno's tape loops to music that never wears thin.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1216'/%3E%3Cpath d='M5 17 Q 9 9 13 17 T 21 17 T 27 15' fill='none' stroke='%23c9b8ff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0f1216; --surface: #161a20; --line: #262c35; --fg: #e6e8ec; --muted: #8d95a3; --accent: #c9b8ff; --accent-2: #8fd3c7; --warm: #f2c48d;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 var(--sans); }
+.wrap { max-width: 48rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; display: grid; gap: 3.25rem; }
+.label { font: 0.8125rem var(--mono); letter-spacing: 0.04em; color: var(--muted); text-transform: lowercase; }
+h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; margin: 0.25rem 0 0.75rem; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 1.375rem; line-height: 1.25; margin: 0.25rem 0 0.75rem; font-weight: 600; }
+p { margin: 0 0 0.875rem; max-width: 42rem; }
+.lede { color: var(--muted); font-size: 1.0625rem; }
+.lede strong, p strong { color: var(--fg); font-weight: 500; }
+a { color: var(--fg); text-decoration-color: var(--accent); text-underline-offset: 4px; }
+code, pre { font-family: var(--mono); font-size: 0.875rem; }
+p code { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 0 0.3em; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.875rem 1rem; overflow-x: auto; line-height: 1.55; margin: 0; }
+button { font: inherit; }
+nav ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.25rem 1.5rem; }
+nav a { font: 0.875rem var(--mono); text-decoration: none; color: var(--muted); }
+nav a:hover { color: var(--fg); }
+nav a span { color: var(--accent); margin-right: 0.5rem; }
+.lesson { display: grid; gap: 1rem; scroll-margin-top: 1.5rem; }
+.lesson > header .label span { color: var(--accent); }
+.lab { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.125rem; display: grid; gap: 1rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.play { width: 2.75rem; height: 2.75rem; flex: none; border-radius: 50%; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; display: grid; place-items: center; }
+.play:hover, .play[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.play svg { width: 1rem; height: 1rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip { font: 0.8125rem var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.3125rem 0.8125rem; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.chip.flash { border-color: var(--accent-2); color: var(--accent-2); }
+.readout { font: 0.875rem var(--mono); color: var(--muted); }
+.readout strong { color: var(--fg); font-weight: 500; }
+.big { font: 500 1.5rem var(--mono); color: var(--fg); }
+canvas, svg.viz { width: 100%; display: block; border-radius: 10px; background: #0b0e12; }
+.slider { display: grid; gap: 0.25rem; min-width: 12rem; flex: 1; }
+.slider .head { display: flex; justify-content: space-between; gap: 1rem; }
+.slider .val { font: 0.8125rem var(--mono); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.try { font-size: 0.9375rem; color: var(--muted); border-left: 2px solid var(--accent-2); padding-left: 0.875rem; margin: 0; }
+.try strong { color: var(--fg); font-weight: 500; }
+.route { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; font: 0.8125rem var(--mono); }
+.route .step { border: 1px solid var(--line); border-radius: 8px; padding: 0.25rem 0.5rem; color: var(--muted); }
+.route .step.done { color: var(--fg); border-color: var(--accent-2); }
+.route .step.now { color: var(--bg); background: var(--accent-2); border-color: var(--accent-2); }
+.route .step small { display: block; font-size: 0.6875rem; color: inherit; opacity: 0.8; }
+.phrases { display: grid; gap: 0.375rem; }
+.phrase { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: 0.75rem; font: 0.75rem var(--mono); color: var(--muted); }
+.phrase svg { height: 34px; width: 100%; }
+.results { display: grid; gap: 0.625rem; }
+.res { display: grid; grid-template-columns: 11rem 1fr 3.5rem; gap: 0.75rem; align-items: center; font: 0.8125rem var(--mono); }
+.res .track { display: block; height: 0.625rem; background: #0b0e12; border-radius: 999px; overflow: hidden; }
+.res .fill { display: block; height: 100%; background: var(--accent); width: 0; transition: width .6s; }
+.res.drift .fill { background: var(--accent-2); }
+.progress { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.progress div { height: 100%; width: 0; background: var(--accent-2); }
+footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+@media (prefers-reduced-motion: reduce) { .res .fill { transition: none; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <a class="label" href="./">← hush engine</a>
+    <h1>How generative music works</h1>
+    <p class="lede">Eight short lessons you can play with. Each one is a single idea, heard through the engine itself. <strong>Headphones help</strong>, and only one lesson plays at a time.</p>
+    <p class="lede">Generative music is music made by a system: <strong>the composer chooses the materials and the rules, and the system chooses the combinations</strong>. Brian Eno, who named it, asked for two things: that it keeps changing and never repeats exactly, and that it can last forever. A more useful test is whether <strong>nobody listening can hear it repeat</strong>, for however long they listen. These lessons are about meeting that test.</p>
+  </header>
+
+  <nav aria-label="Lessons">
+    <ol>
+      <li><a href="#loops"><span>1</span>loops that never line up</a></li>
+      <li><a href="#rules"><span>2</span>rules, not notes</a></li>
+      <li><a href="#modes"><span>3</span>modes are colours</a></li>
+      <li><a href="#qa"><span>4</span>question and answer</a></li>
+      <li><a href="#keys"><span>5</span>one note at a time</a></li>
+      <li><a href="#game"><span>6</span>music that follows the game</a></li>
+      <li><a href="#space"><span>7</span>silence and other clocks</a></li>
+      <li><a href="#drift"><span>8</span>never wearing thin</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <section class="lesson" id="loops" aria-labelledby="l1">
+    <header><span class="label"><span>1</span> · after Music for Airports</span><h2 id="l1">Loops that never line up</h2></header>
+    <p>In 1978 Eno made "2/1" on <em>Ambient 1: Music for Airports</em> from a few tape loops, each holding one sung note, each a different length: about <strong>23.5, 25.9 and 29.9 seconds</strong>. Played together, they drift in and out of each other, and the combinations keep changing because the lengths share no simple ratio.</p>
+    <p>Loops of 3, 4 and 6 seconds are the opposite. All three come back together every 12 seconds, and your ear finds the cycle at once.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="loops" aria-pressed="false" aria-label="Play lesson 1"></button>
+        <div class="chips" role="group" aria-label="Loop lengths">
+          <button class="chip" type="button" data-lengths="3,4,6" aria-pressed="true">3 · 4 · 6 s</button>
+          <button class="chip" type="button" data-lengths="23.5,25.875,29.9375" aria-pressed="false">Eno: 23.5 · 25.9 · 29.9 s</button>
+          <button class="chip" type="button" data-lengths="seed" aria-pressed="false">five from the seed</button>
+        </div>
+      </div>
+      <canvas id="loops-cv" height="260" aria-label="Each loop as a ring; a hand goes round once per loop and the ring lights when its note plays"></canvas>
+      <div class="readout" id="loops-read" aria-live="polite"></div>
+    </div>
+    <p class="try"><strong>Try:</strong> listen to 3 · 4 · 6 for half a minute, then switch to Eno's lengths. Watch the hands: with even lengths they keep meeting at the top; with Eno's they almost never do.</p>
+    <pre><code>create({ loopLengths: [23.5, 25.875, 29.9375], places: { p: { style: 'airports' } } });
+// or any style: hush.setMood({ loops: 0.8 })</code></pre>
+  </section>
+
+  <!-- 2 -->
+  <section class="lesson" id="rules" aria-labelledby="l2">
+    <header><span class="label"><span>2</span> · the composer is a set of rules</span><h2 id="l2">Rules, not notes</h2></header>
+    <p>Hush stores no melodies. It stores rules: the notes of the scale, that a motif is three to five notes that mostly step and sometimes leap, rising then falling back, and that a phrase is answered by one that comes home. Every time a rule could go more than one way, a <strong>seeded random number</strong> decides.</p>
+    <p>So a new seed is a new piece, written by the same rules. The same seed is the same piece, note for note, which is why a saved game can sound exactly as it did.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="rules" aria-pressed="false" aria-label="Play lesson 2"></button>
+        <div class="chips">
+          <button class="chip" type="button" id="seed-new">new seed</button>
+          <button class="chip" type="button" id="seed-same">same seed again</button>
+        </div>
+        <span class="readout">seed <strong id="seed-val">1</strong></span>
+      </div>
+      <canvas id="roll-cv" height="150" aria-label="The melody as it plays: time runs left to right, pitch bottom to top"></canvas>
+    </div>
+    <p class="try"><strong>Try:</strong> play a seed for a while, then press <strong>same seed again</strong>: the same opening comes back. <strong>New seed</strong> gives a different tune in the same style.</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="lesson" id="modes" aria-labelledby="l3">
+    <header><span class="label"><span>3</span> · scales and moods</span><h2 id="l3">Modes are colours</h2></header>
+    <p>Every note comes from one scale. Keep the home note and change which seven notes surround it, and the mood changes: <strong>Lydian</strong> is bright and floating, <strong>Ionian</strong> (major) is plain daylight, <strong>Dorian</strong> is wistful, <strong>Aeolian</strong> (minor) is dark. Neighbouring modes differ by a single note, shown below as it changes.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="modes" aria-pressed="false" aria-label="Play lesson 3"></button>
+        <div class="chips" id="mode-chips" role="group" aria-label="Mode"></div>
+      </div>
+      <svg class="viz" id="mode-clock" viewBox="0 0 320 200" role="img" aria-label="The twelve notes around a clock, with the notes of the current scale lit"></svg>
+      <div class="readout" id="mode-read" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="lesson" id="qa" aria-labelledby="l4">
+    <header><span class="label"><span>4</span> · tension and resolution</span><h2 id="l4">Question and answer</h2></header>
+    <p>Phrases come in pairs. The first, the <strong>question</strong>, stops on a note of the chord underneath, often away from home, so it feels unfinished. The second, the <strong>answer</strong>, comes back to a note of the home chord. Do this over and over and the music always seems to be going somewhere, even when nothing much is happening.</p>
+    <div class="lab">
+      <div class="bar"><button class="play" type="button" data-lesson="qa" aria-pressed="false" aria-label="Play lesson 4"></button><span class="readout">each row is a phrase; the last note is ringed, and filled when it lands home</span></div>
+      <div class="phrases" id="qa-list" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="lesson" id="keys" aria-labelledby="l5">
+    <header><span class="label"><span>5</span> · changing key like a musician</span><h2 id="l5">One note at a time</h2></header>
+    <p>A game moves from a harbour to the deep sea, and the music should follow without lurching. Hush finds the <strong>shortest route around the circle of fifths and along the ladder of modes</strong> in which every step changes just one note, then walks it, a step every few seconds. Pad notes that stop fitting fade out instead of clashing.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="keys" aria-pressed="false" aria-label="Play lesson 5"></button>
+        <div class="chips" id="key-chips" role="group" aria-label="Go to"></div>
+      </div>
+      <div class="route" id="route" aria-live="polite"><span class="readout">pick where to go</span></div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section class="lesson" id="game" aria-labelledby="l6">
+    <header><span class="label"><span>6</span> · adaptive music</span><h2 id="l6">Music that follows the game</h2></header>
+    <p>Generative music can listen. One control, <strong>intensity</strong>, makes the melody busier and higher, keeps chords away from home longer and opens the filters, without ever changing key. <strong>Stingers</strong> are short cues written as scale degrees, so they're in key wherever the music is, and they wait for the next beat. And it can step back under dialogue.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="game" aria-pressed="false" aria-label="Play lesson 6"></button>
+        <label class="slider"><span class="head"><span class="label">intensity</span><span class="val" id="int-val">0%</span></span><input type="range" id="int" min="0" max="100" value="0"></label>
+      </div>
+      <div class="chips" id="sting-chips" role="group" aria-label="Game moments"></div>
+      <div class="chips"><button class="chip" type="button" id="talk" aria-pressed="false">hold to talk</button></div>
+    </div>
+    <pre><code>hush.setIntensity(0.8, { ramp: 2 });   // a fight starts
+hush.stinger('discover');               // found something: on the next beat, in key
+hush.duckFrom(dialogueBus);             // dip under any speech</code></pre>
+  </section>
+
+  <!-- 7 -->
+  <section class="lesson" id="space" aria-labelledby="l7">
+    <header><span class="label"><span>7</span> · space, polymeter and tape echo</span><h2 id="l7">Silence and other clocks</h2></header>
+    <p>Three more ways to keep music from settling into a pattern. <strong>Breath:</strong> now and then a whole section rests, the melody stops and the pads fall back, and the silence makes what comes next sound new. <strong>Polymeter:</strong> the melody's cell repeats every 5, 7 or 11 eighth notes against a 16-step phrase, so it lands somewhere different each time round, as in Steve Reich. <strong>Free echoes:</strong> long tape echoes, timed to nothing, as on Eno's <em>Discreet Music</em>.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="space" aria-pressed="false" aria-label="Play lesson 7"></button>
+        <div class="chips" role="group" aria-label="Cycle"><span class="label" style="align-self:center">cycle</span>
+          <button class="chip" type="button" data-cycle="0">off</button>
+          <button class="chip" type="button" data-cycle="5">5</button>
+          <button class="chip" type="button" data-cycle="7" aria-pressed="true">7</button>
+          <button class="chip" type="button" data-cycle="11">11</button>
+        </div>
+        <div class="chips" role="group" aria-label="Echoes"><span class="label" style="align-self:center">echoes</span>
+          <button class="chip" type="button" data-echoes="beat" aria-pressed="true">on the beat</button>
+          <button class="chip" type="button" data-echoes="free">free</button>
+        </div>
+      </div>
+      <label class="slider"><span class="head"><span class="label">breath · how often a section rests</span><span class="val" id="breath-val">40%</span></span><input type="range" id="breath" min="0" max="100" value="40"></label>
+      <svg class="viz" id="cycle-viz" viewBox="0 0 320 90" role="img" aria-label="The 16 steps of a phrase, with the steps where the cycle lands lit"></svg>
+      <div class="readout" id="space-read" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section class="lesson" id="drift" aria-labelledby="l8">
+    <header><span class="label"><span>8</span> · the long run</span><h2 id="l8">Never wearing thin</h2></header>
+    <p>Notes that never repeat exactly aren't enough. A listener recognises the <strong>shape</strong> of a phrase, its rises and falls, even moved up or down. If every A section restates the same motif, an hour in, the music has become a loop you can hum. That doesn't matter in a five-minute demo, but it does in a game played all evening.</p>
+    <p>So Hush lets its motifs <strong>drift</strong>: after each full form (A A B A C A, five to fifteen minutes), a note steps up or down, a note moves to another beat, and now and then a motif is retired for a new one. Leitmotifs stay put. Below, the engine plays three hours silently in a few seconds and counts how many of the last hour's phrase shapes were already heard in the first half hour.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="chip" type="button" id="sim">listen to three hours, silently</button>
+        <label class="slider"><span class="head"><span class="label">drift</span><span class="val" id="drift-val">30%</span></span><input type="range" id="drift-in" min="0" max="100" value="30"></label>
+      </div>
+      <div class="progress"><div id="sim-bar"></div></div>
+      <div class="results" id="sim-out" aria-live="polite"></div>
+    </div>
+    <pre><code>create({ drift: 0.3 });   // the default; 0 keeps the same themes all session
+hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
+  </section>
+
+  <footer>
+    <span>The loops lesson follows Alex Bainter's <a href="https://medium.com/@alexbainter/introduction-to-generative-music-91e00e4dba11">Introduction to Generative Music</a>; for more, Tero Parviainen's <a href="https://teropa.info/loop/">How Generative Music Works</a>.</span>
+    <a href="./">Playground</a>
+    <a href="https://github.com/charlfourie/hush-engine">Source on GitHub</a>
+  </footer>
+</main>
+
+<script type="module">
+import H from './dist/hush.mjs';
+import { MockAudioContext, advance } from './test/mock-audio.mjs';
+
+const $ = (id) => document.getElementById(id);
+const SAMPLES = new URL('samples/', location.href).href;
+const PLAY_ICON = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg>';
+const PAUSE_ICON = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 3.5h3.5v13H5zM11.5 3.5H15v13h-3.5z"/></svg>';
+const NAMES = H.NOTE_NAMES;
+let ctx = null;
+const audio = () => (ctx ||= new (window.AudioContext || window.webkitAudioContext)());
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- one lesson plays at a time ----------
+const lessons = {};
+let current = null;
+function lesson(id, make, onStart) { lessons[id] = { make, onStart, engine: null }; }
+function engineOf(id) { const L = lessons[id]; return (L.engine ||= L.make()); }
+function setButton(id, on) {
+  const b = document.querySelector(`.play[data-lesson="${id}"]`);
+  b.setAttribute('aria-pressed', String(on)); b.innerHTML = on ? PAUSE_ICON : PLAY_ICON;
+  b.setAttribute('aria-label', (on ? 'Pause' : 'Play') + ' lesson');
+}
+function stop(id) { const L = lessons[id]; if (L.engine && L.engine.playing) L.engine.stop(); setButton(id, false); if (current === id) current = null; }
+function start(id) {
+  if (current && current !== id) stop(current);
+  audio(); if (ctx.state !== 'running') ctx.resume();
+  const e = engineOf(id);
+  e.start(); current = id; setButton(id, true);
+  lessons[id].onStart && lessons[id].onStart(e);
+}
+document.querySelectorAll('.play[data-lesson]').forEach((b) => {
+  b.innerHTML = PLAY_ICON;
+  b.addEventListener('click', () => { try { current === b.dataset.lesson ? stop(b.dataset.lesson) : start(b.dataset.lesson); } catch (e) { b.disabled = true; b.title = 'this browser has no web audio'; } });
+});
+// replace a lesson's engine (new seed, say), keeping it playing if it was
+function remake(id) {
+  const L = lessons[id], was = current === id;
+  if (L.engine) { L.engine.dispose(); L.engine = null; }
+  if (was) { current = null; start(id); }
+}
+const make = (extra) => H.create({ context: audio(), samples: SAMPLES, volume: 0.55, ...extra });
+
+// fit a canvas to its CSS size
+function fit(cv) { const d = window.devicePixelRatio || 1; cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; return d; }
+
+// ---------- 1. loops ----------
+const lcm16 = (xs) => { // when every loop starts together again, to a sixteenth of a second
+  const g = (a, b) => (b ? g(b, a % b) : a); let l = 1;
+  for (const x of xs.map((v) => Math.round(v * 16))) l = (l * x) / g(l, x);
+  return l / 16;
+};
+const span = (s) => s < 120 ? `${+s.toFixed(1)} seconds` : s < 7200 ? `${(s / 60).toFixed(0)} minutes` : s < 172800 ? `${(s / 3600).toFixed(0)} hours` : s < 3 * 31557600 ? `${(s / 86400).toFixed(0)} days` : `${(s / 31557600).toFixed(0)} years`;
+let loopChoice = '3,4,6', together = 0, lastHits = new Map(), flashes = [];
+lesson('loops', () => {
+  const e = make({ seed: 3, loopLengths: [3, 4, 6], places: { p: { name: 'Loops', root: 'Eb', mode: 'ionian', style: 'airports', density: 0.05, noise: 0.1 } }, mix: { bells: 0, pad: 0.35, drone: 0.5, wind: 0.3 } });
+  e.on('loop', (d) => {
+    flashes[d.voice] = d.time;
+    const k = d.time.toFixed(2); lastHits.set(k, (lastHits.get(k) || 0) + 1);
+    if (lastHits.get(k) === e.loops.length) together++;
+    if (lastHits.size > 200) lastHits = new Map([...lastHits].slice(-50));
+  });
+  return e;
+}, (e) => applyLoops(e));
+function applyLoops(e) {
+  together = 0; lastHits = new Map(); flashes = [];
+  e.setLoopLengths(loopChoice === 'seed' ? null : loopChoice.split(',').map(Number));
+  readLoops(e);
+}
+function readLoops(e) {
+  const L = e ? e.loops.map((l) => l.period) : loopChoice.split(',').map(Number);
+  const back = loopChoice === 'seed' ? null : lcm16(L);
+  $('loops-read').innerHTML = `lengths <strong>${L.map((p) => +p.toFixed(2)).join(' · ')} s</strong>` +
+    (back ? ` · all together again every <strong>${span(back)}</strong>` : ' · started apart, and no two in a simple ratio') +
+    (e && e.playing ? ` · heard together <strong>${together}</strong> time${together === 1 ? '' : 's'}` : '');
+}
+document.querySelectorAll('[data-lengths]').forEach((b) => b.addEventListener('click', () => {
+  loopChoice = b.dataset.lengths;
+  document.querySelectorAll('[data-lengths]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  const e = lessons.loops.engine;
+  if (e && e.playing) applyLoops(e); else readLoops(e && loopChoice === 'seed' ? null : null);
+}));
+readLoops(null);
+(function drawLoops() {
+  const cv = $('loops-cv'), g = cv.getContext('2d'), d = fit(cv);
+  const e = lessons.loops.engine, W = cv.width, Hh = cv.height, cx = W / 2, cy = Hh / 2;
+  g.clearRect(0, 0, W, Hh);
+  const L = e ? e.loops : loopChoice === 'seed' ? [] : loopChoice.split(',').map((p) => ({ period: +p, next: 0 }));
+  const now = ctx ? ctx.currentTime : 0, maxR = Math.min(W, Hh) / 2 - 14 * d;
+  // a mark at the top: where every loop starts
+  g.strokeStyle = '#262c35'; g.lineWidth = 1 * d; g.beginPath(); g.moveTo(cx, cy - maxR - 8 * d); g.lineTo(cx, cy); g.stroke();
+  L.forEach((l, i) => {
+    const r = maxR * (0.4 + 0.6 * (i + 1) / L.length);
+    const phase = e && e.playing ? (((now - l.next) / l.period) % 1 + 1) % 1 : 0;
+    const lit = e && e.playing && flashes[i] != null ? Math.max(0, 1 - (now - flashes[i]) / 1.2) : 0;
+    g.strokeStyle = lit ? `rgba(143,211,199,${0.3 + 0.7 * lit})` : '#262c35'; g.lineWidth = (1.5 + 2 * lit) * d;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    const a = phase * Math.PI * 2 - Math.PI / 2;
+    g.fillStyle = '#c9b8ff'; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5 * d, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#8d95a3'; g.font = `${11 * d}px ui-monospace, monospace`; g.textAlign = 'left';
+    // each length sits beside its own ring, at a slant, so the labels never overlap
+    g.fillText(`${+l.period.toFixed(2)} s`, cx + Math.cos(Math.PI / 5) * r + 8 * d, cy + Math.sin(Math.PI / 5) * r + 4 * d);
+  });
+  if (e && e.playing) readLoops(e);
+  if (!reduced || !(e && e.playing)) requestAnimationFrame(drawLoops); else setTimeout(() => requestAnimationFrame(drawLoops), 500);
+})();
+
+// ---------- 2. rules ----------
+let seed = 1, roll = [];
+lesson('rules', () => {
+  const e = make({ seed, place: 'harbour', mix: { wind: 0.4 } });
+  e.on('bell', (d) => roll.push(d));
+  return e;
+});
+$('seed-new').addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 99999); $('seed-val').textContent = seed; roll = []; remake('rules'); if (!current) start('rules'); });
+$('seed-same').addEventListener('click', () => { roll = []; remake('rules'); if (current !== 'rules') start('rules'); });
+(function drawRoll() {
+  const cv = $('roll-cv'), g = cv.getContext('2d'), d = fit(cv), W = cv.width, Hh = cv.height;
+  g.clearRect(0, 0, W, Hh);
+  const now = ctx ? ctx.currentTime : 0, span = 20, lo = 40, hi = 90;
+  roll = roll.filter((b) => b.time > now - span - 2);
+  for (const b of roll) {
+    if (b.time > now) continue;
+    const x = W - ((now - b.time) / span) * W, y = Hh - ((b.note - lo) / (hi - lo)) * Hh;
+    g.fillStyle = `rgba(201,184,255,${0.35 + 0.65 * Math.max(0, 1 - (now - b.time) / span)})`;
+    g.beginPath(); g.arc(x, y, (2 + 30 * b.level) * d, 0, Math.PI * 2); g.fill();
+  }
+  requestAnimationFrame(drawRoll);
+})();
+
+// ---------- 3. modes ----------
+const MODES = [['lydian', 'Lydian'], ['ionian', 'major'], ['mixolydian', 'Mixolydian'], ['dorian', 'Dorian'], ['aeolian', 'minor']];
+let modeNow = 'ionian', modeWas = null;
+lesson('modes', () => make({ seed: 7, places: { p: { name: 'Modes', root: 'D', mode: 'ionian', style: 'glass', density: 0.35 } } }));
+MODES.forEach(([id, label]) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label; b.dataset.mode = id;
+  b.setAttribute('aria-pressed', String(id === modeNow));
+  b.addEventListener('click', () => {
+    modeWas = modeNow; modeNow = id;
+    document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === id)));
+    const e = engineOf('modes'); e.setMood({ mode: id }); if (current !== 'modes') start('modes');
+    paintModes();
+  });
+  $('mode-chips').appendChild(b);
+});
+function paintModes() {
+  const svg = $('mode-clock'), root = 2, sc = H.SCALES[modeNow], was = modeWas ? H.SCALES[modeWas] : sc;
+  let s = '';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2, x = 160 + Math.cos(a) * 78, y = 100 + Math.sin(a) * 78;
+    const on = sc.includes(i), gone = !on && was.includes(i), fresh = on && !was.includes(i);
+    const fill = i === 0 ? 'var(--accent)' : on ? (fresh ? 'var(--accent-2)' : '#2c2742') : 'var(--bg)';
+    const stroke = gone ? 'var(--warm)' : on ? 'var(--accent)' : 'var(--line)';
+    s += `<circle cx="${x}" cy="${y}" r="15" fill="${fill}" stroke="${stroke}" stroke-width="1.5" ${gone ? 'stroke-dasharray="3 3"' : ''}/>`;
+    s += `<text x="${x}" y="${y}" fill="${i === 0 || fresh ? 'var(--bg)' : on ? 'var(--fg)' : 'var(--muted)'}" font-family="var(--mono)" font-size="11" text-anchor="middle" dominant-baseline="central">${NAMES[(root + i) % 12]}</text>`;
+  }
+  s += `<text x="160" y="100" fill="var(--muted)" font-family="var(--mono)" font-size="12" text-anchor="middle" dominant-baseline="central">D ${MODES.find((m) => m[0] === modeNow)[1]}</text>`;
+  svg.innerHTML = s;
+  const added = sc.filter((i) => !was.includes(i)), dropped = was.filter((i) => !sc.includes(i));
+  $('mode-read').innerHTML = modeWas && modeWas !== modeNow
+    ? `from ${MODES.find((m) => m[0] === modeWas)[1]}: <strong>${dropped.map((i) => NAMES[(root + i) % 12]).join(', ')}</strong> out, <strong>${added.map((i) => NAMES[(root + i) % 12]).join(', ')}</strong> in. ${added.length === 1 ? 'One note, a whole new mood.' : 'Further apart on the ladder, so more notes change.'}`
+    : 'pick a mode; the home note stays D';
+}
+paintModes();
+
+// ---------- 4. question and answer ----------
+const qa = [];
+lesson('qa', () => {
+  const e = make({ seed: 12, places: { p: { name: 'Q&A', root: 'A', mode: 'dorian', style: 'harp', density: 0.8, tempo: 58 } } });
+  e.on('phrase', (d) => {
+    if (!d.played || !d.degrees.length) return;
+    const L = H.SCALES.dorian.length, last = d.degrees[d.degrees.length - 1];
+    qa.unshift({ answer: d.answer, degrees: d.degrees, home: ((last % L) + L) % L === 0, at: d.time });
+    qa.length = Math.min(qa.length, 6);
+    setTimeout(paintQA, Math.max(0, (d.time - ctx.currentTime) * 1000));
+  });
+  return e;
+});
+function paintQA() {
+  $('qa-list').innerHTML = qa.map((p) => {
+    const n = p.degrees.length, lo = Math.min(...p.degrees), hi = Math.max(...p.degrees, lo + 4);
+    const dots = p.degrees.map((dg, k) => {
+      const x = 12 + (k / Math.max(1, n - 1)) * 270, y = 28 - ((dg - lo) / (hi - lo)) * 22, last = k === n - 1;
+      return last ? `<circle cx="${x}" cy="${y}" r="6" fill="${p.home ? 'var(--accent-2)' : 'none'}" stroke="${p.answer ? 'var(--accent-2)' : 'var(--warm)'}" stroke-width="2"/>`
+        : `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--accent)"/>`;
+    }).join('');
+    return `<div class="phrase"><span style="color:${p.answer ? 'var(--accent-2)' : 'var(--warm)'}">${p.answer ? 'answer' : 'question'}${p.home ? ' · home' : ''}</span><svg viewBox="0 0 300 34" preserveAspectRatio="xMinYMid meet">${dots}</svg></div>`;
+  }).join('') || '<span class="readout">press play; phrases appear here as they sound</span>';
+}
+paintQA();
+
+// ---------- 5. one note at a time ----------
+const FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
+let route = [], routeAt = 0;
+lesson('keys', () => {
+  const e = make({ seed: 5, places: { p: { name: 'Keys', root: 'C', mode: 'ionian', style: 'felt', density: 0.3 } } });
+  e.on('key', (d) => { setTimeout(() => { routeAt = route.length - d.remaining; paintRoute(); }, Math.max(0, (d.time - ctx.currentTime) * 1000)); });
+  return e;
+});
+const TARGETS = [['G', 'ionian'], ['A', 'aeolian'], ['E', 'aeolian'], ['F#', 'ionian'], ['Eb', 'lydian'], ['D', 'dorian']];
+TARGETS.forEach(([k, m]) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = `${k.replace('#', '♯').replace('b', '♭')} ${m === 'ionian' ? 'major' : m === 'aeolian' ? 'minor' : m}`;
+  b.addEventListener('click', () => {
+    const e = engineOf('keys'); if (current !== 'keys') start('keys');
+    const s = e.state, from = { root: NAMES.indexOf(s.key), mode: Object.keys(H.SCALES).find((x) => ({ ionian: 'major', aeolian: 'Aeolian', lydian: 'Lydian', dorian: 'Dorian', mixolydian: 'Mixolydian' })[x] === s.mode) || 'ionian' };
+    from.scale = H.SCALES[from.mode];
+    const to = H.definePlace('t', { root: k, mode: m });
+    route = [{ ...from }, ...H.modulationPath(from, { root: to.root, mode: m, scale: H.SCALES[m] })]; routeAt = 0;
+    e.setMood({ key: k, mode: m }, { settle: 0.2 });
+    paintRoute();
+  });
+  $('key-chips').appendChild(b);
+});
+const MN = { lydian: 'Lydian', ionian: 'major', mixolydian: 'Mixolydian', dorian: 'Dorian', aeolian: 'minor', majpenta: 'maj penta', minpenta: 'min penta' };
+function paintRoute() {
+  if (route.length < 2) { $('route').innerHTML = '<span class="readout">already there</span>'; return; }
+  const pcs = (s) => new Set(s.scale.map((i) => (s.root + i) % 12));
+  $('route').innerHTML = route.map((s, i) => {
+    let change = 'start';
+    if (i) { const a = pcs(route[i - 1]), b = pcs(s); const out = [...a].filter((x) => !b.has(x)), inn = [...b].filter((x) => !a.has(x)); change = out.length || inn.length ? `${out.map((x) => NAMES[x]).join('')}→${inn.map((x) => NAMES[x]).join('')}` : 'same notes'; }
+    const cls = i < routeAt ? 'done' : i === routeAt ? 'now' : '';
+    return `<span class="step ${cls}">${NAMES[s.root]} ${MN[s.mode] || s.mode}<small>${change}</small></span>`;
+  }).join('<span aria-hidden="true">→</span>');
+}
+
+// ---------- 6. the game ----------
+lesson('game', () => make({ seed: 21, place: 'river' }), (e) => e.setIntensity($('int').value / 100, { ramp: 0.5 }));
+$('int').addEventListener('input', (ev) => { $('int-val').textContent = ev.target.value + '%'; if (lessons.game.engine) lessons.game.engine.setIntensity(ev.target.value / 100, { ramp: 1.5 }); });
+const STING = { discover: 'discovery', arrive: 'arrival', success: 'success', reward: 'reward', danger: 'danger', fail: 'failure' };
+Object.keys(H.STINGERS).forEach((id) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = STING[id] || id;
+  b.addEventListener('click', () => { if (current !== 'game') start('game'); setTimeout(() => { lessons.game.engine.stinger(id); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 900); }, current === 'game' ? 0 : 1500); });
+  $('sting-chips').appendChild(b);
+});
+const talk = $('talk');
+const down = (ev) => { ev.preventDefault(); if (current !== 'game') return; talk.setAttribute('aria-pressed', 'true'); lessons.game.engine.duck(0.3); };
+const up = () => { if (talk.getAttribute('aria-pressed') !== 'true') return; talk.setAttribute('aria-pressed', 'false'); lessons.game.engine.duck(false); };
+talk.addEventListener('pointerdown', down); ['pointerup', 'pointerleave', 'pointercancel'].forEach((x) => talk.addEventListener(x, up));
+talk.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') down(ev); }); talk.addEventListener('keyup', up);
+
+// ---------- 7. space and other clocks ----------
+let cycle = 7, echoes = 'beat', breath = 0.4, cycleHits = [];
+lesson('space', () => {
+  const e = make({ seed: 31, places: { p: { name: 'Tide pool', root: 'D', mode: 'majpenta', style: 'kalimba', density: 0.4, tempo: 58, cycle, breath } } });
+  e.on('section', (d) => setTimeout(() => readSpace(d), Math.max(0, (d.time - ctx.currentTime) * 1000)));
+  return e;
+}, (e) => e.setMood({ cycle, echoes, breath }, { settle: 0 }));
+function readSpace(d) {
+  const e = lessons.space.engine;
+  $('space-read').innerHTML = (d ? `section <strong>${d.section}</strong>${d.rest ? ' · <strong>resting</strong>: melody out, pads back, the drone carries on' : ''}` : 'press play') +
+    (e ? ` · echoes <strong>${e.state.echoes}</strong>` : '');
+}
+readSpace(null);
+document.querySelectorAll('[data-cycle]').forEach((b) => b.addEventListener('click', () => {
+  cycle = +b.dataset.cycle; document.querySelectorAll('[data-cycle]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  if (lessons.space.engine) lessons.space.engine.setMood({ cycle }, { settle: 0 }); paintCycle();
+}));
+document.querySelectorAll('[data-echoes]').forEach((b) => b.addEventListener('click', () => {
+  echoes = b.dataset.echoes; document.querySelectorAll('[data-echoes]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  if (lessons.space.engine) lessons.space.engine.setMood({ echoes }, { settle: 0 });
+}));
+$('breath').addEventListener('input', (ev) => { breath = ev.target.value / 100; $('breath-val').textContent = ev.target.value + '%'; if (lessons.space.engine) lessons.space.engine.setMood({ breath }, { settle: 0.3 }); });
+function paintCycle() {
+  // three phrases of 16 steps; lit where a cell starting on step 0 of the piece lands
+  let s = '';
+  for (let ph = 0; ph < 3; ph++) for (let k = 0; k < 16; k++) {
+    const abs = ph * 16 + k, x = 10 + abs * 6.25, on = cycle ? abs % cycle === 0 : k === 0;
+    s += `<rect x="${x}" y="${on ? 22 : 30}" width="4.5" height="${on ? 36 : 20}" rx="1.5" fill="${on ? 'var(--accent)' : k === 0 ? '#3a4250' : 'var(--line)'}"/>`;
+  }
+  for (let ph = 0; ph < 3; ph++) s += `<text x="${10 + ph * 100}" y="76" fill="var(--muted)" font-family="var(--mono)" font-size="6">phrase ${ph + 1}</text>`;
+  $('cycle-viz').innerHTML = s + `<text x="10" y="13" fill="var(--muted)" font-family="var(--mono)" font-size="6.5">${cycle ? `a ${cycle}-step cell lands on a different step of each phrase` : 'cycle off: the melody restarts with each phrase'}</text>`;
+}
+paintCycle();
+
+// ---------- 8. drift, measured ----------
+function shapes(seed, drift, secs, place, onProgress) {
+  return new Promise((done) => {
+    const c = new MockAudioContext();
+    const e = H.create({ seed, context: c, autoUpdate: false, samples: false, place, drift, quality: 'high', worker: false });
+    const out = [];
+    e.on('phrase', (d) => { if (d.played && d.degrees.length > 1) out.push({ t: d.time, s: d.degrees.slice(1).map((x, i) => x - d.degrees[i]).join(',') }); });
+    e.start();
+    let t = 0;
+    (function chunk() {
+      advance(c, e, 600); t += 600; onProgress(t / secs);
+      if (t < secs) setTimeout(chunk, 0); else { e.dispose(); done(out); }
+    })();
+  });
+}
+function familiar(ph, secs) {
+  const early = new Set(ph.filter((p) => p.t < 1800).map((p) => p.s)), late = ph.filter((p) => p.t > secs - 3600);
+  return late.length ? late.filter((p) => early.has(p.s)).length / late.length : 0;
+}
+$('drift-in').addEventListener('input', (ev) => { $('drift-val').textContent = ev.target.value + '%'; });
+$('sim').addEventListener('click', async () => {
+  const btn = $('sim'); btn.disabled = true;
+  const secs = 3 * 3600, d = $('drift-in').value / 100, runs = [['harbour', 0], ['harbour', d], ['river', 0], ['river', d]];
+  const res = [];
+  for (let i = 0; i < runs.length; i++) {
+    const [place, drift] = runs[i];
+    const ph = await shapes(42, drift, secs, place, (p) => { $('sim-bar').style.width = (100 * (i + p) / runs.length) + '%'; });
+    res.push({ place, drift, f: familiar(ph, secs), n: new Set(ph.map((p) => p.s)).size });
+  }
+  $('sim-out').innerHTML = res.map((r) => `<div class="res ${r.drift ? 'drift' : ''}"><span>${r.place} · drift ${Math.round(r.drift * 100)}%</span><span class="track"><span class="fill" style="width:0" data-w="${(100 * r.f).toFixed(0)}"></span></span><span>${(100 * r.f).toFixed(0)}%</span></div>`).join('') +
+    `<p class="readout" style="margin:0.25rem 0 0">Share of the third hour's phrase shapes already heard in the first half hour. ${res[0].n} different shapes without drift, ${res[1].n} with it.</p>`;
+  requestAnimationFrame(() => document.querySelectorAll('#sim-out .fill').forEach((f) => { f.style.width = f.dataset.w + '%'; }));
+  btn.disabled = false;
+});
+</script>
+</body>
+</html>

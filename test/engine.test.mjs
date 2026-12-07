@@ -216,7 +216,7 @@ test('the composer: answers come home, sections follow the form, chords return t
 });
 
 test('every style plays, with its own instrument, and styles can be switched', () => {
-  const lead = { glass: 'bell', felt: 'piano', tape: 'piano', choir: 'whistle', chime: 'gamelan', deep: 'bell', pulse: 'bell', kalimba: 'piano', harp: 'piano', vibes: 'bell', cathedral: 'bell', crystal: 'whistle' };
+  const lead = { glass: 'bell', felt: 'piano', tape: 'piano', choir: 'whistle', chime: 'gamelan', deep: 'bell', pulse: 'bell', kalimba: 'piano', harp: 'piano', vibes: 'bell', cathedral: 'bell', crystal: 'whistle', airports: 'piano' };
   for (const style of Object.keys(STYLES)) {
     const ctx = new MockAudioContext();
     const hush = create({ seed: 8, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'A', mode: 'dorian', density: 0.7, style } } });
@@ -506,4 +506,219 @@ test('ducking: by hand, and following a dialogue signal', () => {
   advance(ctx, hush, 1);
   assert.equal(hush.state.duck, 1, 'then comes back');
   hush.duckFrom(null);
+});
+
+// ---------- 0.5: never repeating, for hours ----------
+
+import { readFileSync } from 'node:fs';
+import { longestRepeat } from '../dist/hush.mjs';
+
+test('compatibility: with drift off, the same seed gives exactly the notes 0.4 gave', () => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/v0.4-notes.json', import.meta.url), 'utf8'));
+  for (const [k, want] of Object.entries(fixture)) {
+    const [seed, place] = k.split(':');
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: +seed, context: ctx, autoUpdate: false, samples: false, place, drift: 0 });
+    const log = [];
+    hush.on('bell', (d) => log.push(['bell', +d.time.toFixed(3), d.note]));
+    hush.on('chord', (d) => log.push(['chord', +d.time.toFixed(3), d.notes.join(',')]));
+    hush.start(); advance(ctx, hush, 600);
+    assert.deepEqual(log, want, `${k} changed`);
+  }
+});
+
+test('longestRepeat finds the longest run that occurs twice', () => {
+  assert.deepEqual(longestRepeat('abcXabc'), { length: 3, first: 0, second: 4 });
+  assert.equal(longestRepeat('abcdef').length, 0);
+  assert.equal(longestRepeat('aaaa').length, 3, 'overlapping runs count');
+  assert.equal(longestRepeat([60, 62, 64, 1, 60, 62, 64, 2]).length, 3);
+  assert.equal(longestRepeat([]).length, 0);
+});
+
+// The shape of a phrase: its intervals, so a transposed phrase counts as the same one.
+function shapes(seed, seconds, extra = {}, place = 'harbour') {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed, context: ctx, autoUpdate: false, samples: false, place, ...extra });
+  const out = [];
+  hush.on('phrase', (d) => { if (d.played && d.degrees.length > 1) out.push({ t: d.time, s: d.degrees.slice(1).map((x, i) => x - d.degrees[i]).join(',') }); });
+  hush.start(); advance(ctx, hush, seconds);
+  return out;
+}
+const familiar = (ph, early, from) => {
+  const heard = new Set(ph.filter((p) => p.t < early).map((p) => p.s)), late = ph.filter((p) => p.t > from);
+  return late.filter((p) => heard.has(p.s)).length / late.length;
+};
+
+test('drift: the motifs move on after each full form, so the second hour is not the first again', () => {
+  const seeds = [1, 42, 777];
+  const still = seeds.map((s) => familiar(shapes(s, 7200, { drift: 0 }), 1800, 5400));
+  const moving = seeds.map((s) => familiar(shapes(s, 7200), 1800, 5400));
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(avg(still) > 0.8, `without drift most late phrases are old ones (${avg(still).toFixed(2)})`);
+  assert.ok(avg(moving) < 0.6, `with drift most late phrases are new (${avg(moving).toFixed(2)})`);
+});
+
+test('drift happens at form boundaries, is deterministic, and leaves leitmotifs alone', () => {
+  const go = (extra) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 9, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.5, motif: [0, 2, 4, 2] } }, ...extra });
+    const drifts = [], motifsHeard = [], phrases = [];
+    hush.on('drift', (d) => drifts.push(d));
+    hush.on('motif', (d) => motifsHeard.push(d.degrees.join()));
+    hush.on('phrase', (d) => phrases.push(d.phrase));
+    hush.start(); advance(ctx, hush, 1800);
+    return { drifts, motifsHeard, phrases, hush };
+  };
+  const a = go({}), b = go({});
+  assert.ok(a.drifts.length >= 2, 'drifts in half an hour');
+  assert.deepEqual(a.drifts.map((d) => d.changed), b.drifts.map((d) => d.changed));
+  assert.equal(a.hush.state.drifts, a.drifts.length);
+  assert.ok(a.motifsHeard.length > 2 && a.motifsHeard.every((m) => m === '0,2,4,2'), 'the place theme never drifts');
+  assert.equal(go({ drift: 0 }).drifts.length, 0);
+  assert.equal(a.hush.setDrift(2), 1);
+  assert.equal(a.hush.drift, 1);
+});
+
+test('tape loops: each on its own length, never a simple ratio, in key, following a key change', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 4, context: ctx, autoUpdate: false, samples: false, quality: 'high', places: { p: { root: 'C', mode: 'ionian', style: 'airports' }, q: { root: 'G', mode: 'ionian', style: 'airports' } } });
+  const loops = [];
+  hush.on('loop', (d) => loops.push(d));
+  hush.start(); advance(ctx, hush, 300);
+  const L = hush.loops;
+  assert.equal(L.length, 5);
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const r = L[j].period / L[i].period;
+    for (let b = 1; b <= 9; b++) for (let a = 1; a <= 9; a++) assert.ok(Math.abs(r - a / b) >= 0.01 * (a / b), `${L[j].period}/${L[i].period} is close to ${a}/${b}`);
+  }
+  // every loop repeats on exactly its own period
+  for (let i = 0; i < L.length; i++) {
+    const times = loops.filter((d) => d.voice === i).map((d) => d.time);
+    assert.ok(times.length >= 300 / L[i].period - 2, `loop ${i} played ${times.length} times`);
+    times.slice(1).forEach((t, k) => assert.ok(Math.abs(t - times[k] - L[i].period) < 1e-6, `loop ${i} is off its period`));
+  }
+  const inC = (m) => SCALES.ionian.includes(((m % 12) + 12) % 12);
+  assert.ok(loops.every((d) => inC(d.note)), 'loop notes in C major');
+  hush.setPlace('q'); advance(ctx, hush, 30);
+  const n = loops.length; advance(ctx, hush, 120);
+  assert.ok(loops.slice(n).every((d) => SCALES.ionian.includes(((d.note - 7) % 12 + 12) % 12)), 'loop notes follow the key to G');
+});
+
+test('tape loops are off unless asked for, keep turning silently, and can be retimed', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 4, context: ctx, autoUpdate: false, samples: false });
+  const loops = [];
+  hush.on('loop', (d) => loops.push(d));
+  hush.start(); advance(ctx, hush, 120);
+  assert.equal(loops.length, 0, 'no loops in a style without them');
+  const before = hush.loops.map((l) => l.next);
+  hush.setMood({ loops: 0.8 }, { settle: 0 }); advance(ctx, hush, 120);
+  assert.ok(loops.length > 4, 'setMood({ loops }) brings them in');
+  // phase is kept: every loop note lands on its own grid from before the layer came in
+  hush.loops.forEach((l, i) => loops.filter((d) => d.voice === i).forEach((d) => {
+    const k = (d.time - before[i]) / l.period; assert.ok(Math.abs(k - Math.round(k)) < 1e-6, 'loop phase kept');
+  }));
+  hush.setMix({ loops: 0 });
+  const n = loops.length; advance(ctx, hush, 60);
+  assert.equal(loops.length, n, 'mix 0 silences them');
+  hush.setMix({ loops: 1 });
+  const eno = hush.setLoopLengths([23.5, 25.875, 29.9375]);
+  assert.deepEqual(eno.map((l) => l.period), [23.5, 25.875, 29.9375]);
+  assert.throws(() => hush.setLoopLengths([3]), /2–8 lengths/);
+  assert.throws(() => hush.setLoopLengths([3, 500]), /2–8 lengths/);
+  assert.throws(() => create({ loopLengths: 'long' }), /2–8 lengths/);
+  assert.equal(hush.setLoopLengths(null).length, hush.loops.length);
+});
+
+test('simple loop lengths line up again quickly; Eno\'s lengths do not', () => {
+  const lineUps = (lengths) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 2, context: ctx, autoUpdate: false, samples: false, loopLengths: lengths, places: { p: { style: 'airports', density: 0 } } });
+    const at = new Map();
+    hush.on('loop', (d) => { const k = d.time.toFixed(2); at.set(k, (at.get(k) || 0) + 1); });
+    hush.start(); advance(ctx, hush, 600);
+    return [...at.values()].filter((c) => c === lengths.length).length;
+  };
+  assert.ok(lineUps([3, 4, 6]) >= 40, 'every 12 s, all three together');
+  assert.equal(lineUps([23.5, 25.875, 29.9375]), 1, 'only at the very start');
+});
+
+test('free echoes: long tape echoes off the beat, cross-faded in; beat echoes follow the tempo', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 6, context: ctx, autoUpdate: false, samples: false, places: { p: { tempo: 60 } } });
+  hush.start(); advance(ctx, hush, 20);
+  assert.equal(hush.state.echoes, 'beat');
+  hush.setMood({ echoes: 'free' }, { settle: 0 }); advance(ctx, hush, 20);
+  assert.equal(hush.state.echoes, 'free');
+  const created = ctx.stats.created.Delay;
+  assert.equal(created, 4, 'two delay pairs, reused');
+  hush.setMood({ tempo: 90 }); advance(ctx, hush, 30);
+  assert.equal(hush.state.echoes, 'free', 'a tempo change leaves free echoes alone');
+  hush.setMood({ echoes: null }, { settle: 0 }); advance(ctx, hush, 20);
+  assert.equal(hush.state.echoes, 'beat', 'and handing echoes back returns to the beat');
+  assert.throws(() => hush.setMood({ echoes: 'slapback' }), /'beat' or 'free'/);
+  const air = create({ samples: false, places: { p: { style: 'airports' } }, context: new MockAudioContext(), autoUpdate: false });
+  assert.equal(air.state.target.echoes, 'free', 'the airports style brings free echoes');
+});
+
+test('polymeter: a cell repeating every cycle steps, crossing the phrase, in key', () => {
+  const ctx = new MockAudioContext();
+  const tempo = 60, step = 30 / tempo;
+  const hush = create({ seed: 11, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.9, tempo, cycle: 7 } } });
+  const phrases = [], bells = [];
+  hush.on('phrase', (d) => phrases.push(d));
+  hush.on('bell', (d) => bells.push(d));
+  hush.start(); advance(ctx, hush, 600);
+  let checked = 0;
+  for (let k = 0; k < phrases.length - 1; k++) {
+    if (!phrases[k].played) continue;
+    const inside = bells.filter((b) => b.time >= phrases[k].time - 0.05 && b.time < phrases[k + 1].time - 0.05);
+    const residues = new Set(inside.map((b) => Math.round((b.time - 0.1) / step) % 7));
+    assert.ok(residues.size <= 2, `phrase ${k} used ${residues.size} places in the 7-step cycle`);
+    checked++;
+  }
+  assert.ok(checked > 10);
+  assert.ok(bells.every((b) => SCALES.dorian.includes(((b.note - 2) % 12 + 12) % 12)));
+  assert.throws(() => definePlace('x', { cycle: 4 }), /5 to 15/);
+  assert.throws(() => definePlace('x', { cycle: 7.5 }), /5 to 15/);
+  assert.equal(definePlace('x', { cycle: 0 }).cycle, 0);
+});
+
+test('breath: whole sections rest now and then, never twice running, while the drone carries on', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 13, context: ctx, autoUpdate: false, samples: false, places: { p: { density: 0.6, breath: 0.6 } } });
+  const sections = [], bells = [], drones = [];
+  hush.on('section', (d) => sections.push(d));
+  hush.on('bell', (d) => bells.push(d.time));
+  hush.on('drone', (d) => drones.push(d.time));
+  hush.start(); advance(ctx, hush, 2400);
+  const rests = sections.filter((s) => s.rest);
+  assert.ok(rests.length >= 3, `${rests.length} rests`);
+  assert.equal(sections[0].rest, false, 'never the opening section');
+  sections.slice(1).forEach((s, k) => assert.ok(!(s.rest && sections[k].rest), 'never twice running'));
+  for (const r of rests) {
+    const next = sections.find((s) => s.time > r.time);
+    if (!next) continue;
+    assert.equal(bells.filter((t) => t > r.time + 0.05 && t < next.time - 0.05).length, 0, 'a rest has no melody');
+    assert.ok(drones.some((t) => t > r.time && t < next.time) || next.time - r.time < 40, 'the drone keeps moving');
+  }
+  assert.equal(create({ samples: false, context: new MockAudioContext(), autoUpdate: false }).state.target.breath, 0, 'off by default');
+});
+
+test('reverse swells and slowed loop notes, on their own random stream', async () => {
+  const play = async (samples) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 21, context: ctx, autoUpdate: false, samples: samples ? { baseUrl: 'x/', fetch: mockFetch() } : false, places: { p: { style: 'airports', density: 0.4 } } });
+    if (samples) await hush.preload();
+    const loops = [], swells = [], bells = [];
+    hush.on('loop', (d) => loops.push(d)); hush.on('swell', (d) => swells.push(d)); hush.on('bell', (d) => bells.push(d.note));
+    hush.start(); advance(ctx, hush, 900);
+    return { loops, swells, bells };
+  };
+  const synth = await play(false), real = await play(true);
+  assert.ok(synth.swells.length > 2 && real.swells.length === synth.swells.length, 'reversed swells on new chords');
+  assert.ok(real.loops.some((d) => d.slow) && real.loops.some((d) => !d.slow), 'some loop notes slowed to half speed');
+  assert.ok(synth.loops.every((d) => !d.slow), 'nothing to slow without recordings');
+  assert.deepEqual(real.loops.map((d) => d.note), synth.loops.map((d) => d.note), 'treatments never change the notes');
+  assert.deepEqual(real.bells, synth.bells);
 });

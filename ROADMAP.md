@@ -1,6 +1,6 @@
 # Roadmap
 
-Hush Engine's aim is to be the generative music engine people reach for when a game or app needs music that lives with the world: always changing, never looping, and always musically right, and as good as or better than anything paid. The principles stay the same as it grows: **free forever, calm by default, every change made the way a musician would make it, deterministic, and small.**
+Hush Engine's aim is to be the generative music engine people reach for when a game or app needs music that lives with the world: always changing, never looping, and always musically right, and as good as or better than anything paid. The principles stay the same as it grows: **free forever, calm by default, every change made the way a musician would make it, never wearing thin, deterministic, and small.**
 
 **Free forever** means everything on this roadmap ships free and open source: no paid tier, no pro version, no paid packs.
 
@@ -16,7 +16,7 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 - [x] Offline rendering through `OfflineAudioContext`
 - [x] A public playground
 
-## 0.2: real instruments (now)
+## 0.2: real instruments
 
 - [x] Recorded instruments from the Versilian Community Sample Library (CC0): grand piano, harp, vibraphone (struck and bowed), kalimba, hand chimes, church organ, wine glasses
 - [x] Five new styles on them: kalimba, harp, vibes, cathedral, crystal; felt and tape now use the recorded piano
@@ -37,20 +37,31 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 
 Why not an AudioWorklet? Web Audio's own nodes already render on the audio thread, so a busy game frame can't stutter what's already scheduled. What a busy page *can* do is delay the scheduling, which the worker clock, the 1.2 s lookahead and stall recovery now cover. A worklet would only be needed for custom DSP, which may come with plug-in instruments.
 
-## 0.4: reacting to the game (now)
+## 0.4: reacting to the game
 
 - [x] **Intensity**: one 0–1 control for tension, easing in, never changing the key
 - [x] **Stingers**: discovery, arrival, success, reward, danger, failure, or your own, in key on the next beat
 - [x] **Leitmotifs**: place themes from degrees or from the name, opening A sections; `quote()` on demand
 - [x] **Ducking** under dialogue, by hand or following an audio node
 
-## 0.5: more expression
+## 0.5: hours, not minutes (now)
+
+From Alex Bainter's *Introduction to Generative Music* and Eno's own methods: the test isn't that it never repeats, it's that nobody listening can hear it repeat.
+
+- [x] **Tape loops** whose lengths never line up, after *Music for Airports*
+- [x] **Drift**: motifs that move on after each full form, measured over simulated hours
+- [x] **Breath**: sections that rest
+- [x] **Polymeter**: a melody cell of 5–15 eighth notes against the phrase
+- [x] **Free tape echoes**, after *Discreet Music*, and reversed and half-speed recordings
+- [x] A repetition report, and **eight playable lessons** on how it all works
+
+## 0.6: more expression
 
 - [ ] **More styles, and styles as plug-ins.** Layers and instruments become modules with a small interface, so people can add their own (a plucked string, granular textures from samples).
 - [ ] **More harmonic colour.** Suspended chords that resolve, added sixths and ninths, a pedal that can move to the fifth.
 - [ ] **Time signatures.** 3/4 and 5/4 alongside 4/4.
 
-## 0.6: tools
+## 0.7: tools
 
 - [ ] **Stems and WAV export.** A helper that renders separate layers to WAV files, for trailers and for engines that can't run Web Audio.
 - [ ] **Hush Studio.** The playground grows into a free tool for designing places and styles by ear and exporting them as JSON.
@@ -61,6 +72,7 @@ Why not an AudioWorklet? Web Audio's own nodes already render on the audio threa
 
 - [ ] **Ports.** The composer is pure logic, so it can be shared: Unity (C#) and Godot first, driving their own audio.
 - [ ] **Adaptive form.** Sections that follow the game's story beats instead of a fixed rondo.
+- [ ] **Loops that wear.** Tape loops that slowly lose their top end and gain hiss over an evening, like real tape.
 - [ ] **Recipes and examples** for Phaser, Three.js, PixiJS and plain canvas games.
 
 Ideas and requests are welcome as issues.

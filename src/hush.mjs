@@ -12,6 +12,12 @@
  *   wind    looped noise through drifting band-pass filters
  *   motion  a low pulsing hum, faded in while something is travelling
  *   blips   faint two-tone beacons, only when up close
+ *   loops   Eno-style tape loops: a few notes, each repeating on its own period, the periods chosen
+ *           so they never line up, so the loops keep making combinations nobody wrote
+ *
+ * Over hours, not minutes: motifs drift a note at a time once each full form has gone by, a
+ * section can rest and breathe, and echoes can run free of the beat, so repetition never
+ * becomes something a listener can hear.
  *
  * Changes are made the way a musician would make them:
  *   key and mode move one note at a time, by the shortest path around the circle of
@@ -22,7 +28,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -76,6 +82,8 @@ export const PRESETS = {
     lagoon:  { name: 'Lagoon',     root: 'F', mode: 'lydian',   bright: 0.45, density: 0.26, noise: 0.20, style: 'vibes', tempo: 48 },
     chapel:  { name: 'Chapel',     root: 'C', mode: 'ionian',   bright: 0.45, density: 0.20, noise: 0.10, style: 'cathedral', tempo: 40 },
     snowfall: { name: 'Snowfall',  root: 'A', mode: 'lydian',   bright: 0.60, density: 0.18, noise: 0.40, style: 'crystal', tempo: 42 },
+    terminal: { name: 'Terminal',  root: 'F', mode: 'ionian',   bright: 0.45, density: 0.12, noise: 0.15, style: 'airports', tempo: 40, breath: 0.3 },
+    tidepool: { name: 'Tide pool', root: 'D', mode: 'majpenta', bright: 0.50, density: 0.32, noise: 0.25, style: 'kalimba', tempo: 58, cycle: 7 },
   },
   // The regions of The Charted Dark, the game the engine was first written for.
   chartedDark: {
@@ -87,7 +95,7 @@ export const PRESETS = {
   },
 };
 
-export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'pulse', 'texture'];
+export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'pulse', 'texture', 'loops'];
 
 /**
  * Styles: the instruments and how they behave. A style changes the sound, not the key.
@@ -101,13 +109,17 @@ export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'puls
  *   wow      tape wow and flutter, 0–1
  *   crackle  vinyl crackle, 0–1
  *   arp      a sequenced arpeggio on the chord, 0–1
+ *   loops    how much of the tape-loop layer plays, 0–1 (a place or mood can override it)
+ *   echoes   'beat' (timed to the tempo) or 'free' (long tape echoes that drift against the beat)
+ *   reverse  chance that a new chord is swelled into by a reversed note, 0–1
+ *   slow     chance that a loop note is a recording played at half speed, 0–1
  */
-const BASE_STYLE = { drone: 1, padLevel: 1, leadLevel: 1, density: 1, octave: 0, echo: 1, tone: 1, wow: 0, crackle: 0, arp: 0, gain: 1 };
+const BASE_STYLE = { drone: 1, padLevel: 1, leadLevel: 1, density: 1, octave: 0, echo: 1, tone: 1, wow: 0, crackle: 0, arp: 0, gain: 1, loops: 0, echoes: 'beat', reverse: 0, slow: 0 };
 const style = (o) => ({ ...BASE_STYLE, ...o });
 export const STYLES = {
   glass: { lead: 'bell',    pad: 'saw',   drone: 1,   padLevel: 1,   leadLevel: 1,   density: 1,   octave: 0,  echo: 1,   tone: 1,    wow: 0, crackle: 0, arp: 0 },
   felt:  { lead: 'piano',   pad: 'organ', drone: 0.6, padLevel: 0.9, leadLevel: 1.8, density: 1.5, octave: -1, echo: 0.35, tone: 0.9, wow: 0, crackle: 0, arp: 0, leadSample: 'piano', room: 'chamber' , gain: 1.84 },
-  tape:  { lead: 'piano',   pad: 'organ', drone: 0.7, padLevel: 0.9, leadLevel: 1.3, density: 1.2, octave: -1, echo: 0.5, tone: 0.55, wow: 1, crackle: 1, arp: 0, leadSample: 'piano', room: 'chamber' , gain: 1.53 },
+  tape:  { lead: 'piano',   pad: 'organ', drone: 0.7, padLevel: 0.9, leadLevel: 1.3, density: 1.2, octave: -1, echo: 0.5, tone: 0.55, wow: 1, crackle: 1, arp: 0, leadSample: 'piano', room: 'chamber' , gain: 1.53, reverse: 0.3 },
   choir: { lead: 'whistle', pad: 'choir', drone: 0.8, padLevel: 1.4, leadLevel: 0.9, density: 0.7, octave: 0,  echo: 0.6, tone: 0.95, wow: 0, crackle: 0, arp: 0 , gain: 1.22 },
   chime: { lead: 'gamelan', pad: 'saw',   drone: 0.7, padLevel: 0.6, leadLevel: 1.6, density: 1.9, octave: 0, echo: 0.8, tone: 1,    wow: 0, crackle: 0, arp: 0 , gain: 1.32 },
   deep:  { lead: 'bell',    pad: 'dark',  drone: 1.1, padLevel: 1,   leadLevel: 0.6, density: 0.4, octave: -1, echo: 1,   tone: 0.5,  wow: 0, crackle: 0, arp: 0 , gain: 0.92 },
@@ -119,6 +131,9 @@ export const STYLES = {
   vibes:     style({ lead: 'bell', leadSample: 'vibes', pad: 'organ', padSample: 'bowedvibes', drone: 0.6, padLevel: 1, leadLevel: 1.1, density: 1.2, octave: -1, echo: 0.5, tone: 0.9 , gain: 1.26 }),
   cathedral: style({ lead: 'bell', leadSample: 'chimes', pad: 'organ', padSample: 'organ', drone: 0.8, padLevel: 0.9, leadLevel: 0.9, density: 0.8, echo: 0.5, room: 'cathedral' , gain: 1.0 }),
   crystal:   style({ lead: 'whistle', leadSample: 'glasses', pad: 'saw', drone: 0.7, padLevel: 0.7, leadLevel: 1, density: 0.6, echo: 0.7, tone: 1, room: 'space' , gain: 1.17 }),
+  // After Music for Airports: a few piano notes on tape loops of different lengths, long free
+  // echoes, the odd reversed swell, a faint organ underneath and a sparse melody on top.
+  airports:  style({ lead: 'piano', leadSample: 'piano', loopSample: 'piano', pad: 'organ', drone: 0.5, padLevel: 0.6, leadLevel: 1.2, density: 0.5, octave: -1, echo: 0.6, tone: 0.85, room: 'hall', loops: 1, echoes: 'free', reverse: 0.25, slow: 0.35, gain: 1.9 }),
 };
 for (const k of Object.keys(STYLES)) STYLES[k] = { ...BASE_STYLE, ...STYLES[k] };
 
@@ -212,6 +227,65 @@ export const STINGERS = {
   fail:     { deg: () => [4, 3, 1, 0], spacing: 2.5, level: 0.9, octave: -1 },
 };
 
+// Echoes: 'beat' follows the tempo; 'free' runs long tape echoes that never line up with it.
+function echoesOf(v, id) {
+  if (v == null) return null;
+  if (v !== 'beat' && v !== 'free') throw new TypeError(`Hush Engine: ${id} has unknown echoes "${v}". Use 'beat' or 'free'.`);
+  return v;
+}
+// Polymeter: the melody's cell repeats every `cycle` eighth notes, against the 16 of a phrase. 0 is off.
+function cycleOf(v, id) {
+  if (v == null || v === 0 || v === false) return 0;
+  if (!Number.isInteger(v) || v < 5 || v > 15) throw new TypeError(`Hush Engine: ${id}.cycle must be 0 (off) or a whole number of eighth notes from 5 to 15.`);
+  return v;
+}
+
+/**
+ * The longest run that occurs twice in a sequence (notes, degrees, anything comparable as a string):
+ * { length, first, second } with the start of each occurrence, or length 0 if nothing repeats.
+ * Used to check that the music never repeats in a way a listener could hear. O(n log n).
+ */
+export function longestRepeat(seq) {
+  const s = Array.from(seq, (x) => String(x)), n = s.length;
+  const ids = new Map(), a = s.map((x) => { if (!ids.has(x)) ids.set(x, ids.size + 1); return ids.get(x); });
+  const M1 = 2147483629, M2 = 2147483587, B = 1000003;
+  const find = (len) => {
+    if (!len) return [0, 0];
+    let h1 = 0, h2 = 0, p1 = 1, p2 = 1;
+    for (let i = 0; i < len; i++) { h1 = (h1 * B + a[i]) % M1; h2 = (h2 * B + a[i]) % M2; if (i) { p1 = (p1 * B) % M1; p2 = (p2 * B) % M2; } }
+    const seen = new Map([[h1 + ':' + h2, 0]]);
+    for (let i = len; i < n; i++) {
+      h1 = ((h1 - a[i - len] * p1 % M1 + M1) * B + a[i]) % M1;
+      h2 = ((h2 - a[i - len] * p2 % M2 + M2) * B + a[i]) % M2;
+      const k = h1 + ':' + h2, j = seen.get(k), at = i - len + 1;
+      if (j != null) {
+        let same = true;
+        for (let q = 0; q < len && same; q++) same = a[j + q] === a[at + q];
+        if (same) return [j, at];
+      } else seen.set(k, at);
+    }
+    return null;
+  };
+  let lo = 0, hi = n - 1, best = [0, 0];
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1, r = find(mid);
+    if (r) { lo = mid; best = r; } else hi = mid - 1;
+  }
+  return { length: lo, first: lo ? best[0] : -1, second: lo ? best[1] : -1 };
+}
+
+// Tape-loop lengths, after Eno's Music for Airports: a few seconds apart, and no two in a simple
+// ratio (within 1% of a/b for a, b up to 9), so they almost never come back into line.
+function loopLengths(count, rnd) {
+  const out = [];
+  const simple = (x) => { for (let b = 1; b <= 9; b++) for (let a = 1; a <= 9; a++) if (Math.abs(x - a / b) < 0.01 * (a / b)) return true; return false; };
+  for (let tries = 0; out.length < count && tries < 500; tries++) {
+    const p = +(15 + rnd() * 21).toFixed(3);
+    if (out.every((q) => !simple(p / q) && Math.abs(p - q) > 1.2)) out.push(p);
+  }
+  return out.sort((x, y) => x - y);
+}
+
 /** Check and normalise a place definition. Throws a readable error on a mistake. */
 export function definePlace(id, p) {
   const who = `place "${id}"`;
@@ -225,6 +299,10 @@ export function definePlace(id, p) {
     style: styleOf(p.style, who),
     room: roomOf(p.room, who),
     motif: motifOf(p.motif, id, who),
+    loops: p.loops == null ? null : num(who, 'loops', p.loops),
+    echoes: echoesOf(p.echoes, who),
+    cycle: cycleOf(p.cycle, who),
+    breath: num(who, 'breath', p.breath ?? 0),
   };
 }
 
@@ -322,6 +400,11 @@ function noiseBuffer(ctx, seconds, rnd) {
  *   worker       false to use a page timer instead of a tiny Web Worker as the clock (default true)
  *   audioSession false to leave the page's audio session alone; by default, on iOS 16.4+ it is set
  *                to 'playback' so the music plays even with the ringer switch on silent
+ *   drift        0–1 (default 0.3): after each full form (A A B A C A), how much the melody's motifs
+ *                change, a note or a beat at a time, and now and then retired for new ones; 0 keeps
+ *                them for the whole session. Leitmotifs never drift.
+ *   loopLengths  seconds for each tape loop (2–8 of them, 1–120 s each); default: chosen from the seed
+ *                so that no two are in a simple ratio
  */
 export function create(opts = {}) {
   const seed = (opts.seed >>> 0) || 1;
@@ -365,6 +448,31 @@ export function create(opts = {}) {
   // Ducking: the level the music dips to, and an optional dialogue signal that drives it.
   let duckLevel = 1, duckSrc = null, duckTimer = null, duckOpts = null, duckedAt = -99;
   const motifs = {};
+  // Separate random streams for the features added in 0.5, so they never change the notes the
+  // composer's own stream chooses: the same seed gives the same chords and phrase decisions as 0.4.
+  const LR = mulberry(seed ^ 0x100f), DR = mulberry(seed ^ 0x2d1f), TR = mulberry(seed ^ 0x3e2a), BR = mulberry(seed ^ 0x4b3b), ER = mulberry(seed ^ 0x5c4c);
+  let drift = clamp(opts.drift ?? 0.3, 0, 1), drifts = 0, resting = false, lastRest = -99;
+  const FREE_ECHO = (() => { const l = 3.3 + ER() * 1.8; let r = l * (1.52 + ER() * 0.3); return { l: +l.toFixed(3), r: +Math.min(9.5, r).toFixed(3) }; })();
+  let loopV = [];
+  function makeLoops(lengths, t0) {
+    if (lengths != null) {
+      if (!Array.isArray(lengths) || lengths.length < 2 || lengths.length > 8 || !lengths.every((x) => typeof x === 'number' && x >= 1 && x <= 120)) {
+        throw new TypeError('Hush Engine: loopLengths must be 2–8 lengths in seconds, each from 1 to 120.');
+      }
+    }
+    const ps = lengths ? lengths.slice() : loopLengths(LOW ? 3 : 5, LR);
+    // each loop holds one chord tone of home (root, third or fifth) in a register of its own, a fixed
+    // place in the stereo field, like separate tape machines around a room
+    const tones = [[0, 0], [2, 0], [4, 0], [0, 1], [4, -1], [2, 1], [4, 1], [0, -1]];
+    loopV = ps.map((period, i) => {
+      const [tone, oct] = tones[i % tones.length];
+      // seeded lengths start spread out; lengths you give all start together, as Eno's tapes did,
+      // so you hear whether (and when) they come back into line
+      const pan = +(((i % 2 ? 1 : -1) * (0.2 + LR() * 0.6))).toFixed(2), level = 0.8 + LR() * 0.4, phase = LR() * period * 0.6;
+      return { period, tone, oct, pan, level, next: t0 + (lengths ? 0 : phase), plays: 0 };
+    });
+  }
+  makeLoops(opts.loopLengths ?? null, 0);
   let pending = null, pendingAt = 0, lastApply = -99, droneNext = 0, revoiceNext = 0, tmpl = [0, 7, 12];
   const padVoices = [];
   const listeners = {};
@@ -390,6 +498,9 @@ export function create(opts = {}) {
       label: p.name,
       style: o.style ?? p.style, S: STYLES[o.style ?? p.style],
       room: o.room ?? p.room ?? STYLES[o.style ?? p.style].room ?? 'hall',
+      loops: o.loops ?? p.loops ?? STYLES[o.style ?? p.style].loops,
+      echoes: o.echoes ?? p.echoes ?? STYLES[o.style ?? p.style].echoes,
+      cycle: o.cycle ?? p.cycle, breath: o.breath ?? p.breath,
     };
   }
   function keyOf(s, o) { return JSON.stringify([s.place, (+s.tint || 0).toFixed(2), s.motion ? 1 : 0, o]); }
@@ -433,11 +544,13 @@ export function create(opts = {}) {
     if (k === 'motion') return T.engine * 0.07 * mix.motion;
     if (k === 'texture') return S.crackle * 0.5 * mix.texture;
     if (k === 'drone') return BASE.drone * S.drone * mix.drone * (1 + 0.35 * intensityTarget);
-    if (k === 'pad') return BASE.pad * S.padLevel * mix.pad * (1 + 0.3 * intensityTarget);
+    // a resting section lets the pads fall back to a breath, so the space is heard
+    if (k === 'pad') return BASE.pad * S.padLevel * mix.pad * (1 + 0.3 * intensityTarget) * (resting ? 0.55 : 1);
     if (k === 'pulse') return arpAmount() * mix.pulse;
+    if (k === 'loops') return T.loops * mix.loops;
     return BASE[k] * mix[k];
   };
-  const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus })[k];
+  const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus, loops: N.loopBus })[k];
   const revLevel = () => 0.15 + 0.6 * T.space;
   function roomImpulse(name) {
     const room = LOW ? { ...ROOMS[name], secs: Math.min(ROOMS[name].secs, 4) } : ROOMS[name];
@@ -471,19 +584,36 @@ export function create(opts = {}) {
       .catch((e) => { rec.state = 'failed'; rec.error = String(e && e.message || e); emit('loaderror', { instrument: name, error: rec.error }); return null; });
     return rec.promise;
   }
-  const loadStyle = (S) => Promise.all([loadInstrument(S.leadSample), loadInstrument(S.padSample)]);
+  const loadStyle = (S) => Promise.all([loadInstrument(S.leadSample), loadInstrument(S.padSample), loadInstrument(S.loopSample)]);
   const ready = (name) => (name && inst[name] && inst[name].state === 'ready' ? inst[name] : null);
   // Play one note from a sampled instrument: the nearest recorded note, retuned by playback rate.
   // dur: when to let go (null: let it ring out). Returns the source.
-  function playSample(rec, name, t, m, level, dest, dur, envelope) {
+  // Treatments: slow plays the recording an octave higher at half speed (a longer, darker, tape-slowed
+  // note at the same pitch); reverse plays it backwards, so it swells in. Returns null for reverse if
+  // the buffer can't be read (e.g. a stand-in), so the caller can fall back.
+  const reversed = new WeakMap();
+  function reverseOf(buf) {
+    if (reversed.has(buf)) return reversed.get(buf);
+    let r = null;
+    if (buf && buf.getChannelData && buf.numberOfChannels && buf.length) {
+      r = ctx.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate || ctx.sampleRate);
+      for (let c = 0; c < buf.numberOfChannels; c++) { const s = buf.getChannelData(c), d = r.getChannelData(c); for (let i = 0, j = s.length - 1; j >= 0; i++, j--) d[i] = s[j]; }
+    }
+    reversed.set(buf, r);
+    return r;
+  }
+  function playSample(rec, name, t, m, level, dest, dur, envelope, treat = {}) {
+    const want = treat.slow ? m + 12 : m;
     let n = rec.notes[0];
-    for (const x of rec.notes) if (Math.abs(x.note - m) < Math.abs(n.note - m)) n = x;
+    for (const x of rec.notes) if (Math.abs(x.note - want) < Math.abs(n.note - want)) n = x;
+    const buf = treat.reverse ? reverseOf(n.buffer) : n.buffer;
+    if (!buf) return null;
     const P = PLAY[name], src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = n.buffer;
-    src.playbackRate.value = Math.pow(2, (m - n.note - (n.tune || 0) / 100) / 12);
+    src.buffer = buf;
+    src.playbackRate.value = Math.pow(2, (want - n.note - (n.tune || 0) / 100) / 12) * (treat.slow ? 0.5 : 1);
     if (src.detune) N.wow.connect(src.detune); // older Safari has no detune on buffer sources
-    const len = n.buffer.duration / src.playbackRate.value;
-    if (n.loop && dur != null) { src.loop = true; src.loopStart = n.loop[0]; src.loopEnd = n.loop[1]; }
+    const len = (buf.duration ?? n.buffer.duration) / src.playbackRate.value;
+    if (n.loop && dur != null && !treat.reverse) { src.loop = true; src.loopStart = n.loop[0]; src.loopEnd = n.loop[1]; }
     if (envelope) envelope(g.gain);
     else {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + P.attack);
@@ -492,7 +622,7 @@ export function create(opts = {}) {
     const end = dur != null ? t + dur + P.release * 1.5 : t + len;
     src.connect(g); g.connect(dest); src.start(t); src.stop(end);
     src.onended = () => g.disconnect();
-    return { src, g, end };
+    return { src, g, end, len };
   }
 
   function build() {
@@ -525,18 +655,20 @@ export function create(opts = {}) {
       return { c, g, room: null };
     });
     n.rooms[0].c.buffer = roomImpulse(T.room); n.rooms[0].room = T.room; n.activeRoom = 0;
-    // Two tempo-synced ping-pong delays. When the tempo moves, the idle one is retimed and the
-    // input cross-fades to it, while the old one's echoes ring out: no pitch warble.
+    // Two ping-pong delays. When the tempo moves, the idle one is retimed and the input cross-fades
+    // to it, while the old one's echoes ring out: no pitch warble. With free echoes, the idle one
+    // takes long tape-echo times that don't follow the beat, and more feedback, as in Discreet Music.
     n.dIn = ctx.createGain();
     n.dOut = ctx.createGain(); n.dOut.gain.value = 0.5; n.dOut.connect(n.master); n.dOut.connect(n.rev);
+    const free = T.echoes === 'free';
     n.delays = [0, 1].map((i) => {
-      const inG = ctx.createGain(), dl = ctx.createDelay(4), dr = ctx.createDelay(4), fb = ctx.createGain(), dlp = ctx.createBiquadFilter(), mg = ctx.createChannelMerger(2);
+      const inG = ctx.createGain(), dl = ctx.createDelay(12), dr = ctx.createDelay(12), fb = ctx.createGain(), dlp = ctx.createBiquadFilter(), mg = ctx.createChannelMerger(2);
       inG.gain.value = i === 0 ? 1 : 0;
-      dl.delayTime.value = stepLen * 1.5; dr.delayTime.value = stepLen * 2.25; fb.gain.value = 0.42;
-      dlp.type = 'lowpass'; dlp.frequency.value = 2600;
+      dl.delayTime.value = free ? FREE_ECHO.l : stepLen * 1.5; dr.delayTime.value = free ? FREE_ECHO.r : stepLen * 2.25; fb.gain.value = free ? 0.58 : 0.42;
+      dlp.type = 'lowpass'; dlp.frequency.value = free ? 1700 : 2600;
       n.dIn.connect(inG); inG.connect(dl); dl.connect(dlp); dlp.connect(dr); dr.connect(fb); fb.connect(dl);
       dl.connect(mg, 0, 0); dr.connect(mg, 0, 1); mg.connect(n.dOut);
-      return { inG, dl, dr, step: stepLen, at: -99 };
+      return { inG, dl, dr, fb, dlp, step: stepLen, mode: free ? 'free' : 'beat', at: -99 };
     });
     n.activeDelay = 0;
 
@@ -581,6 +713,8 @@ export function create(opts = {}) {
     n.leadDry = ctx.createGain(); n.leadDry.connect(n.bellBus);
     n.leadEcho = ctx.createGain(); n.leadEcho.connect(n.dIn);
     n.arpBus = bus(0, 0.6, 0.5, 0.45);
+    // LOOPS: plenty of room and echo, as tape loops played back into a hall would have
+    n.loopBus = bus(0, 0.45, 0.85, 0.35);
 
     // TAPE: a shared wow (slow) and flutter (fast) that bends the pitch of melody and pads
     n.wow = ctx.createGain(); n.wow.gain.value = 0;
@@ -643,6 +777,7 @@ export function create(opts = {}) {
     N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, tc);
     N.arpBus.gain.setTargetAtTime(layerLevel('pulse'), t, 3);
     N.crackleBus.gain.setTargetAtTime(layerLevel('texture'), t, 3);
+    N.loopBus.gain.setTargetAtTime(layerLevel('loops'), t, 4);
     N.wow.gain.setTargetAtTime(S.wow * 9, t, 3);
     N.leadDry.gain.setTargetAtTime(1 - 0.5 * S.echo, t, 2);
     N.leadEcho.gain.setTargetAtTime(0.55 * S.echo, t, 2);
@@ -674,7 +809,7 @@ export function create(opts = {}) {
     retune(t, 4);
     // pad notes that no longer belong are released, not left to clash
     for (const v of padVoices) if (v.end > t && !inScale(v.note - H.root)) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.8); v.end = t + 4; }
-    // mark the arrival, and big moves, with a fresh chord in the new key
+    // mark the arrival, and big moves, with a fresh chord in the new key (the loops follow on their own)
     if (!route.length || t - lastPad > 8) padNext = Math.min(padNext, t);
     if (!route.length) homeNext = true; // arriving in a new key: confirm it with the home chord
     keyNext = t + KEY_STEP;
@@ -688,11 +823,15 @@ export function create(opts = {}) {
       stepLen = stepLen < want ? Math.min(want, stepLen * 1.04) : Math.max(want, stepLen / 1.04);
       if (Math.abs(stepLen - want) < 1e-4) emit('tempo', { time: t, tempo: Math.round(30 / stepLen) });
     }
-    const a = N.delays[N.activeDelay], b = N.delays[1 - N.activeDelay];
-    if (Math.abs(a.step - stepLen) / stepLen > 0.03 && t - a.at > 1.5 && t - b.at > 6) {
-      b.dl.delayTime.setValueAtTime(stepLen * 1.5, t); b.dr.delayTime.setValueAtTime(stepLen * 2.25, t);
-      b.step = stepLen; b.at = t;
-      a.inG.gain.setTargetAtTime(0, t, 0.25); b.inG.gain.setTargetAtTime(1, t, 0.25);
+    const a = N.delays[N.activeDelay], b = N.delays[1 - N.activeDelay], mode = T.echoes;
+    const due = a.mode !== mode || (mode === 'beat' && Math.abs(a.step - stepLen) / stepLen > 0.03);
+    if (due && t - a.at > 1.5 && t - b.at > 6) {
+      const free = mode === 'free';
+      b.dl.delayTime.setValueAtTime(free ? FREE_ECHO.l : stepLen * 1.5, t); b.dr.delayTime.setValueAtTime(free ? FREE_ECHO.r : stepLen * 2.25, t);
+      b.fb.gain.setValueAtTime(free ? 0.58 : 0.42, t); b.dlp.frequency.setValueAtTime(free ? 1700 : 2600, t);
+      b.step = stepLen; b.mode = mode; b.at = t;
+      // free echoes fade across slowly, so the old beat-timed echoes die away under them
+      a.inG.gain.setTargetAtTime(0, t, free || a.mode === 'free' ? 1.5 : 0.25); b.inG.gain.setTargetAtTime(1, t, free || a.mode === 'free' ? 1.5 : 0.25);
       N.activeDelay = 1 - N.activeDelay;
     }
   }
@@ -740,6 +879,8 @@ export function create(opts = {}) {
     // a slight strum: voices enter a few tens of milliseconds apart, as a player's hands would
     notes.forEach((m, k) => padVoice(t + k * 0.035, kind === 'dark' ? m - 12 : m, dur, v, kind));
     emit('chord', { time: t, notes, duration: dur, degree: chordDeg });
+    // now and then a reversed note swells in on the chord's root (its own random stream)
+    if (T.S.reverse && TR() < T.S.reverse) reverseSwell(t, notes[0] + 12);
   }
 
   // ---------- instruments ----------
@@ -885,6 +1026,107 @@ export function create(opts = {}) {
     emit('blip', { time: t });
   }
 
+  // LOOPS: one note of a tape loop. Its pitch is a chord tone of home in the key sounding now, so
+  // the loops follow every key change. A recording if the style has one (now and then slowed to half
+  // speed), otherwise a soft sung tone that swells in and fades, like the voices on Music for Airports.
+  function loopDegree(v) { const L = H.scale.length; return v.tone + v.oct * L; }
+  function loopNote(t, v, i) {
+    const S = T.S, m = degreeToNote(loopDegree(v)) - 12, level = 0.03 * v.level;
+    const slow = TR() < S.slow; // drawn every time, so the treatments never shift the loops' own choices
+    for (let k = voices.length - 1; k >= 0; k--) if (voices[k].end <= t) voices.splice(k, 1);
+    while (voices.length >= MAX_VOICES) { const old = voices.shift(); old.out.gain.cancelScheduledValues(t); old.out.gain.setTargetAtTime(0, t, 0.04); stolen++; }
+    const out = ctx.createGain(), p = ctx.createStereoPanner();
+    p.pan.value = v.pan; out.connect(p); p.connect(N.loopBus);
+    const name = S.loopSample, rec = ready(name);
+    let end;
+    if (rec) {
+      out.gain.value = 1;
+      ({ end } = playSample(rec, name, t, m, level * PLAY[name].level * 1.6, out, null, null, { slow }));
+    } else {
+      const g = ctx.createGain(), hz = mtof(m), oscs = [];
+      [['sine', hz, 1], ['triangle', hz * 2, LOW ? 0 : 0.18]].forEach(([type, f, lvl]) => {
+        if (!lvl) return;
+        const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.value = f; og.gain.value = lvl;
+        N.wow.connect(o.detune); o.connect(og); og.connect(g); oscs.push(o);
+      });
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * 1.3, t + 1.4); g.gain.setTargetAtTime(0, t + 2.2, 1.4);
+      g.connect(out); end = t + 9;
+      oscs.forEach((o) => { o.start(t); o.stop(end); });
+      oscs[0].onended = () => p.disconnect();
+    }
+    voices.push({ end, out });
+    v.plays++;
+    emit('loop', { time: t, voice: i, note: m, period: v.period, slow: !!(rec && slow) });
+  }
+  // Schedule every loop up to the horizon. Loops run on their own clocks, not the beat; while the
+  // layer is off they keep turning silently, so bringing it back in keeps their phase.
+  function loops(now, ahead) {
+    const on = T.loops > 0 && mix.loops > 0;
+    for (let i = 0; i < loopV.length; i++) {
+      const v = loopV[i];
+      while (v.next < ahead) {
+        if (on && v.next >= now - 0.05) loopNote(Math.max(v.next, now), v, i);
+        v.next += v.period;
+      }
+    }
+  }
+
+  // A reversed note swelling into a new chord: a recording played backwards if one is loaded,
+  // otherwise a tone that rises and stops short, as a backwards note does.
+  function reverseSwell(t, m) {
+    const S = T.S, name = S.leadSample, rec = ready(name), level = 0.022;
+    const out = ctx.createGain(), p = ctx.createStereoPanner();
+    p.pan.value = TR() * 0.8 - 0.4; out.connect(p); p.connect(N.padBus); out.gain.value = 1 / BASE.pad;
+    let played = null;
+    if (rec) played = playSample(rec, name, t, m, level * PLAY[name].level, out, null, (gp) => { gp.setValueAtTime(level * PLAY[name].level, t); }, { reverse: true });
+    if (!played) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), len = 3.2;
+      o.type = 'triangle'; o.frequency.value = mtof(m); N.wow.connect(o.detune);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + len); g.gain.linearRampToValueAtTime(0, t + len + 0.06);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.1); o.onended = () => p.disconnect();
+    }
+    emit('swell', { time: t, note: m });
+  }
+
+  // Drift: once each full form has gone by, the motifs move on a little. A note steps up or down, or
+  // one moves to another beat; now and then a motif is retired for a new one of the same length. The
+  // count of notes never changes, so the composer's own choices (which notes play, chords, sections)
+  // stay exactly as they were: only the pitches and placements evolve. Leitmotifs are left alone.
+  function driftAll(t) {
+    drifts++;
+    const changed = [];
+    for (const letter of Object.keys(motifs).sort()) {
+      const m = motifs[letter], r = DR(), k = 1 + ((DR() * (m.deg.length - 1)) | 0), dir = DR() < 0.5 ? -1 : 1, r2 = DR();
+      if (r < drift * 0.25) {
+        motifs[letter] = makeMotif(DR, m.at.length);
+        changed.push({ letter, how: 'new' });
+      } else if (r < drift) {
+        if (r2 < 0.6 || m.at.length < 2) {
+          // a step or two, kept within the motif's usual range so hours of drift never wander off
+          const deg = m.deg.slice(); deg[k] = clamp(deg[k] + dir * (r2 < 0.45 ? 1 : 2), -3, 9);
+          motifs[letter] = { at: m.at, deg };
+          changed.push({ letter, how: 'note' });
+        } else {
+          // move one note to a free slot, keeping the first note on the downbeat
+          const free = [2, 3, 4, 6, 8, 10, 11, 12].filter((s) => !m.at.includes(s));
+          if (free.length) {
+            const at = m.at.slice(); at[k] = free[(DR() * free.length) | 0];
+            const order = at.map((s, i) => [s, m.deg[i]]).sort((a, b) => a[0] - b[0]);
+            motifs[letter] = { at: order.map((x) => x[0]), deg: order.map((x) => x[1]) };
+            changed.push({ letter, how: 'beat' });
+          }
+        }
+      }
+    }
+    // and one loop wears a little: it moves to another tone of the home chord
+    if (loopV.length && DR() < drift * 0.6) {
+      const v = loopV[(DR() * loopV.length) | 0], tones = [0, 2, 4].filter((x) => x !== v.tone);
+      v.tone = tones[(DR() * tones.length) | 0];
+      changed.push({ letter: 'loop', how: 'note' });
+    }
+    emit('drift', { time: t, cycle: drifts, changed });
+  }
+
   // ---------- the composer ----------
   // Meter: a bar is 8 steps (four beats of eighths); a phrase is two bars. Phrases come in
   // question-and-answer pairs, eight phrases make a section, and sections follow a form.
@@ -894,17 +1136,17 @@ export function create(opts = {}) {
 
   // A motif is a short shape of 3–5 notes: rhythm (which steps) and contour (scale-degree moves).
   // Mostly steps to the next note of the scale, sometimes a leap; it rises, then falls back.
-  function makeMotif() {
-    const n = 3 + ((R() * 3) | 0);
+  function makeMotif(rnd = R, count) {
+    const n = count ?? 3 + ((rnd() * 3) | 0);
     const slots = [0, 2, 3, 4, 6, 8, 10, 11, 12];
     const at = [0];
-    while (at.length < n) { const s = slots[1 + ((R() * (slots.length - 1)) | 0)]; if (!at.includes(s)) at.push(s); }
+    while (at.length < n) { const s = slots[1 + ((rnd() * (slots.length - 1)) | 0)]; if (!at.includes(s)) at.push(s); }
     at.sort((a, b) => a - b);
-    const deg = [[0, 2, 4][(R() * 3) | 0]];
+    const deg = [[0, 2, 4][(rnd() * 3) | 0]];
     for (let k = 1; k < n; k++) {
       const up = k < n / 2 ? 0.7 : 0.3; // arch: up first, then down
-      const r = R(), size = r < 0.65 ? 1 : r < 0.88 ? 2 : 3 + ((R() * 2) | 0);
-      deg.push(deg[k - 1] + (R() < up ? size : -size));
+      const r = rnd(), size = r < 0.65 ? 1 : r < 0.88 ? 2 : 3 + ((rnd() * 2) | 0);
+      deg.push(deg[k - 1] + (rnd() < up ? size : -size));
     }
     return { at, deg };
   }
@@ -933,13 +1175,36 @@ export function create(opts = {}) {
     deg.forEach((d, k) => out.push({ at: n === 1 ? 0 : 2 * Math.round((k * (PHRASE / 2 - 2)) / (n - 1)), deg: d, level: 0.045 }));
     return out;
   }
+  // Polymeter: the phrase's opening notes become a short cell that repeats every `cycle` eighth notes,
+  // counted from the start of the piece, so against the 16-step phrase it lands somewhere new each
+  // time round. The cell changes with each phrase; the last note still resolves.
+  function polymeter(base, answer) {
+    const c = T.cycle, most = Math.max(2, Math.floor(c / 3)), cell = [];
+    for (const p of base) { const pos = p.at % c; if (cell.length < most && !cell.some((x) => x.pos === pos)) cell.push({ ...p, pos }); }
+    const out = [];
+    for (let k = 0; k < PHRASE; k++) { const pos = (stepNo + k) % c; for (const x of cell) if (x.pos === pos) out.push({ at: k, deg: x.deg, level: x.level }); }
+    if (out.length) { const last = out[out.length - 1]; last.deg = resolve(last.deg, answer); }
+    return out;
+  }
+  // Breath: at the top of a section, now and then (more often with more breath) the melody rests for
+  // the whole section and the pads fall back, while the drone, wind and loops carry on. Never twice
+  // running, never the opening section.
+  function breathe(t) {
+    const b = BR(), was = resting;
+    resting = T.breath > 0 && phraseNo > 0 && phraseNo - lastRest > SECTION && b < T.breath;
+    if (resting) lastRest = phraseNo;
+    if (N && was !== resting) N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, 5);
+  }
+
   function compose(t) {
     phraseNo++;
     const letter = sectionOf(phraseNo), answer = phraseNo % 2 === 1;
-    if (phraseNo % SECTION === 0) emit('section', { time: t, section: letter, phrase: phraseNo });
+    // Drift: once each whole form (six sections) has gone by, the motifs move on a little.
+    if (phraseNo > 0 && phraseNo % (SECTION * FORM.length) === 0 && drift > 0) driftAll(t);
+    if (phraseNo % SECTION === 0) { breathe(t); emit('section', { time: t, section: letter, phrase: phraseNo, rest: resting }); }
     // Leitmotifs: a place's motif opens every A section; quote() asks for one in the next phrase.
     const own = P[scene.place].motif;
-    const motif = quoteNext || (own && letter === 'A' && phraseNo % SECTION === 0 ? own : null);
+    const motif = quoteNext || (own && letter === 'A' && phraseNo % SECTION === 0 && !resting ? own : null);
     if (motif) {
       quoteNext = null;
       plan = motifPlan(motif);
@@ -970,8 +1235,11 @@ export function create(opts = {}) {
         plan.push({ at, deg: d, level: (0.028 + R() * 0.02) * arc * sec * (1 + 0.3 * intensity) });
       });
       plan.sort((a, b) => a.at - b.at);
+      if (T.cycle) plan = polymeter(plan, answer);
     }
-    emit('phrase', { time: t, section: letter, phrase: phraseNo, answer, played: play, degrees: plan.map((p) => p.deg) });
+    // a resting section still makes its choices (so what follows is unchanged), then lets them go
+    if (resting) plan = [];
+    emit('phrase', { time: t, section: letter, phrase: phraseNo, answer, played: play && !resting, degrees: plan.map((p) => p.deg), ...(resting ? { rest: true } : {}) });
   }
 
   function step(t) {
@@ -989,9 +1257,9 @@ export function create(opts = {}) {
     if (inPhrase === 0) compose(t);
     // degrees become pitches only when played, so a phrase stays in key through a modulation
     for (const p of plan) if (p.at === inPhrase) lead(t, degreeToNote(p.deg), p.level);
-    arp(t);
-    // a stray note between phrases, on a beat, keeps sparse places from going silent
-    if (!plan.length && inPhrase % 2 === 0 && R() < T.density * 0.03) {
+    if (!resting) arp(t);
+    // a stray note between phrases, on a beat, keeps sparse places from going silent (but not a rest)
+    if (!plan.length && !resting && inPhrase % 2 === 0 && R() < T.density * 0.03) {
       const L = H.scale.length;
       lead(t, degreeToNote(resolve((R() * L * 2) | 0, false)), 0.02 + R() * 0.015);
     }
@@ -1019,6 +1287,7 @@ export function create(opts = {}) {
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     const ahead = now + Math.max(+horizon || 0, hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD);
     while (nextT < ahead) { step(nextT); nextT += stepLen; }
+    loops(now, ahead);
   }
 
   // The clock. A tiny Web Worker keeps time: its timer keeps firing when a page's own timers are
@@ -1136,6 +1405,8 @@ export function create(opts = {}) {
       running = true;
       const t = ctx.currentTime;
       nextT = t + 0.1; padNext = t + 0.1; droneNext = t + 15 + R() * 15; revoiceNext = t + 50 + R() * 30; keyNext = t;
+      // the loops start turning from now, each from its own point in its cycle
+      for (const v of loopV) if (v.next < t) v.next = t + ((v.next % v.period) + v.period) % v.period;
       if (pending) commit();
       N.master.gain.cancelScheduledValues(t);
       N.master.gain.setValueAtTime(N.master.gain.value, t);
@@ -1189,12 +1460,14 @@ export function create(opts = {}) {
       const base = pending ? pending.o : over;
       const o = { ...base };
       for (const [k, v] of Object.entries(m || {})) {
-        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space or tempo.`);
+        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle or breath.`);
         if (v == null) { delete o[k]; continue; }
         if (k === 'key') o.key = rootOf(v, 'setMood key');
         else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
         else if (k === 'style') o.style = styleOf(v, 'setMood');
         else if (k === 'room') o.room = roomOf(v, 'setMood');
+        else if (k === 'echoes') o.echoes = echoesOf(v, 'setMood');
+        else if (k === 'cycle') o.cycle = cycleOf(v, 'setMood');
         else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
         else o[k] = num('setMood', k, v);
       }
@@ -1252,6 +1525,24 @@ export function create(opts = {}) {
       duckOpts = { analyser: an, buf: new Float32Array(an.fftSize), threshold: options.threshold ?? -45, level: options.level ?? 0.35, attack: options.attack ?? 0.12, release: options.release ?? 0.8, hold: options.hold ?? 0.4 };
       if (AUTO) duckTimer = setInterval(() => { if (running) followDuck(); }, 50);
     },
+    /**
+     * How much the motifs change after each full form, 0 (never: the same themes all session) to 1
+     * (a lot). Default 0.3. Takes effect at the next form boundary.
+     */
+    setDrift(value) { alive(); drift = clamp(+value || 0, 0, 1); return drift; },
+    get drift() { return drift; },
+    /**
+     * Retime the tape loops: 2–8 lengths in seconds, or null for lengths chosen from the seed again.
+     * They restart from now. Lengths in simple ratios (3, 4, 6) line up again quickly and sound like a
+     * loop; lengths like 23.5, 25.875 and 29.9375 almost never do.
+     */
+    setLoopLengths(lengths) {
+      alive();
+      makeLoops(lengths ?? null, ctx ? ctx.currentTime + 0.1 : 0);
+      return api.loops;
+    },
+    /** The tape loops: each one's length in seconds, the scale degree it holds, and how often it has played. */
+    get loops() { return loopV.map((v) => ({ period: v.period, degree: loopDegree(v), pan: v.pan, plays: v.plays, next: v.next })); },
     /** Hand every setMood() field back to the place. */
     clearMood() { alive(); return queue({ ...(pending ? pending.s : scene) }, {}, 0.6, 0); },
     /** Add or replace a place at runtime. */
@@ -1268,7 +1559,7 @@ export function create(opts = {}) {
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
     },
-    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
@@ -1282,7 +1573,9 @@ export function create(opts = {}) {
       return {
         key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
         samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space },
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath },
+        resting, drifts,
+        echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,
         section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg,
         quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
@@ -1324,4 +1617,4 @@ export function create(opts = {}) {
   return api;
 }
 
-export default { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+export default { create, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };

@@ -1,9 +1,11 @@
 <p align="center">
-  <a href="https://hush-engine.vercel.app"><img src=".github/banner.svg" alt="Hush Engine: generative ambient music for the browser and games. Never loops, always in key, changes like a musician would." width="100%"></a>
+  <a href="https://hush.charl.space"><img src=".github/banner.svg" alt="Hush Engine: generative ambient music for the browser and games. Never loops, always in key, changes like a musician would." width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://hush-engine.vercel.app"><strong>Play with it →</strong></a>
+  <a href="https://hush.charl.space"><strong>Play with it →</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://hush.charl.space/learn.html">Learn how it works</a>
   &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a>
   &nbsp;·&nbsp;
@@ -21,12 +23,14 @@
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
   <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
   <a href="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml/badge.svg"></a>
-  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-30363f?style=flat-square">
+  <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-30363f?style=flat-square">
 </p>
 
 ---
 
 **Hush Engine** writes ambient music live, in the browser, for as long as you let it play. Nothing is pre-recorded and nothing loops, yet every place in your world always sounds like itself. When the place changes, the music follows the way a musician would: **key and mode change one note at a time, tempo eases in, and nothing ever jumps.**
+
+And it's built to be left on. Generative music shouldn't just never repeat exactly: **nobody listening should be able to hear it repeat**, however long they listen. Hush borrows Brian Eno's tools for that: tape loops of lengths that never line up, long free echoes, themes that drift as the hours go by, and sections that rest.
 
 It's small, dependency-free and built to live inside games: give it your audio context and mixer, drive it from your game loop, and listen to its events to move your visuals with the music.
 
@@ -40,8 +44,9 @@ It's small, dependency-free and built to live inside games: give it your audio c
 |---|---|
 | 🎼 **Composed, not random** | Chords on scale degrees, motifs in question-and-answer phrases, bars and beats, and a rondo form. Tension builds and resolves home. |
 | 🔑 **Musical transitions** | The shortest one-note-at-a-time route between any two keys and modes. Tempo eases. Echoes cross-fade to the new beat. |
+| ⏳ **Hours, not minutes** | Eno-style tape loops whose lengths never line up, motifs that drift after each full form, sections that rest, polymeter and free tape echoes. A built-in check measures how repetitive it gets over simulated hours. |
 | 🎻 **Real instruments** | Recorded grand piano, harp, vibraphone (struck and bowed), kalimba, hand chimes, church organ and wine glasses, alongside the synths. Public domain, streamed only when a style needs them. |
-| 🎨 **Twelve styles, five rooms** | From glass bells and felt piano to choirs, gamelan, a cathedral and pulsing arpeggios, in a chamber, hall, cathedral, cave or open space. |
+| 🎨 **Thirteen styles, five rooms** | From glass bells and felt piano to choirs, gamelan, a cathedral, pulsing arpeggios and Eno's airport tape loops, in a chamber, hall, cathedral, cave or open space. |
 | 🎚️ **Finished sound** | A compressor and limiter on the output, every style matched to the same loudness, rooms matched in energy, and notes placed with a player's looseness. |
 | 🎚️ **Reacts to the game** | One intensity control from calm to danger, stingers that land in key on the next beat, leitmotifs for places and characters, and ducking under dialogue, by hand or automatically. |
 | 🎮 **Made for games** | Your own `AudioContext` and mixer, your own game loop, scene changes that wait for the camera to settle, events on the audio clock. |
@@ -97,6 +102,7 @@ A style changes the instruments and how they behave, not the key. Every place ca
 | `kalimba` | kalimba | soft organ | chamber | Bright, plucked, a little earthy |
 | `cathedral` | hand chimes | church organ | cathedral | Still and vast |
 | `crystal` | rubbed wine glasses | warm pads | space | Glass harmonica: pure, sustained, otherworldly |
+| `airports` | grand piano, sparse, over piano tape loops | soft organ | hall | After *Music for Airports*: loops that never line up, free echoes, the odd reversed swell and half-speed note |
 
 They come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0), prepared by [`tools/prepare-samples.py`](tools/prepare-samples.py): trimmed, tuned (each note's tuning is measured and corrected), normalised per instrument and encoded as small MP3s, about 3.7 MB for all of them. They're streamed from a free CDN only when a style needs them; until they land, or if they can't, the style's synth stands in, so the music never waits.
 
@@ -144,6 +150,33 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 
 **Tempo** eases towards its target by at most 4% a beat. The echoes come from two ping-pong delays timed to the beat: when the tempo moves, the idle one is retimed and the sound cross-fades to it while the old echoes ring out. No pitch warble.
 
+## Hours, not minutes
+
+Notes that never repeat exactly aren't enough. A listener recognises the *shape* of a phrase, its rises and falls, even moved up or down, so a piece that keeps restating the same motifs turns, an hour in, into a loop you can hum. These are for games and apps that leave the music on all evening. Each one is [a lesson you can play](https://hush.charl.space/learn.html).
+
+**Tape loops** (`loops` on a place, mood or style). After Eno's "2/1" from *Ambient 1: Music for Airports*, built from loops of about 23.5, 25.9 and 29.9 seconds: a few notes of the home chord, each repeating on its own loop length, chosen from the seed so that no two are in a simple ratio (within 1% of a/b for a, b ≤ 9). Loops of 3, 4 and 6 seconds come back together every 12 seconds; the default lengths take years. They follow every key change, keep turning silently while the layer is off, and have a `mix` level of their own. Give your own with `loopLengths` or `setLoopLengths()`: lengths you give all start together, so you hear whether they come back into line.
+
+**Drift** (`drift`, default 0.3). Once each full form has gone by (A A B A C A: five to fifteen minutes, by tempo), motifs move on a little: a note steps up or down, a note moves to another beat, and now and then a motif is retired for a new one. Leitmotifs never drift. `npm run report:repetition` measures it over three simulated hours:
+
+| place | drift | third-hour phrase shapes already heard in the first half hour | most common shape |
+|---|---|---|---|
+| harbour | 0 | 94% | 29% of all phrases |
+| harbour | 0.3 | 28% | 15% |
+| river | 0 | 94% | 30% |
+| river | 0.3 | 9% | 9% |
+| terminal | 0 | 68% | 36% |
+| terminal | 0.3 | 4% | 14% |
+
+**Breath** (`breath`, 0–1, default 0). At the top of a section, sometimes the melody rests for the whole section and the pads fall back, while the drone, wind and loops carry on. Never the opening section, never twice running.
+
+**Polymeter** (`cycle`, 5–15 or 0). The opening notes of each phrase become a short cell that repeats every `cycle` eighth notes, counted from the start of the piece, so against the 16-step phrase it lands somewhere new each time round.
+
+**Free echoes** (`echoes: 'free'`). Long tape echoes, about 3 to 9 seconds, darker and with more feedback, timed to nothing, as in *Discreet Music*. They cross-fade in from the beat-timed echoes and back.
+
+**Tape treatments** (style fields `reverse` and `slow`). A new chord can be swelled into by a reversed note, and a loop note can be a recording an octave up played at half speed: the same pitch, longer and darker.
+
+**Compatibility:** each of these runs on its own random stream. With `drift: 0` and the new fields off, a seed gives exactly the notes 0.4 gave (a test checks it); with the default drift, the music is the same until the first full form has gone by, then it starts to move on.
+
 ## The music theory inside
 
 | | |
@@ -154,8 +187,8 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | **Rhythm & meter** | Bars of four beats, phrases of two bars. Every note lands on the grid. |
 | **Tension & resolution** | Phrases come in pairs: a question ends on a tone of the current chord, often away from home; the answer comes home to the tonic chord. |
 | **Repetition & contrast** | Sections restate their motif, varied by sequence (moved up or down the scale) and by leaving notes out. New sections bring new motifs in a new register. |
-| **Form** | Sections of eight phrases in a rondo: A A B A C A. |
-| **Texture, dynamics & timbre** | Eight layers through one shared reverb. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Styles set the timbre. |
+| **Form** | Sections of eight phrases in a rondo: A A B A C A. Sections can rest. Motifs drift once each full form has gone by. |
+| **Texture, dynamics & timbre** | Nine layers through one shared reverb. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Styles set the timbre. |
 
 ## Concepts
 
@@ -174,10 +207,14 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `density` | 0–1 | 0.25 | How busy the melody is |
 | `noise` | 0–1 | 0.35 | How much wind |
 | `space` | 0–1 | 0.85 | How much reverb |
+| `loops` | 0–1 | the style's (0, or 1 for `airports`) | How much of the tape-loop layer |
+| `echoes` | `'beat'` or `'free'` | the style's (`'beat'`) | Echoes timed to the tempo, or long free tape echoes |
+| `cycle` | 0, or 5–15 | 0 | Polymeter: the melody cell's length in eighth notes |
+| `breath` | 0–1 | 0 | How often a whole section rests |
 
 **The scene** is where the listener is right now: `{ place, tint, motion, near }`. `tint` (−1 to 1) darkens or brightens the place, `motion` brings in a low hum while something travels, `near` brings in faint beacons up close. A new scene must hold for 2.5 seconds before the music follows, so a camera panning across three borders produces one gentle change at the end.
 
-**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space })` overrides the place, field by field. Pass `null` to hand a field back.
+**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, breath })` overrides the place, field by field. Pass `null` to hand a field back.
 
 ## API
 
@@ -200,6 +237,8 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `maxVoices` | 16 (6 on low) | Most melody notes ringing at once; the oldest fades out to make room |
 | `worker` | `true` | `false` to keep time with a page timer instead of a tiny Web Worker |
 | `audioSession` | `true` | `false` to leave the page's audio session alone (by default iOS 16.4+ plays with the ringer switch on silent) |
+| `drift` | 0.3 | How much the motifs move on after each full form; 0 keeps them all session |
+| `loopLengths` | from the seed | 2–8 tape-loop lengths in seconds (1–120 each) |
 | `samples` | the free CDN | Where the recorded instruments live: a URL (host them yourself by copying `samples/`), `false` for synths only, or `{ baseUrl, fetch }` |
 
 ### Methods and properties
@@ -217,12 +256,14 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `stinger(name \| degrees, { when, spacing, level })` | A cue in key, from the next beat. Returns the audio time it starts. |
 | `quote(degrees?)` | The current place's theme, or the degrees given, as the next phrase. |
 | `duck(level \| false, { attack, release })` · `duckFrom(node \| null, { threshold, level, hold })` | Dip under dialogue, by hand or automatically. |
+| `setDrift(value)` · `drift` | How much the motifs move on, 0–1, from the next form. |
+| `setLoopLengths(lengths \| null)` · `loops` | Retime the tape loops (null: from the seed again) · each loop's `{ period, degree, pan, plays }`. |
 | `addPlace(id, place)` | Add or replace a place at runtime. |
-| `setVolume(v)` · `setMix({ layer: level })` | Levels glide. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`. |
+| `setVolume(v)` · `setMix({ layer: level })` | Levels glide. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`, `loops`. |
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, quality, clock, intensity, duck }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, quality, clock, intensity, duck, resting, drifts, echoes }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
@@ -238,7 +279,10 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `tempo` | The tempo arrived: `{ tempo }` |
 | `room` | The room changed: `{ room }` |
 | `load` · `loaderror` | An instrument's samples arrived · couldn't load: `{ instrument }` · `{ instrument, error }` |
-| `section` · `phrase` | `{ section, phrase }` · `{ section, phrase, answer, played, degrees }` |
+| `section` · `phrase` | `{ section, phrase, rest }` · `{ section, phrase, answer, played, degrees, rest? }` |
+| `loop` | A tape-loop note: `{ voice, note, period, slow }` |
+| `swell` | A reversed note swelling into a chord: `{ note }` |
+| `drift` | The motifs moved on: `{ cycle, changed: [{ letter, how }] }` |
 | `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
@@ -248,7 +292,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `skip` | The page stalled and missed steps were skipped rather than crammed in: `{ steps }` |
 | `start` · `stop` | |
 
-Also exported: `definePlace`, `modulationPath`, `PRESETS` (`hush`, `chartedDark`), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
+Also exported: `definePlace`, `modulationPath`, `longestRepeat` (the longest run that occurs twice in any sequence), `PRESETS` (`hush`, `chartedDark`), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
 
 ## Recipes
 
@@ -319,7 +363,7 @@ const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV
 - **A voice budget.** At most `maxVoices` melody notes ring at once; the oldest is faded in 40 ms to make room.
 - **A light mode** for weak phones (`quality: 'low'`, chosen automatically on devices reporting ≤ 2 GB of memory or ≤ 2 cores): one oscillator per pad and drone voice, lighter synth instruments, one wind band and reverbs capped at 4 s. **Same notes**: quality and samples never change the music, only how it's voiced.
 - **iOS:** the audio session is set to `playback`, so it plays with the ringer switch on silent, and the audio wakes up again after a call or when the tab comes back.
-- **Tested:** 26 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
+- **Tested:** 42 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
 
 ## Development
 
@@ -327,10 +371,11 @@ const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV
 npm test        # builds dist/ and runs the tests with a stand-in audio context (Node 18+)
 npm run build   # src/hush.mjs → dist/hush.mjs (ES module) and dist/hush.js (script tag / CommonJS)
 npm run test:browsers   # every style in Chromium, Firefox and WebKit (npm i --no-save playwright; npx playwright install)
-npx serve .     # the playground, at index.html
+npm run report:repetition   # how repetitive it gets over three simulated hours, with and without drift
+npx serve .     # the playground at index.html, the lessons at learn.html
 ```
 
-The tests check that every note stays in the scale, every key change moves one note per step, answers resolve home, every style plays its own instruments, recorded instruments load lazily and fall back cleanly, samples change the instruments but never the notes, and the same seed gives the same music.
+The tests check that every note stays in the scale, every key change moves one note per step, answers resolve home, every style plays its own instruments, recorded instruments load lazily and fall back cleanly, samples change the instruments but never the notes, the same seed gives the same music (and, with drift off, the same notes as 0.4), loops keep their own periods and never sit in a simple ratio, and drift keeps the third hour from being the first again.
 
 `python3 tools/prepare-samples.py /path/to/VCSL` rebuilds the instruments from the library (needs numpy, scipy and ffmpeg).
 
