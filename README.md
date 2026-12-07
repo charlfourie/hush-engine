@@ -20,7 +20,7 @@
   <img alt="TypeScript types included" src="https://img.shields.io/badge/types-included-8fd3c7?style=flat-square">
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
   <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
-  <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-30363f?style=flat-square">
+  <img alt="Version 0.2.1" src="https://img.shields.io/badge/version-0.2.1-30363f?style=flat-square">
 </p>
 
 ---

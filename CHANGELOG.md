@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 · 7 December 2026
+
+- **Quieter, softer wind.** The wind layer read as static: it was broad, bright noise, and the 0.2 loudness matching made it louder still in some styles. It's now two narrow bands of soft noise around 500–700 Hz under a low-pass, its level follows `noise²` (so the default 0.35 is a hint of air and only high values are windy), and it no longer rises with a style's loudness trim. High-frequency noise at the default setting is down by about 10 dB.
+
 ## 0.2.0 · 7 December 2026
 
 Real instruments, finished sound. Free forever.

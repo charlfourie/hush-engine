@@ -1,4 +1,4 @@
-/*! Hush Engine 0.2.0 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 0.2.1 · MIT · https://github.com/charlfourie/hush-engine */
 (function (global) {
 'use strict';
 /*
@@ -25,7 +25,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -376,7 +376,9 @@ function create(opts = {}) {
   const BASE = { drone: 0.07, pad: 0.11, bells: 1, blips: 1, pulse: 1 };
   const layerLevel = (k) => {
     const S = T.S;
-    if (k === 'wind') return T.noise * 0.05 * mix.wind;
+    // noise² so the default (about 0.35) is a hint of air and only high values are windy; divided by
+    // the style's loudness trim so the wind stays the same whichever style is playing
+    if (k === 'wind') return T.noise * T.noise * 0.09 * mix.wind / S.gain;
     if (k === 'motion') return T.engine * 0.07 * mix.motion;
     if (k === 'texture') return S.crackle * 0.5 * mix.texture;
     if (k === 'drone') return BASE.drone * S.drone * mix.drone;
@@ -543,14 +545,18 @@ function create(opts = {}) {
     }
 
     // WIND
+    // Two narrow bands of soft noise drifting slowly in pitch: a breath of air, not hiss. A low-pass
+    // above them takes off the top, so wind never reads as static.
     n.windBus = bus(0, 0.6, 0.7, 0);
+    const windTop = ctx.createBiquadFilter(); windTop.type = 'lowpass'; windTop.frequency.value = 1800; windTop.Q.value = 0.5;
+    windTop.connect(n.windBus);
     const nb = noiseBuffer(ctx, 5, mulberry(seed ^ 0x77));
     [-0.7, 0.7].forEach((pan, i) => {
       const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lg = ctx.createGain(), p = ctx.createStereoPanner();
       src.buffer = nb; src.loop = true;
-      bp.type = 'bandpass'; bp.Q.value = 0.9; bp.frequency.value = 900 + i * 300;
-      lfo.frequency.value = 0.019 + i * 0.011; lg.gain.value = 650; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
-      p.pan.value = pan; src.connect(bp); bp.connect(p); p.connect(n.windBus); src.start(0, i * 2.3);
+      bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.value = 520 + i * 180;
+      lfo.frequency.value = 0.013 + i * 0.007; lg.gain.value = 300; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
+      p.pan.value = pan; src.connect(bp); bp.connect(p); p.connect(windTop); src.start(0, i * 2.3);
       n.sources.push(src, lfo);
     });
 
