@@ -140,8 +140,9 @@ function roomOf(v, id) {
   return v;
 }
 
-// Where the instruments live. Pinned to a release, served free by jsDelivr from this repository.
-export const DEFAULT_SAMPLES = 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.2.0/samples/';
+// Where the instruments live: served free by jsDelivr from this repository, pinned to the commit
+// that added them, so a published version always gets exactly the samples it was tuned against.
+export const DEFAULT_SAMPLES = 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@70406c3c3917146a441f1161ba5d3f1d64dd9bba/samples/';
 // How each sampled instrument is played: attack and release (s), how long a melody note is held
 // before it is let go (null: let the sample ring out), and a level trim.
 const PLAY = {
