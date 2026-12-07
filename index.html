@@ -83,7 +83,8 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
   <header>
     <span class="label">open source · web audio · mit</span>
     <h1>Hush Engine</h1>
-    <p class="lede">Generative ambient music for the browser and for games. <strong>Nothing is pre-recorded and it never loops.</strong> Twelve styles, from glass bells and real recorded felt piano, harp, vibraphone and kalimba to choirs, gamelan, dark drones and pulsing arpeggios. Raise the tension, fire a game moment, dip it under dialogue, or move the sliders: the music follows the way a musician would: <strong>key changes one note at a time, tempo eases in, nothing jumps</strong>.</p>
+    <p class="lede">Generative ambient music for the browser and for games. <strong>Nothing is pre-recorded and it never loops.</strong> Thirteen styles, from glass bells and real recorded felt piano, harp, vibraphone and kalimba to choirs, gamelan, dark drones and pulsing arpeggios. Raise the tension, fire a game moment, dip it under dialogue, or move the sliders: the music follows the way a musician would: <strong>key changes one note at a time, tempo eases in, nothing jumps</strong>. Leave it on for hours and it won't wear thin: <strong>Eno-style tape loops that never line up, themes that drift, sections that breathe</strong>.</p>
+    <p><a href="learn.html">Learn how it works: eight short lessons you can play →</a></p>
   </header>
 
   <section class="player" aria-label="Playground">
@@ -172,6 +173,39 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     </div>
 
     <details>
+      <summary>eno's toolkit · loops, echoes, polymeter, breath, drift</summary>
+      <div class="controls">
+        <label class="slider"><span class="head"><span class="label">tape loops</span><span class="val" id="v-loops">style</span></span>
+          <input type="range" id="loops" min="0" max="100" value="0">
+          <span class="ends"><span>none</span><span>full</span></span></label>
+        <label class="slider"><span class="head"><span class="label">breath · rests</span><span class="val" id="v-breath">0%</span></span>
+          <input type="range" id="breath" min="0" max="100" value="0">
+          <span class="ends"><span>never</span><span>often</span></span></label>
+        <label class="slider"><span class="head"><span class="label">drift · themes move on</span><span class="val" id="v-drift">30%</span></span>
+          <input type="range" id="drift" min="0" max="100" value="30">
+          <span class="ends"><span>same all session</span><span>restless</span></span></label>
+      </div>
+      <div class="row" style="margin-top:1rem">
+        <span class="label">echoes</span>
+        <div class="chips" id="echoes" role="group" aria-label="Echoes">
+          <button class="chip" type="button" data-echoes="">style's own</button>
+          <button class="chip" type="button" data-echoes="beat">on the beat</button>
+          <button class="chip" type="button" data-echoes="free">free tape echoes</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:1rem">
+        <span class="label">polymeter · melody cell length in eighth notes</span>
+        <div class="chips" id="cycles" role="group" aria-label="Polymeter">
+          <button class="chip" type="button" data-cycle="0">off</button>
+          <button class="chip" type="button" data-cycle="5">5</button>
+          <button class="chip" type="button" data-cycle="7">7</button>
+          <button class="chip" type="button" data-cycle="9">9</button>
+          <button class="chip" type="button" data-cycle="11">11</button>
+        </div>
+      </div>
+    </details>
+
+    <details>
       <summary>layers and scene</summary>
       <div class="controls" id="mix"></div>
       <div class="row" style="margin-top:1rem">
@@ -199,9 +233,13 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <div><dt>game moments</dt><dd>Stingers (discovery, arrival, success, reward, danger, failure) are short phrases in the current key, on the current instrument, starting on the next beat. Cues that land home are confirmed with a soft tonic chord.</dd></div>
       <div><dt>leitmotifs</dt><dd>A place can own a theme: a few scale degrees that open each A section, or that you call for with quote(). Because it's written in degrees, it follows the key wherever the music goes.</dd></div>
       <div><dt>form</dt><dd>Sections of eight phrases follow a rondo: A A B A C A. A always comes back.</dd></div>
-      <div><dt>timbre &amp; style</dt><dd>Twelve styles change the instruments, not the key. Seven are synthesised: glass (FM bells), choir (vowel formants), gamelan (metal bars that beat against each other), deep (dark drones), pulse (a sequenced arpeggio) and felt piano and tape as fallbacks. Five more use real recorded instruments, free to use for anything (CC0): grand piano, kalimba, harp, vibraphone (struck and bowed), hand chimes with a church organ, and rubbed wine glasses.</dd></div>
+      <div><dt>tape loops</dt><dd>After Eno's <em>Music for Airports</em>: a few notes of the home chord, each on a loop of its own length (15 to 36 seconds), chosen so no two are in a simple ratio. They drift in and out of each other and almost never line up, so they keep making chords nobody wrote. They follow every key change.</dd></div>
+      <div><dt>drift</dt><dd>Notes that never repeat aren't enough: listeners recognise a phrase's shape. After each full form, motifs move on a little: a note steps, a note moves beat, now and then one is retired. Without it, nine in ten of the third hour's phrase shapes were heard in the first half hour; with it, about one in five. Leitmotifs never drift.</dd></div>
+      <div><dt>breath &amp; polymeter</dt><dd>A section can rest: the melody stops and the pads fall back while the drone and loops carry on. And the melody can run in a cell of 5, 7, 9 or 11 eighth notes against the 16 of a phrase, landing somewhere new each time round.</dd></div>
+      <div><dt>tape treatments</dt><dd>Echoes can run free of the beat, long and dark, as in <em>Discreet Music</em>. Recordings can be played backwards, swelling into a new chord, or an octave up at half speed, for a longer, darker note.</dd></div>
+      <div><dt>timbre &amp; style</dt><dd>Thirteen styles change the instruments, not the key. Seven are synthesised: glass (FM bells), choir (vowel formants), gamelan (metal bars that beat against each other), deep (dark drones), pulse (a sequenced arpeggio) and felt piano and tape as fallbacks. Five more use real recorded instruments, free to use for anything (CC0): grand piano, kalimba, harp, vibraphone (struck and bowed), hand chimes with a church organ, and rubbed wine glasses. Airports puts the recorded piano on tape loops, with free echoes and the odd reversed swell.</dd></div>
       <div><dt>rooms</dt><dd>Five spaces for the reverb: chamber, hall, cathedral, cave and space. They cross-fade when they change, and carry the same energy, so a bigger room sounds bigger, not louder.</dd></div>
-      <div><dt>texture &amp; dynamics</dt><dd>Eight layers (drone, pad, melody, wind, motion, blips, pulse, texture) through one shared reverb, then a compressor and a limiter, with every style matched to the same loudness. Notes land up to 12 ms either side of the beat and chords are gently strummed, as a player would. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Light opens or closes the filters.</dd></div>
+      <div><dt>texture &amp; dynamics</dt><dd>Nine layers (drone, pad, melody, wind, motion, blips, pulse, texture, loops) through one shared reverb, then a compressor and a limiter, with every style matched to the same loudness. Notes land up to 12 ms either side of the beat and chords are gently strummed, as a player would. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Light opens or closes the filters.</dd></div>
     </dl>
   </section>
 
@@ -242,7 +280,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   // every place in the playground gets a theme made from its name
   const PLACES = Object.fromEntries(Object.entries(H.PRESETS.hush).map(([k, v]) => [k, { ...v, motif: true }]));
   const ROMAN = ['home', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
-  const STYLE_LABELS = { glass: 'glass', felt: 'felt piano', tape: 'tape', choir: 'choir', chime: 'gamelan', deep: 'deep', pulse: 'pulse', kalimba: 'kalimba', harp: 'harp', vibes: 'vibraphone', cathedral: 'cathedral', crystal: 'glass harp' };
+  const STYLE_LABELS = { glass: 'glass', felt: 'felt piano', tape: 'tape', choir: 'choir', chime: 'gamelan', deep: 'deep', pulse: 'pulse', kalimba: 'kalimba', harp: 'harp', vibes: 'vibraphone', cathedral: 'cathedral', crystal: 'glass harp', airports: 'airports' };
   const SAMPLED = (id) => !!(H.STYLES[id].leadSample || H.STYLES[id].padSample);
   let ui = { place: 'harbour', key: 2, mode: 'dorian', style: 'felt' };
 
@@ -349,6 +387,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     $('tempo').value = p.tempo; $('bright').value = Math.round(p.bright * 100); $('density').value = Math.round(p.density * 100);
     $('noise').value = Math.round(p.noise * 100); $('space').value = Math.round(p.space * 100);
     ['key', 'tempo', 'bright', 'density', 'noise', 'space'].forEach(label);
+    toolkitFor(p);
     pressed(); status();
   }
 
@@ -364,6 +403,24 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
     e.currentTarget.setAttribute('aria-pressed', String(on)); hush.setScene({ [k]: on });
   }));
+
+  // ---------- eno's toolkit ----------
+  $('loops').addEventListener('input', (e) => { $('v-loops').textContent = e.target.value + '%'; hush.setMood({ loops: e.target.value / 100 }); });
+  $('breath').addEventListener('input', (e) => { $('v-breath').textContent = e.target.value + '%'; hush.setMood({ breath: e.target.value / 100 }); });
+  $('drift').addEventListener('input', (e) => { $('v-drift').textContent = e.target.value + '%'; hush.setDrift(e.target.value / 100); });
+  const toolkit = { echoes: '', cycle: 0 };
+  function toolkitPressed() {
+    $('echoes').querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.echoes === toolkit.echoes)));
+    $('cycles').querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.cycle === toolkit.cycle)));
+  }
+  $('echoes').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { toolkit.echoes = b.dataset.echoes; hush.setMood({ echoes: b.dataset.echoes || null }); toolkitPressed(); }));
+  $('cycles').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { toolkit.cycle = +b.dataset.cycle; hush.setMood({ cycle: toolkit.cycle }); toolkitPressed(); }));
+  // a place sets the toolkit back to its own character
+  function toolkitFor(p) {
+    toolkit.echoes = ''; toolkit.cycle = p.cycle || 0; toolkitPressed();
+    const lp = Math.round((p.loops ?? H.STYLES[p.style].loops) * 100); $('loops').value = lp; $('v-loops').textContent = lp + '%';
+    $('breath').value = Math.round(p.breath * 100); $('v-breath').textContent = Math.round(p.breath * 100) + '%';
+  }
 
   // ---------- readout ----------
   function status() {

@@ -1,9 +1,9 @@
-// Type definitions for Hush Engine 0.4
+// Type definitions for Hush Engine 0.5
 
 export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
-export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture';
-export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal';
+export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture' | 'loops';
+export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal' | 'airports';
 export type StingerName = 'discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail';
 export type RoomName = 'chamber' | 'hall' | 'cathedral' | 'cave' | 'space';
 export type InstrumentName = 'piano' | 'kalimba' | 'vibes' | 'bowedvibes' | 'harp' | 'glasses' | 'organ' | 'chimes';
@@ -31,6 +31,14 @@ export interface Place {
   room?: RoomName;
   /** A leitmotif: up to 8 scale degrees (0 is home), or true for one made from the place's name. */
   motif?: number[] | true;
+  /** How much of the tape-loop layer, 0–1. Default: the style's (0, or 1 for 'airports'). */
+  loops?: number;
+  /** 'beat': echoes timed to the tempo; 'free': long tape echoes that drift against it. Default: the style's. */
+  echoes?: 'beat' | 'free';
+  /** Polymeter: the melody cell repeats every this many eighth notes (5–15), against 16 a phrase. 0 is off. */
+  cycle?: number;
+  /** How often a whole section rests, 0–1. Default 0. */
+  breath?: number;
 }
 
 export interface Scene {
@@ -53,6 +61,10 @@ export interface Mood {
   noise?: number | null;
   space?: number | null;
   tempo?: number | null;
+  loops?: number | null;
+  echoes?: 'beat' | 'free' | null;
+  cycle?: number | null;
+  breath?: number | null;
 }
 
 export interface Options {
@@ -85,6 +97,10 @@ export interface Options {
   /** false: leave the page's audio session alone. By default iOS 16.4+ is set to 'playback'. */
   audioSession?: boolean;
   /** Where the sampled instruments live (default DEFAULT_SAMPLES), false for synth only, or your own loader. */
+  /** How much the motifs move on after each full form, 0–1. Default 0.3; 0 keeps them all session. */
+  drift?: number;
+  /** 2–8 tape-loop lengths in seconds (1–120 each). Default: chosen from the seed, no two in a simple ratio. */
+  loopLengths?: number[];
   samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
 }
 
@@ -96,7 +112,13 @@ export interface State {
   room: RoomName;
   /** Loading state of each sampled instrument asked for so far. */
   samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
-  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number };
+  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number };
+  /** The melody is resting for this section. */
+  resting: boolean;
+  /** How many times the motifs have drifted. */
+  drifts: number;
+  /** The echoes sounding now. */
+  echoes: 'beat' | 'free';
   stepsToGo: number;
   waiting: boolean;
   section: 'A' | 'B' | 'C';
@@ -115,8 +137,11 @@ export interface Events {
   change: { description: string; target: string; scene: Scene; from: string; steps: number; time: number };
   key: { time: number; from: string; to: string; remaining: number };
   tempo: { time: number; tempo: number };
-  section: { time: number; section: 'A' | 'B' | 'C'; phrase: number };
-  phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean };
+  section: { time: number; section: 'A' | 'B' | 'C'; phrase: number; rest: boolean };
+  phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean };
+  loop: { time: number; voice: number; note: number; period: number; slow: boolean };
+  swell: { time: number; note: number };
+  drift: { time: number; cycle: number; changed: { letter: string; how: 'note' | 'beat' | 'new' }[] };
   chord: { time: number; notes: number[]; duration: number; degree: number };
   bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
   room: { time: number; room: RoomName };
@@ -134,7 +159,15 @@ export interface Events {
   stop: { time: number };
 }
 
+export interface Loop { period: number; degree: number; pan: number; plays: number; next: number }
+
 export interface Engine {
+  /** How much the motifs move on after each full form, 0–1, from the next form. */
+  setDrift(value: number): number;
+  readonly drift: number;
+  /** Retime the tape loops: 2–8 lengths in seconds, or null for lengths from the seed. Given lengths start together. */
+  setLoopLengths(lengths: number[] | null): Loop[];
+  readonly loops: Loop[];
   /** Tension from 0 (calm) to 1 (full), easing there over `ramp` seconds (default 2). */
   setIntensity(value: number, options?: { ramp?: number }): number;
   readonly intensity: number;
@@ -181,9 +214,11 @@ export interface PathStep { root: number; mode: string; scale: number[] }
 export function create(options?: Options): Engine;
 export function definePlace(id: string, place: Place): Required<Omit<Place, 'mode' | 'root'>> & { id: string; root: number; scale: number[]; mode: string; modeName: string };
 export function modulationPath(from: PathStep, to: PathStep): PathStep[];
+/** The longest run that occurs twice in a sequence, and where: length 0 if nothing repeats. */
+export function longestRepeat(seq: ArrayLike<unknown> | Iterable<unknown>): { length: number; first: number; second: number };
 export const PRESETS: Record<'hush' | 'chartedDark', Record<string, Place>>;
 export const SCALES: Record<ModeName, number[]>;
-export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'dark'; leadSample?: InstrumentName; padSample?: InstrumentName; room?: RoomName; gain: number; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
+export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'dark'; leadSample?: InstrumentName; padSample?: InstrumentName; loopSample?: InstrumentName; loops: number; echoes: 'beat' | 'free'; reverse: number; slow: number; room?: RoomName; gain: number; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
 export const STYLES: Record<StyleName, Style>;
 export const ROOMS: Record<RoomName, { secs: number; damp: number; pre: number; early: number }>;
 export const DEFAULT_SAMPLES: string;
@@ -194,7 +229,7 @@ export const TEMPO_RANGE: [number, number];
 export const VERSION: string;
 
 declare const HushEngine: {
-  create: typeof create; definePlace: typeof definePlace; modulationPath: typeof modulationPath;
+  create: typeof create; definePlace: typeof definePlace; modulationPath: typeof modulationPath; longestRepeat: typeof longestRepeat;
   PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; ROOMS: typeof ROOMS; STINGERS: typeof STINGERS; DEFAULT_SAMPLES: string; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
 };
 export default HushEngine;
