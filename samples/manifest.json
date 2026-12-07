@@ -1,0 +1,808 @@
+{
+ "source": "Versilian Community Sample Library (VCSL), CC0: https://github.com/sgossner/VCSL",
+ "instruments": {
+  "piano": {
+   "label": "Kawai grand piano, soft velocity",
+   "notes": [
+    {
+     "note": 33,
+     "file": "piano/33.mp3",
+     "tune": -6.6
+    },
+    {
+     "note": 36,
+     "file": "piano/36.mp3",
+     "tune": -17.7
+    },
+    {
+     "note": 39,
+     "file": "piano/39.mp3",
+     "tune": -9.8
+    },
+    {
+     "note": 42,
+     "file": "piano/42.mp3",
+     "tune": -7.8
+    },
+    {
+     "note": 45,
+     "file": "piano/45.mp3",
+     "tune": -9.9
+    },
+    {
+     "note": 48,
+     "file": "piano/48.mp3",
+     "tune": -9.4
+    },
+    {
+     "note": 50,
+     "file": "piano/50.mp3",
+     "tune": -5.0
+    },
+    {
+     "note": 52,
+     "file": "piano/52.mp3",
+     "tune": -3.5
+    },
+    {
+     "note": 54,
+     "file": "piano/54.mp3",
+     "tune": -3.9
+    },
+    {
+     "note": 56,
+     "file": "piano/56.mp3",
+     "tune": -9.1
+    },
+    {
+     "note": 58,
+     "file": "piano/58.mp3",
+     "tune": -13.7
+    },
+    {
+     "note": 60,
+     "file": "piano/60.mp3",
+     "tune": -5.9
+    },
+    {
+     "note": 62,
+     "file": "piano/62.mp3",
+     "tune": -9.3
+    },
+    {
+     "note": 64,
+     "file": "piano/64.mp3",
+     "tune": -8.5
+    },
+    {
+     "note": 66,
+     "file": "piano/66.mp3",
+     "tune": -8.8
+    },
+    {
+     "note": 68,
+     "file": "piano/68.mp3",
+     "tune": -2.6
+    },
+    {
+     "note": 70,
+     "file": "piano/70.mp3",
+     "tune": -6.7
+    },
+    {
+     "note": 72,
+     "file": "piano/72.mp3",
+     "tune": -1.1
+    },
+    {
+     "note": 74,
+     "file": "piano/74.mp3",
+     "tune": -0.1
+    },
+    {
+     "note": 76,
+     "file": "piano/76.mp3",
+     "tune": -1.3
+    },
+    {
+     "note": 78,
+     "file": "piano/78.mp3",
+     "tune": 2.0
+    },
+    {
+     "note": 80,
+     "file": "piano/80.mp3",
+     "tune": 0.2
+    },
+    {
+     "note": 82,
+     "file": "piano/82.mp3",
+     "tune": 3.8
+    },
+    {
+     "note": 84,
+     "file": "piano/84.mp3",
+     "tune": -1.1
+    },
+    {
+     "note": 87,
+     "file": "piano/87.mp3",
+     "tune": -3.5
+    },
+    {
+     "note": 90,
+     "file": "piano/90.mp3",
+     "tune": -1.6
+    },
+    {
+     "note": 93,
+     "file": "piano/93.mp3",
+     "tune": -2.9
+    },
+    {
+     "note": 96,
+     "file": "piano/96.mp3",
+     "tune": 1.3
+    }
+   ]
+  },
+  "kalimba": {
+   "label": "Kenyan kalimba (mbira)",
+   "notes": [
+    {
+     "note": 59,
+     "file": "kalimba/59.mp3",
+     "tune": -8.5
+    },
+    {
+     "note": 61,
+     "file": "kalimba/61.mp3",
+     "tune": 19.4
+    },
+    {
+     "note": 63,
+     "file": "kalimba/63.mp3",
+     "tune": 9.4
+    },
+    {
+     "note": 66,
+     "file": "kalimba/66.mp3",
+     "tune": 14.1
+    },
+    {
+     "note": 68,
+     "file": "kalimba/68.mp3",
+     "tune": 43.3
+    },
+    {
+     "note": 71,
+     "file": "kalimba/71.mp3",
+     "tune": 18.1
+    },
+    {
+     "note": 73,
+     "file": "kalimba/73.mp3",
+     "tune": 20.4
+    },
+    {
+     "note": 75,
+     "file": "kalimba/75.mp3",
+     "tune": 26.8
+    },
+    {
+     "note": 78,
+     "file": "kalimba/78.mp3",
+     "tune": 35.7
+    },
+    {
+     "note": 81,
+     "file": "kalimba/81.mp3",
+     "tune": -36.4
+    },
+    {
+     "note": 83,
+     "file": "kalimba/83.mp3",
+     "tune": 52.8
+    }
+   ]
+  },
+  "vibes": {
+   "label": "Vibraphone, soft mallets",
+   "notes": [
+    {
+     "note": 53,
+     "file": "vibes/53.mp3",
+     "tune": -1.3
+    },
+    {
+     "note": 57,
+     "file": "vibes/57.mp3",
+     "tune": 0.0
+    },
+    {
+     "note": 60,
+     "file": "vibes/60.mp3",
+     "tune": 0.3
+    },
+    {
+     "note": 64,
+     "file": "vibes/64.mp3",
+     "tune": -0.2
+    },
+    {
+     "note": 67,
+     "file": "vibes/67.mp3",
+     "tune": -0.1
+    },
+    {
+     "note": 71,
+     "file": "vibes/71.mp3",
+     "tune": -0.1
+    },
+    {
+     "note": 74,
+     "file": "vibes/74.mp3",
+     "tune": -0.1
+    },
+    {
+     "note": 77,
+     "file": "vibes/77.mp3",
+     "tune": -0.0
+    },
+    {
+     "note": 81,
+     "file": "vibes/81.mp3",
+     "tune": 0.0
+    },
+    {
+     "note": 84,
+     "file": "vibes/84.mp3",
+     "tune": -0.1
+    },
+    {
+     "note": 88,
+     "file": "vibes/88.mp3",
+     "tune": 0.0
+    }
+   ]
+  },
+  "bowedvibes": {
+   "label": "Vibraphone, bowed",
+   "notes": [
+    {
+     "note": 57,
+     "file": "bowedvibes/57.mp3",
+     "tune": -2.5,
+     "loop": [
+      3.0003,
+      9.0006
+     ]
+    },
+    {
+     "note": 64,
+     "file": "bowedvibes/64.mp3",
+     "tune": -1.9,
+     "loop": [
+      3.0009,
+      8.9998
+     ]
+    },
+    {
+     "note": 67,
+     "file": "bowedvibes/67.mp3",
+     "tune": -1.0,
+     "loop": [
+      3.0013,
+      8.999
+     ]
+    },
+    {
+     "note": 74,
+     "file": "bowedvibes/74.mp3",
+     "tune": -0.1,
+     "loop": [
+      3.0003,
+      8.9993
+     ]
+    },
+    {
+     "note": 81,
+     "file": "bowedvibes/81.mp3",
+     "tune": -0.4,
+     "loop": [
+      3.0005,
+      9.0004
+     ]
+    },
+    {
+     "note": 88,
+     "file": "bowedvibes/88.mp3",
+     "tune": -0.2,
+     "loop": [
+      3.0,
+      8.999
+     ]
+    }
+   ]
+  },
+  "harp": {
+   "label": "Concert harp, mezzo-forte",
+   "notes": [
+    {
+     "note": 38,
+     "file": "harp/38.mp3",
+     "tune": -9.3
+    },
+    {
+     "note": 41,
+     "file": "harp/41.mp3",
+     "tune": -7.2
+    },
+    {
+     "note": 45,
+     "file": "harp/45.mp3",
+     "tune": -6.6
+    },
+    {
+     "note": 52,
+     "file": "harp/52.mp3",
+     "tune": -5.7
+    },
+    {
+     "note": 55,
+     "file": "harp/55.mp3",
+     "tune": -10.7
+    },
+    {
+     "note": 59,
+     "file": "harp/59.mp3",
+     "tune": -15.1
+    },
+    {
+     "note": 62,
+     "file": "harp/62.mp3",
+     "tune": -13.1
+    },
+    {
+     "note": 65,
+     "file": "harp/65.mp3",
+     "tune": -1.3
+    },
+    {
+     "note": 69,
+     "file": "harp/69.mp3",
+     "tune": -8.2
+    },
+    {
+     "note": 72,
+     "file": "harp/72.mp3",
+     "tune": -10.8
+    },
+    {
+     "note": 76,
+     "file": "harp/76.mp3",
+     "tune": -11.2
+    },
+    {
+     "note": 79,
+     "file": "harp/79.mp3",
+     "tune": -5.4
+    },
+    {
+     "note": 83,
+     "file": "harp/83.mp3",
+     "tune": -8.3
+    },
+    {
+     "note": 86,
+     "file": "harp/86.mp3",
+     "tune": -6.6
+    },
+    {
+     "note": 89,
+     "file": "harp/89.mp3",
+     "tune": -6.1
+    },
+    {
+     "note": 93,
+     "file": "harp/93.mp3",
+     "tune": -18.9
+    },
+    {
+     "note": 95,
+     "file": "harp/95.mp3",
+     "tune": -10.4
+    }
+   ]
+  },
+  "glasses": {
+   "label": "Wine glasses, rubbed",
+   "notes": [
+    {
+     "note": 75,
+     "file": "glasses/75.mp3",
+     "tune": 26.6,
+     "loop": [
+      3.0,
+      8.4993
+     ]
+    },
+    {
+     "note": 78,
+     "file": "glasses/78.mp3",
+     "tune": -16.9,
+     "loop": [
+      3.0006,
+      8.5
+     ]
+    },
+    {
+     "note": 82,
+     "file": "glasses/82.mp3",
+     "tune": 57.4,
+     "loop": [
+      3.0001,
+      8.4997
+     ]
+    },
+    {
+     "note": 86,
+     "file": "glasses/86.mp3",
+     "tune": 4.0,
+     "loop": [
+      2.9996,
+      8.5002
+     ]
+    }
+   ]
+  },
+  "organ": {
+   "label": "Renaissance organ, 8-foot stop",
+   "notes": [
+    {
+     "note": 36,
+     "file": "organ/36.mp3",
+     "tune": -2.5,
+     "loop": [
+      2.0069,
+      6.4985
+     ]
+    },
+    {
+     "note": 38,
+     "file": "organ/38.mp3",
+     "tune": 0.5,
+     "loop": [
+      2.0054,
+      6.4938
+     ]
+    },
+    {
+     "note": 40,
+     "file": "organ/40.mp3",
+     "tune": -0.2,
+     "loop": [
+      2.0043,
+      6.4989
+     ]
+    },
+    {
+     "note": 42,
+     "file": "organ/42.mp3",
+     "tune": -3.9,
+     "loop": [
+      1.9987,
+      6.5033
+     ]
+    },
+    {
+     "note": 44,
+     "file": "organ/44.mp3",
+     "tune": -1.3,
+     "loop": [
+      2.0045,
+      6.4964
+     ]
+    },
+    {
+     "note": 46,
+     "file": "organ/46.mp3",
+     "tune": -1.2,
+     "loop": [
+      2.0042,
+      6.4963
+     ]
+    },
+    {
+     "note": 48,
+     "file": "organ/48.mp3",
+     "tune": -1.1,
+     "loop": [
+      2.0013,
+      6.4985
+     ]
+    },
+    {
+     "note": 50,
+     "file": "organ/50.mp3",
+     "tune": 0.5,
+     "loop": [
+      1.9994,
+      6.5025
+     ]
+    },
+    {
+     "note": 52,
+     "file": "organ/52.mp3",
+     "tune": -0.2,
+     "loop": [
+      2.0028,
+      6.4998
+     ]
+    },
+    {
+     "note": 54,
+     "file": "organ/54.mp3",
+     "tune": -0.9,
+     "loop": [
+      2.0024,
+      6.5014
+     ]
+    },
+    {
+     "note": 56,
+     "file": "organ/56.mp3",
+     "tune": -0.4,
+     "loop": [
+      1.9985,
+      6.502
+     ]
+    },
+    {
+     "note": 58,
+     "file": "organ/58.mp3",
+     "tune": -1.2,
+     "loop": [
+      1.998,
+      6.499
+     ]
+    },
+    {
+     "note": 60,
+     "file": "organ/60.mp3",
+     "tune": 0.3,
+     "loop": [
+      2.0006,
+      6.4994
+     ]
+    },
+    {
+     "note": 62,
+     "file": "organ/62.mp3",
+     "tune": -0.1,
+     "loop": [
+      2.0012,
+      6.5005
+     ]
+    },
+    {
+     "note": 64,
+     "file": "organ/64.mp3",
+     "tune": -0.8,
+     "loop": [
+      1.9995,
+      6.5006
+     ]
+    },
+    {
+     "note": 66,
+     "file": "organ/66.mp3",
+     "tune": -0.5,
+     "loop": [
+      1.9988,
+      6.5001
+     ]
+    },
+    {
+     "note": 68,
+     "file": "organ/68.mp3",
+     "tune": -0.4,
+     "loop": [
+      2.0011,
+      6.4997
+     ]
+    },
+    {
+     "note": 70,
+     "file": "organ/70.mp3",
+     "tune": -0.1,
+     "loop": [
+      1.999,
+      6.5001
+     ]
+    },
+    {
+     "note": 72,
+     "file": "organ/72.mp3",
+     "tune": -0.8,
+     "loop": [
+      2.0,
+      6.4997
+     ]
+    },
+    {
+     "note": 74,
+     "file": "organ/74.mp3",
+     "tune": -0.7,
+     "loop": [
+      2.0001,
+      6.5013
+     ]
+    },
+    {
+     "note": 76,
+     "file": "organ/76.mp3",
+     "tune": -0.5,
+     "loop": [
+      2.0005,
+      6.5
+     ]
+    },
+    {
+     "note": 78,
+     "file": "organ/78.mp3",
+     "tune": -1.4,
+     "loop": [
+      1.9995,
+      6.4924
+     ]
+    },
+    {
+     "note": 80,
+     "file": "organ/80.mp3",
+     "tune": -0.4,
+     "loop": [
+      2.0,
+      6.4996
+     ]
+    },
+    {
+     "note": 82,
+     "file": "organ/82.mp3",
+     "tune": -0.5,
+     "loop": [
+      2.0005,
+      6.0607
+     ]
+    },
+    {
+     "note": 84,
+     "file": "organ/84.mp3",
+     "tune": 0.6,
+     "loop": [
+      1.9998,
+      5.9489
+     ]
+    },
+    {
+     "note": 86,
+     "file": "organ/86.mp3",
+     "tune": -0.9,
+     "loop": [
+      2.0001,
+      6.5
+     ]
+    },
+    {
+     "note": 88,
+     "file": "organ/88.mp3",
+     "tune": -0.5,
+     "loop": [
+      1.9997,
+      6.4998
+     ]
+    }
+   ]
+  },
+  "chimes": {
+   "label": "Hand chimes",
+   "notes": [
+    {
+     "note": 60,
+     "file": "chimes/60.mp3",
+     "tune": 14.0
+    },
+    {
+     "note": 62,
+     "file": "chimes/62.mp3",
+     "tune": 11.5
+    },
+    {
+     "note": 64,
+     "file": "chimes/64.mp3",
+     "tune": 6.3
+    },
+    {
+     "note": 66,
+     "file": "chimes/66.mp3",
+     "tune": 12.2
+    },
+    {
+     "note": 68,
+     "file": "chimes/68.mp3",
+     "tune": 1.8
+    },
+    {
+     "note": 70,
+     "file": "chimes/70.mp3",
+     "tune": 3.0
+    },
+    {
+     "note": 72,
+     "file": "chimes/72.mp3",
+     "tune": 0.6
+    },
+    {
+     "note": 74,
+     "file": "chimes/74.mp3",
+     "tune": 0.2
+    },
+    {
+     "note": 76,
+     "file": "chimes/76.mp3",
+     "tune": 2.8
+    },
+    {
+     "note": 78,
+     "file": "chimes/78.mp3",
+     "tune": 4.9
+    },
+    {
+     "note": 80,
+     "file": "chimes/80.mp3",
+     "tune": 2.9
+    },
+    {
+     "note": 81,
+     "file": "chimes/81.mp3",
+     "tune": 1.4
+    },
+    {
+     "note": 84,
+     "file": "chimes/84.mp3",
+     "tune": 1.1
+    },
+    {
+     "note": 86,
+     "file": "chimes/86.mp3",
+     "tune": -2.6
+    },
+    {
+     "note": 88,
+     "file": "chimes/88.mp3",
+     "tune": 3.9
+    },
+    {
+     "note": 90,
+     "file": "chimes/90.mp3",
+     "tune": 2.2
+    },
+    {
+     "note": 92,
+     "file": "chimes/92.mp3",
+     "tune": 4.5
+    },
+    {
+     "note": 94,
+     "file": "chimes/94.mp3",
+     "tune": 3.1
+    },
+    {
+     "note": 96,
+     "file": "chimes/96.mp3",
+     "tune": -1.8
+    }
+   ]
+  }
+ }
+}

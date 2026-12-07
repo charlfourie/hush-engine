@@ -19,7 +19,8 @@
   <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-8fd3c7?style=flat-square">
   <img alt="TypeScript types included" src="https://img.shields.io/badge/types-included-8fd3c7?style=flat-square">
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
-  <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-30363f?style=flat-square">
+  <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
+  <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-30363f?style=flat-square">
 </p>
 
 ---
@@ -27,6 +28,8 @@
 **Hush Engine** writes ambient music live, in the browser, for as long as you let it play. Nothing is pre-recorded and nothing loops, yet every place in your world always sounds like itself. When the place changes, the music follows the way a musician would: **key and mode change one note at a time, tempo eases in, and nothing ever jumps.**
 
 It's small, dependency-free and built to live inside games: give it your audio context and mixer, drive it from your game loop, and listen to its events to move your visuals with the music.
+
+**Free forever.** Hush Engine is MIT-licensed and will never be paid, freemium or "pro". Its recorded instruments are public domain (CC0). Music you make with it is yours: use it in anything, commercial or not, with no royalties and no credit required.
 
 > It started as the soundtrack for [The Charted Dark](https://charl.space/games/), a slow space-trading game, where each faction's space has its own key and crossing a border should feel like a change in light, not a new track.
 
@@ -36,10 +39,12 @@ It's small, dependency-free and built to live inside games: give it your audio c
 |---|---|
 | 🎼 **Composed, not random** | Chords on scale degrees, motifs in question-and-answer phrases, bars and beats, and a rondo form. Tension builds and resolves home. |
 | 🔑 **Musical transitions** | The shortest one-note-at-a-time route between any two keys and modes. Tempo eases. Echoes cross-fade to the new beat. |
-| 🎨 **Seven styles** | Glass bells, felt piano, worn tape, choir, gamelan, dark drones and pulsing arpeggios, from one engine. |
+| 🎻 **Real instruments** | Recorded grand piano, harp, vibraphone (struck and bowed), kalimba, hand chimes, church organ and wine glasses, alongside the synths. Public domain, streamed only when a style needs them. |
+| 🎨 **Twelve styles, five rooms** | From glass bells and felt piano to choirs, gamelan, a cathedral and pulsing arpeggios, in a chamber, hall, cathedral, cave or open space. |
+| 🎚️ **Finished sound** | A compressor and limiter on the output, every style matched to the same loudness, rooms matched in energy, and notes placed with a player's looseness. |
 | 🎮 **Made for games** | Your own `AudioContext` and mixer, your own game loop, scene changes that wait for the camera to settle, events on the audio clock. |
 | 🌱 **Deterministic** | The same seed and the same calls give the same music, so a saved game sounds the same when it loads. |
-| 🪶 **Small** | One file, no dependencies, about 50 KB unminified. TypeScript types included. |
+| 🪶 **Small** | One file, no dependencies, about 60 KB unminified. Instruments load on demand. TypeScript types included. |
 
 ## Quick start
 
@@ -78,15 +83,33 @@ No build step? The script build puts `HushEngine` on `window`:
 
 A style changes the instruments and how they behave, not the key. Every place can have its own, and switching mid-piece is seamless: new notes use the new instruments while the old ones ring out.
 
+### Recorded instruments
+
+| Style | Melody | Chords | Room | Character |
+|---|---|---|---|---|
+| `felt` | grand piano, played softly | soft organ | chamber | Close and intimate, in the vein of *Music for Airports* |
+| `tape` | grand piano | soft organ | chamber | The same, on a worn cassette: wow, flutter and vinyl crackle |
+| `harp` | concert harp | bowed vibraphone | hall | Flowing and warm |
+| `vibes` | vibraphone, soft mallets | bowed vibraphone | hall | Late-night, glowing |
+| `kalimba` | kalimba | soft organ | chamber | Bright, plucked, a little earthy |
+| `cathedral` | hand chimes | church organ | cathedral | Still and vast |
+| `crystal` | rubbed wine glasses | warm pads | space | Glass harmonica: pure, sustained, otherworldly |
+
+They come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0), prepared by [`tools/prepare-samples.py`](tools/prepare-samples.py): trimmed, tuned (each note's tuning is measured and corrected), normalised per instrument and encoded as small MP3s, about 3.7 MB for all of them. They're streamed from a free CDN only when a style needs them; until they land, or if they can't, the style's synth stands in, so the music never waits.
+
+### Synthesised
+
 | Style | Melody | Chords | Character |
 |---|---|---|---|
 | `glass` | FM glass bells | warm saw pads | The original: clear, spacious, starlit |
-| `felt` | felt piano | soft organ | Close and intimate, in the vein of *Music for Airports* |
-| `tape` | felt piano | soft organ | The same, on a worn cassette: wow, flutter and vinyl crackle |
 | `choir` | a breathy whistle | voices on an open "ah" | Human and hymn-like |
 | `chime` | gamelan bars that beat against each other | thin pads | Bright, busy, shimmering |
 | `deep` | rare, low bells | dark, closed pads | Dark ambient: a heavy drone and a lot of space |
 | `pulse` | sparse bells | warm pads | A Berlin-school arpeggio that follows the chords and the tempo |
+
+### Rooms
+
+`chamber` (small and close), `hall` (the default), `cathedral` (long and high), `cave` (dark, with early echoes off the walls) and `space` (endless and soft). A style brings its own room, a place or a mood can choose another, and changing room cross-fades between two reverbs. Every room carries the same energy, so a bigger room sounds bigger, not louder.
 
 ## How it changes key
 
@@ -124,6 +147,7 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `root` | `'C'`…`'B'` with `#` or `b`, or 0–11 | `'D'` | The key: the home note |
 | `mode` | a mode name, or an array of semitones | `'dorian'` | `lydian`, `ionian` (major), `mixolydian`, `dorian`, `aeolian` (minor), `majpenta`, `minpenta`, or e.g. `[0, 2, 3, 7, 8]` |
 | `style` | a style name | `'glass'` | See [Styles](#styles) |
+| `room` | a room name | the style's, or `'hall'` | See [Rooms](#rooms) |
 | `tempo` | 30–120 bpm | 50 | The beat; the echoes follow it |
 | `bright` | 0–1 | 0.45 | Muffled to glassy |
 | `density` | 0–1 | 0.25 | How busy the melody is |
@@ -132,7 +156,7 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 
 **The scene** is where the listener is right now: `{ place, tint, motion, near }`. `tint` (−1 to 1) darkens or brightens the place, `motion` brings in a low hum while something travels, `near` brings in faint beacons up close. A new scene must hold for 2.5 seconds before the music follows, so a camera panning across three borders produces one gentle change at the end.
 
-**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, tempo, bright, density, noise, space })` overrides the place, field by field. Pass `null` to hand a field back.
+**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space })` overrides the place, field by field. Pass `null` to hand a field back.
 
 ## API
 
@@ -151,11 +175,13 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `settle` | 2.5 | Seconds a new scene must hold before the music follows |
 | `minGap` | 4 | Minimum seconds between scene changes |
 | `keyStep` | 3 | Seconds between the steps of a key or mode change |
+| `samples` | the free CDN | Where the recorded instruments live: a URL (host them yourself by copying `samples/`), `false` for synths only, or `{ baseUrl, fetch }` |
 
 ### Methods and properties
 
 | | |
 |---|---|
+| `preload(styles?)` | Load the recorded instruments for some styles (default: the current one) ahead of time, e.g. behind a loading screen. Resolves with their states. |
 | `start()` · `stop()` | Fade in over four seconds · out over two. Start from a user gesture. |
 | `update()` | Schedule the next stretch of music. Only with `autoUpdate: false`; at least every 250 ms. |
 | `setScene({ place, tint, motion, near })` | Where the listener is. Returns `true` if anything changed. |
@@ -167,7 +193,7 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, target, stepsToGo, waiting, section, bar, chord }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord }` |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
 
@@ -180,13 +206,15 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `change` | A new scene or mood was taken up: `{ description, target, scene, from, steps }` |
 | `key` | One step of a key change: `{ from, to, remaining }` |
 | `tempo` | The tempo arrived: `{ tempo }` |
+| `room` | The room changed: `{ room }` |
+| `load` · `loaderror` | An instrument's samples arrived · couldn't load: `{ instrument }` · `{ instrument, error }` |
 | `section` · `phrase` | `{ section, phrase }` · `{ section, phrase, answer, played, degrees }` |
 | `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
 | `start` · `stop` | |
 
-Also exported: `definePlace`, `modulationPath`, `PRESETS` (`hush`, `chartedDark`), `STYLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
+Also exported: `definePlace`, `modulationPath`, `PRESETS` (`hush`, `chartedDark`), `STYLES`, `ROOMS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
 
 ## Recipes
 
@@ -227,11 +255,22 @@ hush.on('bell', ({ time, note }) => setTimeout(() => flash(note), (time - hush.c
 </details>
 
 <details>
+<summary><strong>Host the instruments yourself</strong></summary>
+
+Copy the `samples/` folder anywhere static and point the engine at it, e.g. for an offline game or a strict content policy:
+
+```js
+const hush = create({ samples: '/assets/hush-samples/' });
+```
+</details>
+
+<details>
 <summary><strong>Render to audio, offline</strong></summary>
 
 ```js
 const secs = 120, ctx = new OfflineAudioContext(2, 44100 * secs, 44100);
 const hush = create({ seed: 7, context: ctx, autoUpdate: false, places: { p: { root: 'F', style: 'tape' } } });
+await hush.preload();                         // so the recorded piano plays from the first note
 for (let t = 0.25; t < secs; t += 0.25) ctx.suspend(t).then(() => { hush.update(); ctx.resume(); });
 hush.start();
 const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV for a trailer
@@ -246,10 +285,12 @@ npm run build   # src/hush.mjs → dist/hush.mjs (ES module) and dist/hush.js (s
 npx serve .     # the playground, at index.html
 ```
 
-The tests check that every note stays in the scale, every key change moves one note per step, answers resolve home, every style plays its own instruments, and the same seed gives the same music.
+The tests check that every note stays in the scale, every key change moves one note per step, answers resolve home, every style plays its own instruments, recorded instruments load lazily and fall back cleanly, samples change the instruments but never the notes, and the same seed gives the same music.
+
+`python3 tools/prepare-samples.py /path/to/VCSL` rebuilds the instruments from the library (needs numpy, scipy and ffmpeg).
 
 Where it's going: [ROADMAP.md](ROADMAP.md). Want to help: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-MIT © [Charl Fourie](https://charl.space)
+The engine is MIT © [Charl Fourie](https://charl.space), and free forever. The recorded instruments in `samples/` come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios, released under CC0 (public domain): thank you. Music made with Hush Engine belongs to whoever makes it.

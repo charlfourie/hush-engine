@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 · 7 December 2026
+
+Real instruments, finished sound. Free forever.
+
+- **Recorded instruments** from the Versilian Community Sample Library (CC0): grand piano (soft), harp, vibraphone with soft mallets and bowed, kalimba, hand chimes, Renaissance church organ and rubbed wine glasses. Measured and corrected tuning, about 3.7 MB in all, streamed from jsDelivr only when a style needs them, or self-hosted with `samples: '/your/path/'`.
+- **Five new styles**: `kalimba`, `harp`, `vibes`, `cathedral` and `crystal`. `felt` and `tape` now play the recorded piano. Every sampled style has a synth fallback while loading, offline or with `samples: false`.
+- `preload(styles)` to load instruments ahead of time; `load` and `loaderror` events; `state.samples`.
+- **Rooms**: `chamber`, `hall`, `cathedral`, `cave` and `space`, on places, moods and styles, cross-faded between two reverbs and matched in energy. Fixed a reverb filter that could run away with long, dark rooms.
+- **Finishing**: a limiter after the compressor, and every style matched to the same loudness (about -28 dB RMS, measured by rendering).
+- **Humanising**: melody notes land up to 12 ms either side of the beat with a variable touch; pad chords are strummed.
+- `hush` preset: five new places, one per new style.
+- Tests for lazy loading, fallback, rooms, the limiter, and that samples never change the notes.
+
 ## 0.1.0 · 7 December 2026
 
 First release, spun out of The Charted Dark's soundtrack.

@@ -1,9 +1,11 @@
-// Type definitions for Hush Engine 0.1
+// Type definitions for Hush Engine 0.2
 
 export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
 export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture';
-export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse';
+export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal';
+export type RoomName = 'chamber' | 'hall' | 'cathedral' | 'cave' | 'space';
+export type InstrumentName = 'piano' | 'kalimba' | 'vibes' | 'bowedvibes' | 'harp' | 'glasses' | 'organ' | 'chimes';
 
 /** A place: its key and character. Numbers are 0–1 unless noted. */
 export interface Place {
@@ -24,6 +26,8 @@ export interface Place {
   tempo?: number;
   /** The instruments. Default 'glass'. */
   style?: StyleName;
+  /** The reverb's space. Default: the style's, or 'hall'. */
+  room?: RoomName;
 }
 
 export interface Scene {
@@ -40,6 +44,7 @@ export interface Mood {
   key?: NoteName | number | null;
   mode?: ModeName | number[] | null;
   style?: StyleName | null;
+  room?: RoomName | null;
   bright?: number | null;
   density?: number | null;
   noise?: number | null;
@@ -68,6 +73,8 @@ export interface Options {
   minGap?: number;
   /** Seconds between the one-note steps of a key or mode change. Default 3. */
   keyStep?: number;
+  /** Where the sampled instruments live (default DEFAULT_SAMPLES), false for synth only, or your own loader. */
+  samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
 }
 
 export interface State {
@@ -75,7 +82,10 @@ export interface State {
   mode: string;
   tempo: number;
   style: StyleName;
-  target: { key: string; mode: string; tempo: number; style: StyleName; bright: number; density: number; noise: number; space: number };
+  room: RoomName;
+  /** Loading state of each sampled instrument asked for so far. */
+  samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
+  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number };
   stepsToGo: number;
   waiting: boolean;
   section: 'A' | 'B' | 'C';
@@ -91,7 +101,10 @@ export interface Events {
   section: { time: number; section: 'A' | 'B' | 'C'; phrase: number };
   phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[] };
   chord: { time: number; notes: number[]; duration: number; degree: number };
-  bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' };
+  bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
+  room: { time: number; room: RoomName };
+  load: { instrument: InstrumentName };
+  loaderror: { instrument: InstrumentName; error: string };
   pulse: { time: number; note: number };
   drone: { time: number; notes: number[] };
   blip: { time: number };
@@ -100,6 +113,8 @@ export interface Events {
 }
 
 export interface Engine {
+  /** Load the sampled instruments for some styles (default: the current one). Resolves with their loading states. */
+  preload(styles?: StyleName | StyleName[]): Promise<State['samples']>;
   start(): void;
   stop(): void;
   update(): void;
@@ -133,8 +148,10 @@ export function definePlace(id: string, place: Place): Required<Omit<Place, 'mod
 export function modulationPath(from: PathStep, to: PathStep): PathStep[];
 export const PRESETS: Record<'hush' | 'chartedDark', Record<string, Place>>;
 export const SCALES: Record<ModeName, number[]>;
-export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'dark'; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
+export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'dark'; leadSample?: InstrumentName; padSample?: InstrumentName; room?: RoomName; gain: number; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
 export const STYLES: Record<StyleName, Style>;
+export const ROOMS: Record<RoomName, { secs: number; damp: number; pre: number; early: number }>;
+export const DEFAULT_SAMPLES: string;
 export const LAYERS: Layer[];
 export const NOTE_NAMES: string[];
 export const TEMPO_RANGE: [number, number];
@@ -142,6 +159,6 @@ export const VERSION: string;
 
 declare const HushEngine: {
   create: typeof create; definePlace: typeof definePlace; modulationPath: typeof modulationPath;
-  PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
+  PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; ROOMS: typeof ROOMS; DEFAULT_SAMPLES: string; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
 };
 export default HushEngine;

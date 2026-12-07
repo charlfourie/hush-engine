@@ -80,7 +80,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
   <header>
     <span class="label">open source · web audio · mit</span>
     <h1>Hush Engine</h1>
-    <p class="lede">Generative ambient music for the browser and for games. <strong>Nothing is pre-recorded and it never loops.</strong> Seven styles, from glass bells and felt piano to choirs, gamelan, dark drones and pulsing arpeggios. Move the sliders and the music follows the way a musician would: <strong>key changes one note at a time, tempo eases in, nothing jumps</strong>.</p>
+    <p class="lede">Generative ambient music for the browser and for games. <strong>Nothing is pre-recorded and it never loops.</strong> Twelve styles, from glass bells and real recorded felt piano, harp, vibraphone and kalimba to choirs, gamelan, dark drones and pulsing arpeggios. Move the sliders and the music follows the way a musician would: <strong>key changes one note at a time, tempo eases in, nothing jumps</strong>.</p>
   </header>
 
   <section class="player" aria-label="Playground">
@@ -115,6 +115,11 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     <div class="row">
       <span class="label">style · the instruments</span>
       <div class="chips" id="styles" role="group" aria-label="Style"></div>
+    </div>
+
+    <div class="row">
+      <span class="label">room · where it's played</span>
+      <div class="chips" id="rooms" role="group" aria-label="Room"></div>
     </div>
 
     <div class="row">
@@ -171,8 +176,9 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <div><dt>tension &amp; resolution</dt><dd>Phrases come in pairs. A question ends on a tone of the current chord, often away from home; the answer comes home to the tonic chord.</dd></div>
       <div><dt>repetition &amp; contrast</dt><dd>Each section restates its motif, varied by moving it up or down the scale and leaving notes out. New sections bring new motifs.</dd></div>
       <div><dt>form</dt><dd>Sections of eight phrases follow a rondo: A A B A C A. A always comes back.</dd></div>
-      <div><dt>timbre &amp; style</dt><dd>Seven styles change the instruments, not the key: glass (FM bells), felt piano, tape (wow, flutter and crackle), choir (vowel formants), chime (gamelan bars that beat against each other), deep (dark drones) and pulse (a sequenced arpeggio on the chord).</dd></div>
-      <div><dt>texture &amp; dynamics</dt><dd>Eight layers (drone, pad, melody, wind, motion, blips, pulse, texture) through one shared reverb. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Light opens or closes the filters.</dd></div>
+      <div><dt>timbre &amp; style</dt><dd>Twelve styles change the instruments, not the key. Seven are synthesised: glass (FM bells), choir (vowel formants), gamelan (metal bars that beat against each other), deep (dark drones), pulse (a sequenced arpeggio) and felt piano and tape as fallbacks. Five more use real recorded instruments, free to use for anything (CC0): grand piano, kalimba, harp, vibraphone (struck and bowed), hand chimes with a church organ, and rubbed wine glasses.</dd></div>
+      <div><dt>rooms</dt><dd>Five spaces for the reverb: chamber, hall, cathedral, cave and space. They cross-fade when they change, and carry the same energy, so a bigger room sounds bigger, not louder.</dd></div>
+      <div><dt>texture &amp; dynamics</dt><dd>Eight layers (drone, pad, melody, wind, motion, blips, pulse, texture) through one shared reverb, then a compressor and a limiter, with every style matched to the same loudness. Notes land up to 12 ms either side of the beat and chords are gently strummed, as a player would. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Light opens or closes the filters.</dd></div>
     </dl>
   </section>
 
@@ -212,10 +218,11 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   const MODES = [['lydian', 'Lydian'], ['ionian', 'major'], ['mixolydian', 'Mixolydian'], ['dorian', 'Dorian'], ['aeolian', 'Aeolian'], ['majpenta', 'major penta'], ['minpenta', 'minor penta']];
   const PLACES = H.PRESETS.hush;
   const ROMAN = ['home', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
-  const STYLE_LABELS = { glass: 'glass', felt: 'felt piano', tape: 'tape', choir: 'choir', chime: 'chime', deep: 'deep', pulse: 'pulse' };
+  const STYLE_LABELS = { glass: 'glass', felt: 'felt piano', tape: 'tape', choir: 'choir', chime: 'gamelan', deep: 'deep', pulse: 'pulse', kalimba: 'kalimba', harp: 'harp', vibes: 'vibraphone', cathedral: 'cathedral', crystal: 'glass harp' };
+  const SAMPLED = (id) => !!(H.STYLES[id].leadSample || H.STYLES[id].padSample);
   let ui = { place: 'harbour', key: 2, mode: 'dorian', style: 'felt' };
 
-  const hush = H.create({ seed: 0xC0FFEE, places: PLACES, place: 'harbour', volume: 0.5 });
+  const hush = H.create({ seed: 0xC0FFEE, places: PLACES, place: 'harbour', volume: 0.5, samples: new URL('samples/', location.href).href });
 
   // ---------- circle of fifths ----------
   const wheel = $('wheel'), NS = 'http://www.w3.org/2000/svg';
@@ -262,10 +269,18 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   const styleBox = $('styles');
   Object.keys(H.STYLES).forEach((id) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.style = id; b.textContent = STYLE_LABELS[id] || id;
-    b.addEventListener('click', () => { ui.style = id; hush.setMood({ style: id }); pressed(); status(); });
+    if (SAMPLED(id)) b.title = 'real recorded instruments';
+    b.addEventListener('click', () => { ui.style = id; ui.room = null; hush.preload(id); hush.setMood({ style: id, room: null }); pressed(); status(); });
     styleBox.appendChild(b);
   });
+  const roomBox = $('rooms');
+  Object.keys(H.ROOMS).forEach((id) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.room = id; b.textContent = id;
+    b.addEventListener('click', () => { ui.room = id; hush.setMood({ room: id }); pressed(); status(); });
+    roomBox.appendChild(b);
+  });
   function pressed() {
+    roomBox.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.room === (ui.room || hush.state.target.room || hush.state.room))));
     styleBox.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === ui.style)));
     placeBox.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.place === ui.place)));
     modeBox.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === ui.mode)));
@@ -284,7 +299,8 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   // A place resets every slider to that place's character.
   function usePlace(id) {
     const p = hush.places[id];
-    ui.place = id; ui.key = p.root; ui.mode = p.mode; ui.style = p.style;
+    ui.place = id; ui.key = p.root; ui.mode = p.mode; ui.style = p.style; ui.room = p.room || H.STYLES[p.style].room || 'hall';
+    hush.preload(p.style);
     hush.clearMood(); hush.setScene({ place: id });
     $('key').value = FIFTHS.indexOf(p.root);
     $('tempo').value = p.tempo; $('bright').value = Math.round(p.bright * 100); $('density').value = Math.round(p.density * 100);
@@ -312,6 +328,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     $('desc').textContent = s.key + ' ' + s.mode + ' · ' + (STYLE_LABELS[s.style] || s.style);
     const st = $('status');
     if (!hush.playing) { st.textContent = 'press play · headphones help'; st.className = 'label'; }
+    else if (Object.entries(s.samples).some(([k, v]) => v === 'loading')) { st.textContent = 'fetching real instruments · playing a synth until they land'; st.className = 'label moving'; }
     else if (s.waiting) { st.textContent = 'listening for you to finish…'; st.className = 'label moving'; }
     else if (s.stepsToGo) { st.textContent = 'moving to ' + s.target.key + ' ' + s.target.mode + ' · ' + s.stepsToGo + ' step' + (s.stepsToGo === 1 ? '' : 's') + ' to go'; st.className = 'label moving'; }
     else if (s.tempo !== s.target.tempo) { st.textContent = 'easing to ' + s.target.tempo + ' bpm'; st.className = 'label moving'; }

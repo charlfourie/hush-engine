@@ -1,8 +1,10 @@
 # Roadmap
 
-Hush Engine's aim is to be the generative music engine people reach for when a game or app needs music that lives with the world: always changing, never looping, and always musically right. The principles stay the same as it grows: **calm by default, every change made the way a musician would make it, deterministic, and small.**
+Hush Engine's aim is to be the generative music engine people reach for when a game or app needs music that lives with the world: always changing, never looping, and always musically right, and as good as or better than anything paid. The principles stay the same as it grows: **free forever, calm by default, every change made the way a musician would make it, deterministic, and small.**
 
-## 0.1: foundations (now)
+**Free forever** means everything on this roadmap ships free and open source: no paid tier, no pro version, no paid packs.
+
+## 0.1: foundations
 
 - [x] Six layers: drone, pad, bells, wind, motion, blips
 - [x] Places, scenes and direct mood control
@@ -14,7 +16,23 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 - [x] Offline rendering through `OfflineAudioContext`
 - [x] A public playground
 
-## 0.2: more expression
+## 0.2: real instruments (now)
+
+- [x] Recorded instruments from the Versilian Community Sample Library (CC0): grand piano, harp, vibraphone (struck and bowed), kalimba, hand chimes, church organ, wine glasses
+- [x] Five new styles on them: kalimba, harp, vibes, cathedral, crystal; felt and tape now use the recorded piano
+- [x] Lazy loading from a free CDN, self-hosting, a synth fallback while loading or offline, `preload()`
+- [x] Rooms: chamber, hall, cathedral, cave, space, cross-faded and matched in energy
+- [x] A limiter on the output and every style matched to the same loudness
+- [x] Humanising: notes up to 12 ms off the beat, a variable touch, strummed chords
+
+## 0.3: reliability
+
+- [ ] Sound generation in an AudioWorklet, so a busy game frame can never stutter the music
+- [ ] A voice limit and a processing budget for low-end phones
+- [ ] Tested on Safari, iOS, Firefox and Android; 12-hour stability runs
+- [ ] Automated tests on every change (GitHub Actions)
+
+## 0.4: more expression
 
 - [ ] **More styles, and styles as plug-ins.** Layers and instruments become modules with a small interface, so people can add their own (a plucked string, granular textures from samples).
 - [ ] **Intensity.** One 0–1 control that thickens the texture, raises density and register, and opens the filters together, for tension in a game without changing the mood.
@@ -23,10 +41,11 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 - [ ] **More harmonic colour.** Suspended chords that resolve, added sixths and ninths, a pedal that can move to the fifth.
 - [ ] **Time signatures.** 3/4 and 5/4 alongside 4/4.
 
-## 0.3: tools
+## 0.5: tools
 
 - [ ] **Stems and WAV export.** A helper that renders separate layers to WAV files, for trailers and for engines that can't run Web Audio.
-- [ ] **A place designer.** The playground grows into a tool for designing places and exporting them as JSON.
+- [ ] **Hush Studio.** The playground grows into a free tool for designing places and styles by ear and exporting them as JSON.
+- [ ] **More recorded instruments**: strings and voices, as permissively licensed recordings become available.
 - [ ] **MIDI out.** Send the notes to a DAW or hardware synth.
 
 ## Beyond

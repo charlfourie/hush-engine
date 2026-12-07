@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, LAYERS, VERSION } from '../dist/hush.mjs';
-import { MockAudioContext, advance } from './mock-audio.mjs';
+import { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, LAYERS, VERSION } from '../dist/hush.mjs';
+import { MockAudioContext, advance, mockFetch } from './mock-audio.mjs';
 
 const require = createRequire(import.meta.url);
 
 function run(seed, seconds = 120, setup) {
   const ctx = new MockAudioContext();
-  const hush = create({ seed, context: ctx, autoUpdate: false });
+  const hush = create({ seed, context: ctx, autoUpdate: false, samples: false });
   const log = [];
   for (const ev of ['bell', 'chord', 'drone', 'change', 'key']) hush.on(ev, (d) => log.push([ev, +d.time.toFixed(3), d.note ?? d.notes ?? d.description ?? d.to]));
   hush.start();
@@ -44,7 +44,7 @@ test('every note stays in the current scale', () => {
 
 test('a scene change waits for the scene to settle', () => {
   const ctx = new MockAudioContext();
-  const hush = create({ seed: 3, context: ctx, autoUpdate: false });
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false });
   const changes = [];
   hush.on('change', (d) => changes.push(d));
   hush.start();
@@ -64,7 +64,7 @@ test('a scene change waits for the scene to settle', () => {
 
 test('flicking through places gives one change at the end', () => {
   const ctx = new MockAudioContext();
-  const hush = create({ seed: 3, context: ctx, autoUpdate: false });
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false });
   const changes = [];
   hush.on('change', (d) => changes.push(d.scene.place));
   hush.start();
@@ -90,7 +90,7 @@ test('custom places are checked with readable errors', () => {
   assert.throws(() => definePlace('x', { mode: 'phrygian-dominant' }), /unknown mode/);
   assert.throws(() => definePlace('x', { bright: 'very' }), /bright must be a number/);
   assert.throws(() => create({ places: { a: { root: 'C' } }, place: 'b' }), /unknown starting place/);
-  const hush = create({ places: { cave: { name: 'Cave', root: 'C', mode: 'aeolian' } } });
+  const hush = create({ samples: false, places: { cave: { name: 'Cave', root: 'C', mode: 'aeolian' } } });
   assert.equal(hush.describe(), 'Cave · C Aeolian');
   assert.throws(() => hush.setPlace('nowhere'), /unknown place/);
   hush.addPlace('nowhere', { root: 'G', mode: 'lydian' });
@@ -108,7 +108,7 @@ test('custom scales are used for the notes', () => {
 test('it plays into a given destination, and dispose stops everything', () => {
   const ctx = new MockAudioContext();
   const bus = ctx.createGain();
-  const hush = create({ seed: 1, context: ctx, destination: bus, autoUpdate: false });
+  const hush = create({ seed: 1, context: ctx, destination: bus, autoUpdate: false, samples: false });
   hush.start();
   assert.ok(hush.output.connections.includes(bus));
   advance(ctx, hush, 5);
@@ -142,7 +142,7 @@ test('every key and mode change moves one note at a time', () => {
 
 test('key steps are spaced out and arrive at the target', () => {
   const ctx = new MockAudioContext();
-  const hush = create({ seed: 4, context: ctx, autoUpdate: false, keyStep: 3 });
+  const hush = create({ seed: 4, context: ctx, autoUpdate: false, samples: false, keyStep: 3 });
   const keys = [];
   hush.on('key', (d) => keys.push(d));
   hush.start();
@@ -158,7 +158,7 @@ test('key steps are spaced out and arrive at the target', () => {
 
 test('tempo eases in rather than jumping, and the echoes are retimed', () => {
   const ctx = new MockAudioContext();
-  const hush = create({ seed: 4, context: ctx, autoUpdate: false });
+  const hush = create({ seed: 4, context: ctx, autoUpdate: false, samples: false });
   const bells = [], tempos = [];
   hush.on('bell', (d) => bells.push(d.time));
   hush.on('tempo', (d) => tempos.push(d.tempo));
@@ -188,9 +188,9 @@ test('setMood fields can be handed back to the place', () => {
   assert.deepEqual(hush.mood, {});
 });
 
-test('the composer: answers come home, sections follow the form, chords return to the tonic', () => {
+test('the composer: answers come home, sections follow the form, chords return to the tonic, notes stay near the beat', () => {
   const ctx = new MockAudioContext();
-  const hush = create({ seed: 11, context: ctx, autoUpdate: false, places: { p: { root: 'D', mode: 'dorian', density: 0.6 } } });
+  const hush = create({ seed: 11, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.6 } } });
   const phrases = [], sections = [], chords = [], bells = [];
   hush.on('phrase', (d) => phrases.push(d));
   hush.on('section', (d) => sections.push(d.section));
@@ -212,14 +212,14 @@ test('the composer: answers come home, sections follow the form, chords return t
   assert.ok(home > chords.length / 3, `home chords ${home} of ${chords.length}`);
   // bells land on the step grid
   const step = 30 / 50;
-  for (const b of bells) assert.ok(Math.abs(((b.time - 0.1) / step) - Math.round((b.time - 0.1) / step)) < 1e-6);
+  for (const b of bells) { const off = (b.time - 0.1) / step; assert.ok(Math.abs(off - Math.round(off)) * step <= 0.0121, 'within 12 ms of the beat'); }
 });
 
 test('every style plays, with its own instrument, and styles can be switched', () => {
-  const lead = { glass: 'bell', felt: 'piano', tape: 'piano', choir: 'whistle', chime: 'gamelan', deep: 'bell', pulse: 'bell' };
+  const lead = { glass: 'bell', felt: 'piano', tape: 'piano', choir: 'whistle', chime: 'gamelan', deep: 'bell', pulse: 'bell', kalimba: 'piano', harp: 'piano', vibes: 'bell', cathedral: 'bell', crystal: 'whistle' };
   for (const style of Object.keys(STYLES)) {
     const ctx = new MockAudioContext();
-    const hush = create({ seed: 8, context: ctx, autoUpdate: false, places: { p: { root: 'A', mode: 'dorian', density: 0.7, style } } });
+    const hush = create({ seed: 8, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'A', mode: 'dorian', density: 0.7, style } } });
     const bells = [], pulses = [];
     hush.on('bell', (d) => bells.push(d.instrument));
     hush.on('pulse', (d) => pulses.push(d.note));
@@ -231,7 +231,7 @@ test('every style plays, with its own instrument, and styles can be switched', (
     assert.equal(hush.state.style, style);
   }
   const ctx = new MockAudioContext();
-  const hush = create({ seed: 8, context: ctx, autoUpdate: false });
+  const hush = create({ seed: 8, context: ctx, autoUpdate: false, samples: false });
   const seen = new Set();
   hush.on('bell', (d) => seen.add(d.instrument));
   hush.start();
@@ -240,4 +240,83 @@ test('every style plays, with its own instrument, and styles can be switched', (
   assert.ok(seen.has('gamelan'));
   assert.throws(() => hush.setMood({ style: 'dubstep' }), /unknown style/);
   assert.throws(() => definePlace('x', { style: 'polka' }), /unknown style/);
+});
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+test('sampled styles load only what they need, then play real instruments', async () => {
+  const ctx = new MockAudioContext(), fetch = mockFetch();
+  const hush = create({ seed: 5, context: ctx, autoUpdate: false, samples: { baseUrl: 'https://x/', fetch }, places: { p: { root: 'D', density: 0.8, style: 'felt' } } });
+  const loaded = [], played = [];
+  hush.on('load', (d) => loaded.push(d.instrument));
+  hush.on('bell', (d) => played.push(d.instrument));
+  const states = await hush.preload();
+  assert.deepEqual(states, { piano: 'ready' });
+  assert.deepEqual(loaded, ['piano']);
+  assert.ok(fetch.calls.every((u) => u.endsWith('manifest.json') || u.includes('/piano/')), 'only the piano was fetched');
+  hush.start();
+  advance(ctx, hush, 120);
+  assert.ok(played.length > 5 && played.every((i) => i === 'piano'));
+  assert.ok(ctx.stats.created.BufferSource > played.length, 'notes come from buffers');
+  // switching to a style with a sampled pad loads it on the way
+  hush.setMood({ style: 'cathedral' });
+  advance(ctx, hush, 2);
+  await flush(); await flush();
+  assert.equal(hush.state.samples.organ, 'ready');
+  assert.equal(hush.state.samples.chimes, 'ready');
+  assert.equal(hush.state.room, 'cathedral');
+});
+
+test('until samples arrive, or if they fail, the synth fallback plays in their place', async () => {
+  const ctx = new MockAudioContext(), fetch = mockFetch(undefined, { fail: ['/kalimba/'] });
+  const hush = create({ seed: 5, context: ctx, autoUpdate: false, samples: { baseUrl: 'https://x/', fetch }, places: { p: { root: 'D', density: 0.9, style: 'kalimba' } } });
+  const errors = [], played = [];
+  hush.on('loaderror', (d) => errors.push(d.instrument));
+  hush.on('bell', (d) => played.push(d.instrument));
+  hush.start();
+  advance(ctx, hush, 60);
+  await flush(); await flush();
+  advance(ctx, hush, 60);
+  assert.deepEqual(errors, ['kalimba']);
+  assert.ok(played.length > 5 && played.every((i) => i === 'piano'), 'synth piano stood in');
+  assert.equal(hush.state.samples.kalimba, 'failed');
+});
+
+test('samples change the instruments, never the notes', async () => {
+  const notes = async (withSamples) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 21, context: ctx, autoUpdate: false, samples: withSamples ? { baseUrl: 'https://x/', fetch: mockFetch() } : false, places: { p: { root: 'E', mode: 'aeolian', density: 0.6, style: 'harp' } } });
+    const out = [];
+    hush.on('bell', (d) => out.push([+d.time.toFixed(4), d.note]));
+    hush.on('chord', (d) => out.push(['chord', d.notes.join()]));
+    await hush.preload();
+    hush.start();
+    advance(ctx, hush, 200);
+    return out;
+  };
+  assert.deepEqual(await notes(true), await notes(false));
+});
+
+test('rooms: chosen by style, place or mood, cross-faded, and checked', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 2, context: ctx, autoUpdate: false, samples: false, places: { a: { root: 'C', style: 'glass' }, b: { root: 'G', room: 'cave' } } });
+  const rooms = [];
+  hush.on('room', (d) => rooms.push(d.room));
+  hush.start();
+  assert.equal(hush.state.room, 'hall');
+  hush.setPlace('b');
+  advance(ctx, hush, 8);
+  hush.setMood({ room: 'space' });
+  advance(ctx, hush, 3);
+  assert.deepEqual(rooms, ['cave', 'space']);
+  assert.equal(ctx.stats.created.Convolver, 2, 'two convolvers, reused');
+  assert.throws(() => hush.setMood({ room: 'bathroom' }), /unknown room/);
+  assert.deepEqual(Object.keys(ROOMS), ['chamber', 'hall', 'cathedral', 'cave', 'space']);
+});
+
+test('a limiter sits at the end of the chain', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 2, context: ctx, autoUpdate: false, samples: false });
+  hush.start();
+  assert.equal(ctx.stats.created.DynamicsCompressor, 2);
 });

@@ -1,4 +1,4 @@
-/*! Hush Engine 0.1.0 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 0.2.0 · MIT · https://github.com/charlfourie/hush-engine */
 /*
  * Hush Engine: generative ambient music for the browser and games.
  *
@@ -23,7 +23,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -61,6 +61,7 @@ const NOTE_INDEX = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#
  *   space    0–1, how much reverb                         (default 0.85)
  *   tempo    beats per minute; the echoes follow it       (default 50)
  *   style    the instruments, from STYLES                 (default 'glass')
+ *   room     the reverb's space, from ROOMS               (default: the style's, or 'hall')
  */
 export const PRESETS = {
   hush: {
@@ -71,6 +72,11 @@ export const PRESETS = {
     tundra:  { name: 'Tundra',     root: 'B', mode: 'minpenta', bright: 0.40, density: 0.18, noise: 0.55, style: 'choir', tempo: 44 },
     attic:   { name: 'Attic',      root: 'F', mode: 'ionian',   bright: 0.40, density: 0.28, noise: 0.15, style: 'tape', tempo: 52, space: 0.6 },
     drive:   { name: 'Night drive', root: 'C', mode: 'aeolian', bright: 0.50, density: 0.25, noise: 0.20, style: 'pulse', tempo: 84 },
+    savanna: { name: 'Savanna',    root: 'G', mode: 'majpenta', bright: 0.55, density: 0.30, noise: 0.25, style: 'kalimba', tempo: 64 },
+    river:   { name: 'River',      root: 'E', mode: 'dorian',   bright: 0.50, density: 0.28, noise: 0.30, style: 'harp', tempo: 54 },
+    lagoon:  { name: 'Lagoon',     root: 'F', mode: 'lydian',   bright: 0.45, density: 0.26, noise: 0.20, style: 'vibes', tempo: 48 },
+    chapel:  { name: 'Chapel',     root: 'C', mode: 'ionian',   bright: 0.45, density: 0.20, noise: 0.10, style: 'cathedral', tempo: 40 },
+    snowfall: { name: 'Snowfall',  root: 'A', mode: 'lydian',   bright: 0.60, density: 0.18, noise: 0.40, style: 'crystal', tempo: 42 },
   },
   // The regions of The Charted Dark, the game the engine was first written for.
   chartedDark: {
@@ -97,14 +103,57 @@ export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'puls
  *   crackle  vinyl crackle, 0–1
  *   arp      a sequenced arpeggio on the chord, 0–1
  */
+const BASE_STYLE = { drone: 1, padLevel: 1, leadLevel: 1, density: 1, octave: 0, echo: 1, tone: 1, wow: 0, crackle: 0, arp: 0, gain: 1 };
+const style = (o) => ({ ...BASE_STYLE, ...o });
 export const STYLES = {
   glass: { lead: 'bell',    pad: 'saw',   drone: 1,   padLevel: 1,   leadLevel: 1,   density: 1,   octave: 0,  echo: 1,   tone: 1,    wow: 0, crackle: 0, arp: 0 },
-  felt:  { lead: 'piano',   pad: 'organ', drone: 0.6, padLevel: 0.9, leadLevel: 1.8, density: 1.5, octave: -1, echo: 0.35, tone: 0.9, wow: 0, crackle: 0, arp: 0 },
-  tape:  { lead: 'piano',   pad: 'organ', drone: 0.7, padLevel: 0.9, leadLevel: 1.3, density: 1.2, octave: -1, echo: 0.5, tone: 0.55, wow: 1, crackle: 1, arp: 0 },
-  choir: { lead: 'whistle', pad: 'choir', drone: 0.8, padLevel: 1.4, leadLevel: 0.9, density: 0.7, octave: 0,  echo: 0.6, tone: 0.95, wow: 0, crackle: 0, arp: 0 },
-  chime: { lead: 'gamelan', pad: 'saw',   drone: 0.7, padLevel: 0.6, leadLevel: 1.6, density: 1.9, octave: 0, echo: 0.8, tone: 1,    wow: 0, crackle: 0, arp: 0 },
-  deep:  { lead: 'bell',    pad: 'dark',  drone: 1.1, padLevel: 1,   leadLevel: 0.6, density: 0.4, octave: -1, echo: 1,   tone: 0.5,  wow: 0, crackle: 0, arp: 0 },
-  pulse: { lead: 'bell',    pad: 'saw',   drone: 0.8, padLevel: 0.85, leadLevel: 0.7, density: 0.6, octave: 0, echo: 1,   tone: 1,    wow: 0, crackle: 0, arp: 1 },
+  felt:  { lead: 'piano',   pad: 'organ', drone: 0.6, padLevel: 0.9, leadLevel: 1.8, density: 1.5, octave: -1, echo: 0.35, tone: 0.9, wow: 0, crackle: 0, arp: 0, leadSample: 'piano', room: 'chamber' , gain: 1.84 },
+  tape:  { lead: 'piano',   pad: 'organ', drone: 0.7, padLevel: 0.9, leadLevel: 1.3, density: 1.2, octave: -1, echo: 0.5, tone: 0.55, wow: 1, crackle: 1, arp: 0, leadSample: 'piano', room: 'chamber' , gain: 1.53 },
+  choir: { lead: 'whistle', pad: 'choir', drone: 0.8, padLevel: 1.4, leadLevel: 0.9, density: 0.7, octave: 0,  echo: 0.6, tone: 0.95, wow: 0, crackle: 0, arp: 0 , gain: 1.22 },
+  chime: { lead: 'gamelan', pad: 'saw',   drone: 0.7, padLevel: 0.6, leadLevel: 1.6, density: 1.9, octave: 0, echo: 0.8, tone: 1,    wow: 0, crackle: 0, arp: 0 , gain: 1.32 },
+  deep:  { lead: 'bell',    pad: 'dark',  drone: 1.1, padLevel: 1,   leadLevel: 0.6, density: 0.4, octave: -1, echo: 1,   tone: 0.5,  wow: 0, crackle: 0, arp: 0 , gain: 0.92 },
+  pulse: { lead: 'bell',    pad: 'saw',   drone: 0.8, padLevel: 0.85, leadLevel: 0.7, density: 0.6, octave: 0, echo: 1,   tone: 1,    wow: 0, crackle: 0, arp: 1 , gain: 1.22 },
+  // Sampled styles: real instruments from the Versilian Community Sample Library (CC0). Until a
+  // style's samples have loaded (or if they can't be), its synth fallback plays instead.
+  kalimba:   style({ lead: 'piano', leadSample: 'kalimba', pad: 'organ', drone: 0.6, padLevel: 0.7, leadLevel: 1.2, density: 1.7, echo: 0.7, room: 'chamber' , gain: 1.9 }),
+  harp:      style({ lead: 'piano', leadSample: 'harp', pad: 'organ', padSample: 'bowedvibes', drone: 0.7, padLevel: 0.9, leadLevel: 1.1, density: 1.4, octave: -1, echo: 0.55 , gain: 1.41 }),
+  vibes:     style({ lead: 'bell', leadSample: 'vibes', pad: 'organ', padSample: 'bowedvibes', drone: 0.6, padLevel: 1, leadLevel: 1.1, density: 1.2, octave: -1, echo: 0.5, tone: 0.9 , gain: 1.26 }),
+  cathedral: style({ lead: 'bell', leadSample: 'chimes', pad: 'organ', padSample: 'organ', drone: 0.8, padLevel: 0.9, leadLevel: 0.9, density: 0.8, echo: 0.5, room: 'cathedral' , gain: 1.0 }),
+  crystal:   style({ lead: 'whistle', leadSample: 'glasses', pad: 'saw', drone: 0.7, padLevel: 0.7, leadLevel: 1, density: 0.6, echo: 0.7, tone: 1, room: 'space' , gain: 1.17 }),
+};
+for (const k of Object.keys(STYLES)) STYLES[k] = { ...BASE_STYLE, ...STYLES[k] };
+
+/**
+ * Rooms: the reverb's space. A place, a mood or a style can choose one (default 'hall').
+ *   secs   length of the tail     damp   how quickly the tail darkens (higher is darker)
+ *   pre    pre-delay in seconds   early  discrete early reflections, as in a cave or a small room
+ */
+export const ROOMS = {
+  chamber:   { secs: 2.6, damp: 0.7, pre: 0.006, early: 4 },
+  hall:      { secs: 7, damp: 0.8, pre: 0, early: 0 },
+  cathedral: { secs: 11, damp: 0.86, pre: 0.035, early: 3 },
+  cave:      { secs: 5, damp: 0.95, pre: 0.012, early: 7 },
+  space:     { secs: 15, damp: 0.7, pre: 0.05, early: 0 },
+};
+function roomOf(v, id) {
+  if (v == null) return null;
+  if (!ROOMS[v]) throw new TypeError(`Hush Engine: ${id} has an unknown room "${v}". Use one of ${Object.keys(ROOMS).join(', ')}.`);
+  return v;
+}
+
+// Where the instruments live. Pinned to a release, served free by jsDelivr from this repository.
+export const DEFAULT_SAMPLES = 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.2.0/samples/';
+// How each sampled instrument is played: attack and release (s), how long a melody note is held
+// before it is let go (null: let the sample ring out), and a level trim.
+const PLAY = {
+  piano:      { attack: 0.003, hold: null, release: 0.5, level: 1.6 },
+  kalimba:    { attack: 0.002, hold: null, release: 0.3, level: 1.5 },
+  vibes:      { attack: 0.003, hold: null, release: 0.6, level: 1.5 },
+  harp:       { attack: 0.002, hold: null, release: 0.5, level: 1.5 },
+  chimes:     { attack: 0.003, hold: null, release: 0.8, level: 1.3 },
+  glasses:    { attack: 0.5, hold: 2.4, release: 2.2, level: 1.3 },
+  bowedvibes: { attack: 0.8, hold: 3, release: 2.5, level: 1.2 },
+  organ:      { attack: 0.3, hold: 3, release: 1.5, level: 0.35 },
 };
 function styleOf(v, id) {
   if (v == null) return 'glass';
@@ -145,6 +194,7 @@ export function definePlace(id, p) {
     noise: num(who, 'noise', p.noise ?? 0.35), space: num(who, 'space', p.space ?? 0.85),
     tempo: num(who, 'tempo', p.tempo ?? 50, ...TEMPO_RANGE),
     style: styleOf(p.style, who),
+    room: roomOf(p.room, who),
   };
 }
 
@@ -189,18 +239,26 @@ export function modulationPath(from, to) {
   return path;
 }
 
-function impulse(ctx, seconds, rnd) {
-  const len = (ctx.sampleRate * seconds) | 0;
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+function impulse(ctx, room, rnd) {
+  const { secs, damp, pre, early } = room;
+  const sr = ctx.sampleRate, len = (sr * (secs + pre)) | 0, start = (sr * pre) | 0;
+  const buf = ctx.createBuffer(2, len, sr);
+  const taps = Array.from({ length: early }, () => [((0.004 + rnd() * 0.06) * sr) | 0, (rnd() < 0.5 ? -1 : 1) * (0.25 + rnd() * 0.35)]);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
     let lp = 0;
-    for (let i = 0; i < len; i++) {
-      const k = i / len;
-      lp += (rnd() * 2 - 1 - lp) * (0.85 - 0.8 * k); // darkens as it decays
+    for (let i = start; i < len; i++) {
+      const k = (i - start) / (len - start);
+      lp += (rnd() * 2 - 1 - lp) * Math.max(0.02, 0.85 - damp * k); // darkens as it decays
       d[i] = lp * Math.pow(1 - k, 2.2);
     }
+    for (const [at, a] of taps) { const j = start + at + ch * 37; if (j < len) d[j] += a; }
   }
+  // every room carries the same energy as the hall, so changing room changes the space, not the volume
+  let e = 0;
+  for (let ch = 0; ch < 2; ch++) for (const v of buf.getChannelData(ch)) e += v * v;
+  const k = Math.sqrt((0.5 * sr) / Math.max(e, 1e-9));
+  for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) d[i] *= k; }
   return buf;
 }
 function noiseBuffer(ctx, seconds, rnd) {
@@ -214,6 +272,8 @@ function noiseBuffer(ctx, seconds, rnd) {
 
 /**
  * Create an engine. Options:
+ *   samples      where the sampled instruments live (default DEFAULT_SAMPLES, a free CDN), or false for
+ *                synth only, or { baseUrl, fetch } to supply your own loader
  *   seed         number; the same seed and the same calls give the same music
  *   places       { id: place } (default PRESETS.hush)
  *   place        starting place id (default: the first)
@@ -258,6 +318,12 @@ export function create(opts = {}) {
   let pending = null, pendingAt = 0, lastApply = -99, droneNext = 0, revoiceNext = 0, tmpl = [0, 7, 12];
   const padVoices = [];
   const listeners = {};
+  // Sampled instruments, loaded on demand: { name: { state, notes, promise } }
+  const sampleBase = opts.samples === false ? null : typeof opts.samples === 'string' ? opts.samples : opts.samples?.baseUrl ?? DEFAULT_SAMPLES;
+  const fetcher = opts.samples?.fetch || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+  const inst = {};
+  let manifestP = null;
+  const impulses = {};
   const emit = (ev, data) => { (listeners[ev] || []).slice().forEach((fn) => { try { fn(data); } catch (e) { setTimeout(() => { throw e; }); } }); };
 
   function target(s, o) {
@@ -273,6 +339,7 @@ export function create(opts = {}) {
       blips: s.near ? 1 : 0, engine: s.motion ? 1 : 0,
       label: p.name,
       style: o.style ?? p.style, S: STYLES[o.style ?? p.style],
+      room: o.room ?? p.room ?? STYLES[o.style ?? p.style].room ?? 'hall',
     };
   }
   function keyOf(s, o) { return JSON.stringify([s.place, (+s.tint || 0).toFixed(2), s.motion ? 1 : 0, o]); }
@@ -316,6 +383,58 @@ export function create(opts = {}) {
   };
   const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus })[k];
   const revLevel = () => 0.15 + 0.6 * T.space;
+  function roomImpulse(name) { return (impulses[name] ||= impulse(ctx, ROOMS[name], mulberry(seed ^ 0x51 ^ name.length * 977))); }
+  function setRoom(t) {
+    const a = N.rooms[N.activeRoom], b = N.rooms[1 - N.activeRoom];
+    if (a.room === T.room) return;
+    b.c.buffer = roomImpulse(T.room); b.room = T.room;
+    a.g.gain.setTargetAtTime(0, t, 1.2); b.g.gain.setTargetAtTime(1, t, 1.2);
+    N.activeRoom = 1 - N.activeRoom;
+    emit('room', { time: t, room: T.room });
+  }
+
+  // ---------- samples ----------
+  const decode = (buf) => new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+  function loadInstrument(name) {
+    if (!name) return Promise.resolve(null);
+    if (inst[name]) return inst[name].promise;
+    if (!sampleBase || !fetcher || !ctx) { inst[name] = { state: 'off', notes: [], promise: Promise.resolve(null) }; return inst[name].promise; }
+    const getJson = (u) => fetcher(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
+    const getBuf = (u) => fetcher(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.arrayBuffer(); });
+    const rec = (inst[name] = { state: 'loading', notes: [] });
+    rec.promise = (manifestP ||= getJson(sampleBase + 'manifest.json'))
+      .then((m) => {
+        const def = m.instruments && m.instruments[name];
+        if (!def) throw new Error(`no instrument "${name}" in the manifest`);
+        return Promise.all(def.notes.map((n) => getBuf(sampleBase + n.file).then(decode).then((buffer) => ({ ...n, buffer }))));
+      })
+      .then((notes) => { rec.notes = notes.sort((a, b) => a.note - b.note); rec.state = 'ready'; emit('load', { instrument: name }); return rec; })
+      .catch((e) => { rec.state = 'failed'; rec.error = String(e && e.message || e); emit('loaderror', { instrument: name, error: rec.error }); return null; });
+    return rec.promise;
+  }
+  const loadStyle = (S) => Promise.all([loadInstrument(S.leadSample), loadInstrument(S.padSample)]);
+  const ready = (name) => (name && inst[name] && inst[name].state === 'ready' ? inst[name] : null);
+  // Play one note from a sampled instrument: the nearest recorded note, retuned by playback rate.
+  // dur: when to let go (null: let it ring out). Returns the source.
+  function playSample(rec, name, t, m, level, dest, dur, envelope) {
+    let n = rec.notes[0];
+    for (const x of rec.notes) if (Math.abs(x.note - m) < Math.abs(n.note - m)) n = x;
+    const P = PLAY[name], src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = n.buffer;
+    src.playbackRate.value = Math.pow(2, (m - n.note - (n.tune || 0) / 100) / 12);
+    N.wow.connect(src.detune);
+    const len = n.buffer.duration / src.playbackRate.value;
+    if (n.loop && dur != null) { src.loop = true; src.loopStart = n.loop[0]; src.loopEnd = n.loop[1]; }
+    if (envelope) envelope(g.gain);
+    else {
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + P.attack);
+      if (dur != null) { g.gain.setValueAtTime(level, t + Math.max(P.attack, dur)); g.gain.setTargetAtTime(0, t + Math.max(P.attack, dur), P.release / 3); }
+    }
+    const end = dur != null ? t + dur + P.release * 1.5 : t + len;
+    src.connect(g); g.connect(dest); src.start(t); src.stop(end);
+    src.onended = () => g.disconnect();
+    return { src, g, end };
+  }
 
   function build() {
     if (!ctx) {
@@ -328,14 +447,24 @@ export function create(opts = {}) {
     n.tone = ctx.createBiquadFilter(); n.tone.type = 'lowpass'; n.tone.frequency.value = cutoff('master');
     n.comp = ctx.createDynamicsCompressor();
     n.comp.threshold.value = -22; n.comp.ratio.value = 3; n.comp.attack.value = 0.05; n.comp.release.value = 0.8;
-    n.out = ctx.createGain(); n.out.gain.value = 2.5; // make-up gain after the compressor
-    n.master.connect(n.tone); n.tone.connect(n.comp); n.comp.connect(n.out); n.out.connect(opts.destination || ctx.destination);
+    // make-up gain, then a fast limiter so nothing ever clips, whatever the style or mix
+    n.makeup = ctx.createGain(); n.makeup.gain.value = 2.5 * T.S.gain;
+    n.limit = ctx.createDynamicsCompressor();
+    n.limit.threshold.value = -4; n.limit.knee.value = 0; n.limit.ratio.value = 20; n.limit.attack.value = 0.002; n.limit.release.value = 0.12;
+    n.out = ctx.createGain();
+    n.master.connect(n.tone); n.tone.connect(n.comp); n.comp.connect(n.makeup); n.makeup.connect(n.limit); n.limit.connect(n.out); n.out.connect(opts.destination || ctx.destination);
 
     // shared effects
     n.dry = ctx.createGain(); n.dry.gain.value = 0.8; n.dry.connect(n.master);
-    n.rev = ctx.createConvolver(); n.rev.buffer = impulse(ctx, 7, mulberry(seed ^ 0x51));
-    n.revOut = ctx.createGain(); n.revOut.gain.value = revLevel();
-    n.rev.connect(n.revOut); n.revOut.connect(n.master);
+    // Two reverbs: when the room changes, the idle one takes the new space and they cross-fade.
+    n.rev = ctx.createGain();
+    n.revOut = ctx.createGain(); n.revOut.gain.value = revLevel(); n.revOut.connect(n.master);
+    n.rooms = [0, 1].map((i) => {
+      const c = ctx.createConvolver(), g = ctx.createGain();
+      g.gain.value = i === 0 ? 1 : 0; n.rev.connect(c); c.connect(g); g.connect(n.revOut);
+      return { c, g, room: null };
+    });
+    n.rooms[0].c.buffer = roomImpulse(T.room); n.rooms[0].room = T.room; n.activeRoom = 0;
     // Two tempo-synced ping-pong delays. When the tempo moves, the idle one is retimed and the
     // input cross-fades to it, while the old one's echoes ring out: no pitch warble.
     n.dIn = ctx.createGain();
@@ -436,12 +565,16 @@ export function create(opts = {}) {
 
     N = n;
     for (const k of LAYERS) busOf(k).gain.value = layerLevel(k);
+    loadStyle(T.S);
     n.leadDry.gain.value = 1 - 0.5 * T.S.echo; n.leadEcho.gain.value = 0.55 * T.S.echo; n.wow.gain.value = T.S.wow * 9;
   }
 
   // A new target: glide the colour at once; harmony and tempo follow at their own pace.
   function applyColour(t, tc) {
     const S = T.S;
+    setRoom(t);
+    loadStyle(S);
+    N.makeup.gain.setTargetAtTime(2.5 * S.gain, t, tc);
     N.droneBus.gain.setTargetAtTime(layerLevel('drone'), t, tc);
     N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, tc);
     N.arpBus.gain.setTargetAtTime(layerLevel('pulse'), t, 3);
@@ -539,7 +672,8 @@ export function create(opts = {}) {
     const dur = 30, v = 0.05;
     for (let k = padVoices.length - 1; k >= 0; k--) if (padVoices[k].end < t) padVoices.splice(k, 1);
     const kind = T.S.pad;
-    notes.forEach((m) => padVoice(t, kind === 'dark' ? m - 12 : m, dur, v, kind));
+    // a slight strum: voices enter a few tens of milliseconds apart, as a player's hands would
+    notes.forEach((m, k) => padVoice(t + k * 0.035, kind === 'dark' ? m - 12 : m, dur, v, kind));
     emit('chord', { time: t, notes, duration: dur, degree: chordDeg });
   }
 
@@ -553,7 +687,19 @@ export function create(opts = {}) {
       N.wow.connect(o.detune); o.connect(og); og.connect(dest); oscs.push(o); return o;
     };
     f.type = 'lowpass'; f.Q.value = 0.3; f.frequency.value = cutoff('pad');
-    const hz = mtof(m);
+    const hz = mtof(m), pan = R() * 1.2 - 0.6, name = T.S.padSample, rec = ready(name);
+    if (rec) {
+      // a sampled pad: the recorded note looped through its steady part, under the same swell and release
+      p.pan.value = pan;
+      const lvl = v * PLAY[name].level * 1.4;
+      playSample(rec, name, t, m, lvl, f, dur, (gp) => {
+        gp.setValueAtTime(0, t); gp.linearRampToValueAtTime(lvl, t + 8);
+        gp.setValueAtTime(lvl, t + dur - 10); gp.linearRampToValueAtTime(0, t + dur);
+      });
+      g.gain.value = 1; f.connect(g); g.connect(p); p.connect(N.padBus);
+      padVoices.push({ note: m, g, end: t + dur });
+      return;
+    }
     if (kind === 'organ') {
       osc('sine', hz, -3, 0.9, f); osc('sine', hz * 2, 3, 0.25, f); osc('triangle', hz, 0, 0.3, f);
     } else if (kind === 'choir') {
@@ -569,7 +715,7 @@ export function create(opts = {}) {
     } else {
       osc('sawtooth', hz, -7, 1, f); osc('triangle', hz, 7, 1, f);
     }
-    p.pan.value = R() * 1.2 - 0.6;
+    p.pan.value = pan;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 8);
     g.gain.setValueAtTime(v, t + dur - 10); g.gain.linearRampToValueAtTime(0, t + dur);
     f.connect(g); g.connect(p); p.connect(N.padBus);
@@ -580,10 +726,22 @@ export function create(opts = {}) {
 
   // The melody instrument for the current style.
   function lead(t, m, level) {
-    const S = T.S, kind = S.lead;
+    const S = T.S;
     level *= S.leadLevel;
     const f = mtof(m), out = ctx.createGain(), p = ctx.createStereoPanner(), pan = R() * 1.6 - 0.8, oscs = [];
+    // a player is never exactly on the grid: up to 12 ms either way, and a little variation in touch
+    const nudge = (R() - 0.5) * 0.024, touch = 0.85 + R() * 0.3;
+    t = Math.max(ctx.currentTime, t + nudge); level *= touch;
     p.pan.value = pan; out.connect(p); p.connect(N.leadDry); p.connect(N.leadEcho);
+    const rec = ready(S.leadSample);
+    if (rec) {
+      const P = PLAY[S.leadSample];
+      out.gain.value = 1;
+      playSample(rec, S.leadSample, t, m, level * P.level, out, P.hold, null);
+      emit('bell', { time: t, note: m, level, pan, instrument: S.leadSample });
+      return;
+    }
+    const kind = S.lead;
     const osc = (type, freq, dest) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; N.wow.connect(o.detune); o.connect(dest); oscs.push(o); return o; };
     let end;
     if (kind === 'piano') {
@@ -764,6 +922,17 @@ export function create(opts = {}) {
   }
 
   const api = {
+    /**
+     * Load the sampled instruments for some styles (default: the current one) before they're needed.
+     * Resolves when they're ready or have failed; until then those styles play their synth fallback.
+     * Useful before an offline render, or behind a loading screen.
+     */
+    preload(styles) {
+      alive();
+      if (!N) build();
+      const list = [].concat(styles ?? T.style).map((st) => { styleOf(st, 'preload'); return STYLES[st]; });
+      return Promise.all(list.map(loadStyle)).then(() => api.state.samples);
+    },
     /** Fade in and start playing. Call from a user gesture (browser autoplay rules). */
     start() {
       alive();
@@ -821,11 +990,12 @@ export function create(opts = {}) {
       const base = pending ? pending.o : over;
       const o = { ...base };
       for (const [k, v] of Object.entries(m || {})) {
-        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, bright, density, noise, space or tempo.`);
+        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space or tempo.`);
         if (v == null) { delete o[k]; continue; }
         if (k === 'key') o.key = rootOf(v, 'setMood key');
         else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
         else if (k === 'style') o.style = styleOf(v, 'setMood');
+        else if (k === 'room') o.room = roomOf(v, 'setMood');
         else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
         else o[k] = num('setMood', k, v);
       }
@@ -847,7 +1017,7 @@ export function create(opts = {}) {
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
     },
-    /** Listen for 'change', 'key', 'tempo', 'section', 'phrase', 'chord', 'bell', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'section', 'phrase', 'chord', 'bell', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
@@ -859,8 +1029,9 @@ export function create(opts = {}) {
     /** What is sounding now, and where it is heading. */
     get state() {
       return {
-        key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style,
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, bright: T.bright, density: T.density, noise: T.noise, space: T.space },
+        key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
+        samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space },
         stepsToGo: route.length, waiting: !!pending,
         section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg,
       };
@@ -890,4 +1061,4 @@ export function create(opts = {}) {
   return api;
 }
 
-export default { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+export default { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };

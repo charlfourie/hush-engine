@@ -16,7 +16,7 @@ function node(ctx, kind) {
     disconnect() { n.connections = []; },
     start() { ctx.stats.started++; }, stop() { ctx.stats.stopped++; },
   };
-  for (const k of ['gain', 'frequency', 'detune', 'Q', 'pan', 'delayTime', 'threshold', 'ratio', 'attack', 'release']) n[k] = param(k === 'gain' ? 1 : 0);
+  for (const k of ['gain', 'frequency', 'detune', 'Q', 'pan', 'delayTime', 'threshold', 'ratio', 'attack', 'release', 'knee', 'playbackRate']) n[k] = param(k === 'gain' ? 1 : 0);
   return n;
 }
 
@@ -32,6 +32,11 @@ export class MockAudioContext {
     const data = Array.from({ length: channels }, () => new Float32Array(length));
     return { length, numberOfChannels: channels, getChannelData: (c) => data[c] };
   }
+  decodeAudioData(buf, ok) {
+    const b = { duration: buf.byteLength / 1000, length: buf.byteLength, fake: true };
+    if (ok) ok(b);
+    return Promise.resolve(b);
+  }
   resume() { this.state = 'running'; return Promise.resolve(); }
   suspend() { this.state = 'suspended'; return Promise.resolve(); }
   close() { this.state = 'closed'; return Promise.resolve(); }
@@ -41,4 +46,18 @@ export class MockAudioContext {
 export function advance(ctx, engine, seconds) {
   const end = ctx.currentTime + seconds;
   while (ctx.currentTime < end - 1e-9) { ctx.currentTime = +(ctx.currentTime + 0.25).toFixed(6); engine.update(); }
+}
+
+// A stand-in for fetch that serves a tiny manifest and fake audio files, and counts requests.
+export function mockFetch(instruments = { piano: [48, 60, 72], organ: [48, 60, 72], bowedvibes: [60], kalimba: [60, 72], harp: [48, 60, 72], vibes: [60, 72], chimes: [72], glasses: [80] }, { fail = [] } = {}) {
+  const calls = [];
+  const manifest = { instruments: Object.fromEntries(Object.entries(instruments).map(([k, notes]) => [k, { notes: notes.map((n) => ({ note: n, file: `${k}/${n}.mp3`, tune: 0, ...(k === 'organ' || k === 'bowedvibes' || k === 'glasses' ? { loop: [1, 3] } : {}) })) }])) };
+  const fn = (url) => {
+    calls.push(url);
+    const failed = fail.some((f) => url.includes(f));
+    if (url.endsWith('manifest.json')) return Promise.resolve({ ok: true, json: () => Promise.resolve(manifest) });
+    return Promise.resolve({ ok: !failed, status: failed ? 404 : 200, arrayBuffer: () => Promise.resolve(new ArrayBuffer(6000)) });
+  };
+  fn.calls = calls;
+  return fn;
 }
