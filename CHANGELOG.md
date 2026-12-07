@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 · 7 December 2026
+
+Reacting to the game.
+
+- **Intensity**: `setIntensity(0–1, { ramp })`. Busier, higher melody with passing notes; chords that stay away from home longer and change more often; opener filters; fuller drone and pads; an arpeggio that rises in from about halfway in any style. Eases over `ramp` seconds; never changes the key. About 2.5 dB louder at full tension, measured; peaks stay safe.
+- **Stingers**: `stinger('discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail' | degrees, { when, spacing, level })`, in the current key and on the current instrument, from the next beat; home-landing cues get a soft tonic chord.
+- **Leitmotifs**: `motif` on places (degrees, or `true` for one made from the name) opens every A section; `quote()` plays it, or any degrees, as the next phrase.
+- **Ducking**: `duck(level | false)` and `duckFrom(node)`, which follows a dialogue signal with a short hold.
+- Playground: an intensity slider, game-moment buttons, "play this place's theme" and "hold to talk".
+- Tests for all four, including that intensity and stingers stay in key and stingers land on the beat.
+
 ## 0.3.0 · 7 December 2026
 
 Reliability.

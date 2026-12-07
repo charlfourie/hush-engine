@@ -21,7 +21,7 @@
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
   <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
   <a href="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml/badge.svg"></a>
-  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-30363f?style=flat-square">
+  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-30363f?style=flat-square">
 </p>
 
 ---
@@ -43,6 +43,7 @@ It's small, dependency-free and built to live inside games: give it your audio c
 | 🎻 **Real instruments** | Recorded grand piano, harp, vibraphone (struck and bowed), kalimba, hand chimes, church organ and wine glasses, alongside the synths. Public domain, streamed only when a style needs them. |
 | 🎨 **Twelve styles, five rooms** | From glass bells and felt piano to choirs, gamelan, a cathedral and pulsing arpeggios, in a chamber, hall, cathedral, cave or open space. |
 | 🎚️ **Finished sound** | A compressor and limiter on the output, every style matched to the same loudness, rooms matched in energy, and notes placed with a player's looseness. |
+| 🎚️ **Reacts to the game** | One intensity control from calm to danger, stingers that land in key on the next beat, leitmotifs for places and characters, and ducking under dialogue, by hand or automatically. |
 | 🎮 **Made for games** | Your own `AudioContext` and mixer, your own game loop, scene changes that wait for the camera to settle, events on the audio clock. |
 | 🌱 **Deterministic** | The same seed and the same calls give the same music, so a saved game sounds the same when it loads. |
 | 🛡️ **Built to keep running** | A Web Worker clock that keeps time in background tabs, recovery from stalls without a burst of notes, a voice budget, a light mode for weak phones, iOS silent-switch handling, and every style checked in Chromium, Firefox and WebKit on every change. |
@@ -113,6 +114,23 @@ They come from the [Versilian Community Sample Library](https://github.com/sgoss
 
 `chamber` (small and close), `hall` (the default), `cathedral` (long and high), `cave` (dark, with early echoes off the walls) and `space` (endless and soft). A style brings its own room, a place or a mood can choose another, and changing room cross-fades between two reverbs. Every room carries the same energy, so a bigger room sounds bigger, not louder.
 
+## Making it react to the game
+
+```js
+hush.setIntensity(0.8);            // combat: busier, higher, more tension, an arpeggio rises in
+hush.stinger('discover');          // a new system charted: a rising cue on the next beat, in key
+hush.quote();                      // the place's own theme as the next phrase
+hush.duckFrom(game.dialogueBus);   // dip under dialogue automatically
+```
+
+**Intensity** (`setIntensity(0–1, { ramp })`) is tension without a change of place: the melody plays more often, climbs, and fills its gaps with passing notes; chords stay away from home longer; every filter opens; the drone and pads fill out; and from about halfway an arpeggio on the chord rises in, even in styles that don't have one. It eases there over `ramp` seconds (2) and never touches the key, so pulling it back down is seamless.
+
+**Stingers** (`stinger(name)`) are short phrases written in scale degrees, so they're always in the current key, and played on the current instrument, starting on the next beat: `discover` (a rising arpeggio), `arrive` (a settling fall), `success` and `reward` (bright, and confirmed with a soft home chord), `danger` (below the home note) and `fail` (a slow fall). Or pass your own degrees: `stinger([0, 4, 7])`. `{ when: 'now' }` skips the wait for the beat.
+
+**Leitmotifs**: give a place `motif: [0, 2, 4, 2, 0]` (scale degrees), or `motif: true` for one made from its name, and the theme opens every A section there. `quote()` plays it as the next phrase, whenever the story wants it; `quote([4, 3, 2, 1, 0])` plays any theme. Written in degrees, a theme follows the key wherever the music goes.
+
+**Ducking**: `duck(0.35)` lowers the music to 35% with a quick attack, `duck(false)` brings it back over a slower release. `duckFrom(node)` listens to an audio node (a dialogue bus, a voice-over element) and ducks whenever it carries sound, with a short hold so it doesn't pump between words.
+
 ## How it changes key
 
 <p align="center"><img src=".github/modulation.svg" alt="The circle of fifths, with the route from D Dorian to F sharp Dorian: D, A, E, B, F sharp. Each step changes one note: F becomes F sharp, C becomes C sharp, G becomes G sharp, D becomes D sharp." width="720"></p>
@@ -150,6 +168,7 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `mode` | a mode name, or an array of semitones | `'dorian'` | `lydian`, `ionian` (major), `mixolydian`, `dorian`, `aeolian` (minor), `majpenta`, `minpenta`, or e.g. `[0, 2, 3, 7, 8]` |
 | `style` | a style name | `'glass'` | See [Styles](#styles) |
 | `room` | a room name | the style's, or `'hall'` | See [Rooms](#rooms) |
+| `motif` | up to 8 scale degrees, or `true` | none | A leitmotif that opens every A section; see [Making it react to the game](#making-it-react-to-the-game) |
 | `tempo` | 30–120 bpm | 50 | The beat; the echoes follow it |
 | `bright` | 0–1 | 0.45 | Muffled to glassy |
 | `density` | 0–1 | 0.25 | How busy the melody is |
@@ -194,12 +213,16 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `setPlace(id)` | Shorthand for `setScene({ place })`. |
 | `setMood(mood, { settle })` | Steer directly. Waits `settle` seconds (0.6) for more changes, e.g. while a slider is dragged. |
 | `clearMood()` | Hand everything back to the place. |
+| `setIntensity(value, { ramp })` · `intensity` | Tension from 0 to 1, easing over `ramp` seconds (2). |
+| `stinger(name \| degrees, { when, spacing, level })` | A cue in key, from the next beat. Returns the audio time it starts. |
+| `quote(degrees?)` | The current place's theme, or the degrees given, as the next phrase. |
+| `duck(level \| false, { attack, release })` · `duckFrom(node \| null, { threshold, level, hold })` | Dip under dialogue, by hand or automatically. |
 | `addPlace(id, place)` | Add or replace a place at runtime. |
 | `setVolume(v)` · `setMix({ layer: level })` | Levels glide. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`. |
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, quality, clock }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, quality, clock, intensity, duck }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
@@ -219,10 +242,13 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
+| `intensity` | Intensity arrived at its target: `{ intensity }` |
+| `stinger` · `motif` | `{ name, degrees }` · `{ place, degrees }` |
+| `duck` | `{ level }` |
 | `skip` | The page stalled and missed steps were skipped rather than crammed in: `{ steps }` |
 | `start` · `stop` | |
 
-Also exported: `definePlace`, `modulationPath`, `PRESETS` (`hush`, `chartedDark`), `STYLES`, `ROOMS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
+Also exported: `definePlace`, `modulationPath`, `PRESETS` (`hush`, `chartedDark`), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
 
 ## Recipes
 

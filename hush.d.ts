@@ -1,9 +1,10 @@
-// Type definitions for Hush Engine 0.3
+// Type definitions for Hush Engine 0.4
 
 export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
 export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture';
 export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal';
+export type StingerName = 'discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail';
 export type RoomName = 'chamber' | 'hall' | 'cathedral' | 'cave' | 'space';
 export type InstrumentName = 'piano' | 'kalimba' | 'vibes' | 'bowedvibes' | 'harp' | 'glasses' | 'organ' | 'chimes';
 
@@ -28,6 +29,8 @@ export interface Place {
   style?: StyleName;
   /** The reverb's space. Default: the style's, or 'hall'. */
   room?: RoomName;
+  /** A leitmotif: up to 8 scale degrees (0 is home), or true for one made from the place's name. */
+  motif?: number[] | true;
 }
 
 export interface Scene {
@@ -103,6 +106,9 @@ export interface State {
   quality: 'high' | 'low';
   /** What keeps time: a Web Worker, a page timer, or your own update() calls. */
   clock: 'worker' | 'timer' | 'manual';
+  intensity: number;
+  /** The level the music is ducked to (1 is not ducked). */
+  duck: number;
 }
 
 export interface Events {
@@ -110,12 +116,16 @@ export interface Events {
   key: { time: number; from: string; to: string; remaining: number };
   tempo: { time: number; tempo: number };
   section: { time: number; section: 'A' | 'B' | 'C'; phrase: number };
-  phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[] };
+  phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean };
   chord: { time: number; notes: number[]; duration: number; degree: number };
   bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
   room: { time: number; room: RoomName };
   load: { instrument: InstrumentName };
   skip: { time: number; steps: number };
+  intensity: { time: number; intensity: number };
+  stinger: { time: number; name: StingerName | 'custom'; degrees: number[] };
+  motif: { time: number; place: string; degrees: number[] };
+  duck: { time: number; level: number };
   loaderror: { instrument: InstrumentName; error: string };
   pulse: { time: number; note: number };
   drone: { time: number; notes: number[] };
@@ -125,6 +135,17 @@ export interface Events {
 }
 
 export interface Engine {
+  /** Tension from 0 (calm) to 1 (full), easing there over `ramp` seconds (default 2). */
+  setIntensity(value: number, options?: { ramp?: number }): number;
+  readonly intensity: number;
+  /** A short cue in key, on the current instrument, from the next beat. Returns the audio time it starts. */
+  stinger(name: StingerName | number[], options?: { when?: 'beat' | 'now'; spacing?: number; level?: number }): number | null;
+  /** Play a leitmotif as the next phrase: the current place's own, or the scale degrees given. */
+  quote(motif?: number[]): number[];
+  /** Dip the music, e.g. under dialogue: duck(0.35), then duck(false). */
+  duck(level?: number | boolean, options?: { attack?: number; release?: number }): void;
+  /** Duck automatically while a node (e.g. a dialogue bus) carries sound; duckFrom(null) stops. */
+  duckFrom(node: AudioNode | null, options?: { threshold?: number; level?: number; attack?: number; release?: number; hold?: number }): void;
   /** Load the sampled instruments for some styles (default: the current one). Resolves with their loading states. */
   preload(styles?: StyleName | StyleName[]): Promise<State['samples']>;
   start(): void;
@@ -166,6 +187,7 @@ export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 's
 export const STYLES: Record<StyleName, Style>;
 export const ROOMS: Record<RoomName, { secs: number; damp: number; pre: number; early: number }>;
 export const DEFAULT_SAMPLES: string;
+export const STINGERS: Record<StingerName, { deg(L: number): number[]; spacing: number; level: number; home?: boolean; octave?: number }>;
 export const LAYERS: Layer[];
 export const NOTE_NAMES: string[];
 export const TEMPO_RANGE: [number, number];
@@ -173,6 +195,6 @@ export const VERSION: string;
 
 declare const HushEngine: {
   create: typeof create; definePlace: typeof definePlace; modulationPath: typeof modulationPath;
-  PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; ROOMS: typeof ROOMS; DEFAULT_SAMPLES: string; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
+  PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; ROOMS: typeof ROOMS; STINGERS: typeof STINGERS; DEFAULT_SAMPLES: string; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
 };
 export default HushEngine;

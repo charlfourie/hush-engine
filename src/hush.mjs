@@ -22,7 +22,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -183,6 +183,35 @@ function num(id, k, v, lo = 0, hi = 1) {
   return clamp(v, lo, hi);
 }
 
+// A leitmotif: up to eight scale degrees (0 is home), or true for one made from the place's name.
+function motifOf(v, id, who) {
+  if (v == null || v === false) return null;
+  if (v === true) {
+    let h = 2166136261;
+    for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    const r = mulberry(h >>> 0), n = 4 + ((r() * 3) | 0), deg = [[0, 2, 4][(r() * 3) | 0]];
+    for (let k = 1; k < n; k++) deg.push(deg[k - 1] + (r() < 0.7 ? 1 : 2) * (k < n / 2 ? 1 : -1) * (r() < 0.8 ? 1 : -1));
+    return deg;
+  }
+  if (!Array.isArray(v) || !v.length || v.length > 8 || !v.every((d) => Number.isInteger(d) && Math.abs(d) <= 14)) {
+    throw new TypeError(`Hush Engine: ${who}.motif must be true, or 1–8 whole scale degrees (0 is home).`);
+  }
+  return v.slice();
+}
+
+/**
+ * Stingers: short cues in the current key, on the current instrument, starting on the next beat.
+ * deg(L) gives scale degrees (L = notes in the scale, so L is the octave); spacing is in eighth notes.
+ */
+export const STINGERS = {
+  discover: { deg: (L) => [0, 2, 4, L], spacing: 1, level: 1.1 },
+  arrive:   { deg: () => [4, 2, 1, 0], spacing: 2, level: 1, home: true },
+  success:  { deg: (L) => [0, 2, 4, L, L + 2], spacing: 1, level: 1.2, home: true },
+  reward:   { deg: (L) => [L, L + 2, L + 4, 2 * L], spacing: 0.5, level: 1 },
+  danger:   { deg: () => [0, -1, 0, -2, -3], spacing: 1, level: 1.1, octave: -1 },
+  fail:     { deg: () => [4, 3, 1, 0], spacing: 2.5, level: 0.9, octave: -1 },
+};
+
 /** Check and normalise a place definition. Throws a readable error on a mistake. */
 export function definePlace(id, p) {
   const who = `place "${id}"`;
@@ -195,6 +224,7 @@ export function definePlace(id, p) {
     tempo: num(who, 'tempo', p.tempo ?? 50, ...TEMPO_RANGE),
     style: styleOf(p.style, who),
     room: roomOf(p.room, who),
+    motif: motifOf(p.motif, id, who),
   };
 }
 
@@ -330,6 +360,10 @@ export function create(opts = {}) {
   let nextT = 0, padNext = 0, lastPad = -99, droneRoot = 36 + H.root;
   // The composer: meter, phrases, motifs, a simple harmonic rhythm and a form (see compose()).
   let stepNo = 0, phraseNo = -1, plan = [], chordDeg = 0, homeNext = true;
+  // Intensity: where it is now (eases per step) and where it's heading.
+  let intensity = 0, intensityTarget = 0, intensityRamp = 2, quoteNext = null;
+  // Ducking: the level the music dips to, and an optional dialogue signal that drives it.
+  let duckLevel = 1, duckSrc = null, duckTimer = null, duckOpts = null, duckedAt = -99;
   const motifs = {};
   let pending = null, pendingAt = 0, lastApply = -99, droneNext = 0, revoiceNext = 0, tmpl = [0, 7, 12];
   const padVoices = [];
@@ -365,7 +399,11 @@ export function create(opts = {}) {
     for (let m = lo; m <= hi; m++) if (H.scale.includes(pc(m - H.root))) out.push(m);
     return out;
   };
-  const cutoff = (kind) => kind === 'drone' ? 160 + T.bright * 900 : kind === 'pad' ? (380 + T.bright * 2200) * (T.S.pad === 'dark' ? 0.45 : 1) : (2500 + T.bright * 9000) * T.S.tone;
+  // intensity opens every filter: up to 60% brighter at full tension
+  const lift = () => 1 + 0.6 * intensityTarget;
+  const cutoff = (kind) => (kind === 'drone' ? 160 + T.bright * 900 : kind === 'pad' ? (380 + T.bright * 2200) * (T.S.pad === 'dark' ? 0.45 : 1) : (2500 + T.bright * 9000) * T.S.tone) * lift();
+  // the arpeggio rises in from about half intensity, even in styles that don't have one
+  const arpAmount = () => Math.max(T.S.arp, clamp((intensityTarget - 0.45) / 0.4, 0, 1) * 0.8);
 
   // Drone voicings, as intervals over the root. Only those that fit the current scale are used.
   const TEMPLATES = [[0, 7, 12], [0, 7, 14], [0, 7, 15], [0, 7, 16], [0, 5, 12], [-5, 0, 7], [0, 12, 19], [0, 7, 10], [0, 7, 11], [0, 2, 7], [-12, 0, 7]];
@@ -394,9 +432,9 @@ export function create(opts = {}) {
     if (k === 'wind') return T.noise * T.noise * 0.09 * mix.wind / S.gain;
     if (k === 'motion') return T.engine * 0.07 * mix.motion;
     if (k === 'texture') return S.crackle * 0.5 * mix.texture;
-    if (k === 'drone') return BASE.drone * S.drone * mix.drone;
-    if (k === 'pad') return BASE.pad * S.padLevel * mix.pad;
-    if (k === 'pulse') return S.arp * mix.pulse;
+    if (k === 'drone') return BASE.drone * S.drone * mix.drone * (1 + 0.35 * intensityTarget);
+    if (k === 'pad') return BASE.pad * S.padLevel * mix.pad * (1 + 0.3 * intensityTarget);
+    if (k === 'pulse') return arpAmount() * mix.pulse;
     return BASE[k] * mix[k];
   };
   const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus })[k];
@@ -473,7 +511,8 @@ export function create(opts = {}) {
     n.limit = ctx.createDynamicsCompressor();
     n.limit.threshold.value = -4; n.limit.knee.value = 0; n.limit.ratio.value = 20; n.limit.attack.value = 0.002; n.limit.release.value = 0.12;
     n.out = ctx.createGain();
-    n.master.connect(n.tone); n.tone.connect(n.comp); n.comp.connect(n.makeup); n.makeup.connect(n.limit); n.limit.connect(n.out); n.out.connect(opts.destination || ctx.destination);
+    n.duck = ctx.createGain(); n.duck.gain.value = duckLevel;
+    n.master.connect(n.duck); n.duck.connect(n.tone); n.tone.connect(n.comp); n.comp.connect(n.makeup); n.makeup.connect(n.limit); n.limit.connect(n.out); n.out.connect(opts.destination || ctx.destination);
 
     // shared effects
     n.dry = ctx.createGain(); n.dry.gain.value = 0.8; n.dry.connect(n.master);
@@ -682,9 +721,10 @@ export function create(opts = {}) {
   function nextChordDegree() {
     const L = H.scale.length;
     if (homeNext) { homeNext = false; return 0; }
-    if (chordDeg !== 0) return R() < 0.65 ? 0 : [3, 5, 4, 1].filter((d) => d < L && d !== chordDeg)[(R() * 3) | 0] ?? 0;
+    // tension stays away from home longer
+    if (chordDeg !== 0) return R() < 0.65 - 0.35 * intensity ? 0 : [3, 5, 4, 1].filter((d) => d < L && d !== chordDeg)[(R() * 3) | 0] ?? 0;
     const away = [3, 5, 4, 1].filter((d) => d < L);
-    return R() < 0.25 ? 0 : away[(R() * away.length) | 0];
+    return R() < 0.25 * (1 - intensity) ? 0 : away[(R() * away.length) | 0];
   }
   function pad(t) {
     lastPad = t;
@@ -820,7 +860,7 @@ export function create(opts = {}) {
   const ARP = [0, 2, 4, 7, 4, 2, 0, 4];
   function arp(t) {
     const S = T.S;
-    if (!S.arp || !mix.pulse) return;
+    if (!arpAmount() || !mix.pulse) return;
     const k = stepNo % ARP.length, deg = chordDeg + ARP[k], m = degreeToNote(deg) - 12;
     const accent = stepNo % 2 === 0 ? 1 : 0.6;
     const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -887,35 +927,62 @@ export function create(opts = {}) {
   }
 
   // At the top of each phrase, decide what the bells play in it.
+  // A leitmotif's rhythm: its notes spread over the phrase on the beat, the last one held.
+  function motifPlan(deg) {
+    const n = deg.length, out = [];
+    deg.forEach((d, k) => out.push({ at: n === 1 ? 0 : 2 * Math.round((k * (PHRASE / 2 - 2)) / (n - 1)), deg: d, level: 0.045 }));
+    return out;
+  }
   function compose(t) {
     phraseNo++;
     const letter = sectionOf(phraseNo), answer = phraseNo % 2 === 1;
     if (phraseNo % SECTION === 0) emit('section', { time: t, section: letter, phrase: phraseNo });
+    // Leitmotifs: a place's motif opens every A section; quote() asks for one in the next phrase.
+    const own = P[scene.place].motif;
+    const motif = quoteNext || (own && letter === 'A' && phraseNo % SECTION === 0 ? own : null);
+    if (motif) {
+      quoteNext = null;
+      plan = motifPlan(motif);
+      emit('motif', { time: t, place: scene.place, degrees: motif.slice() });
+      emit('phrase', { time: t, section: letter, phrase: phraseNo, answer, played: true, degrees: plan.map((p) => p.deg), motif: true });
+      return;
+    }
     // Repetition and contrast: A sections restate their motif, B and C bring a new one.
     // Repeats are varied by sequence (moving the shape up or down the scale) and by leaving notes out.
     const m = motifFor(letter);
-    const shift = (letter === 'B' ? 2 : letter === 'C' ? -2 : 0) + (answer ? 0 : [0, 1, -1, 2][(R() * 4) | 0]);
-    const play = R() < clamp(T.density * T.S.density * (letter === 'C' ? 0.9 : 1.6), 0.06, 0.95);
+    // intensity: more phrases, a higher register, fewer notes left out, and passing notes in the gaps
+    const shift = (letter === 'B' ? 2 : letter === 'C' ? -2 : 0) + (answer ? 0 : [0, 1, -1, 2][(R() * 4) | 0]) + Math.round(2 * intensity);
+    const play = R() < clamp(T.density * T.S.density * (letter === 'C' ? 0.9 : 1.6) * (1 + 1.4 * intensity), 0.06, 0.97);
     plan = [];
     if (play) {
       m.at.forEach((at, k) => {
         const last = k === m.at.length - 1;
-        if (!last && k > 0 && R() < 0.2) return; // leave a note out now and then
+        const fill = R(); // drawn every time, so intensity changes which notes play, not the random sequence
+        if (!last && k + 1 < m.at.length && m.at[k + 1] - at >= 4 && fill < intensity * 0.8) {
+          plan.push({ at: at + 2, deg: m.deg[k] + shift + (m.deg[k + 1] > m.deg[k] ? 1 : -1), level: 0.022 + 0.01 * intensity });
+        }
+        if (!last && k > 0 && R() < 0.2 * (1 - intensity)) return; // leave a note out now and then
         let d = m.deg[k] + shift;
         if (last) d = resolve(d, answer);
         // dynamics: the phrase swells towards its middle, the B section is a touch louder, C softer
         const arc = 0.8 + 0.35 * Math.sin(Math.PI * (at + 1) / PHRASE);
         const sec = letter === 'B' ? 1.15 : letter === 'C' ? 0.8 : 1;
-        plan.push({ at, deg: d, level: (0.028 + R() * 0.02) * arc * sec });
+        plan.push({ at, deg: d, level: (0.028 + R() * 0.02) * arc * sec * (1 + 0.3 * intensity) });
       });
+      plan.sort((a, b) => a.at - b.at);
     }
     emit('phrase', { time: t, section: letter, phrase: phraseNo, answer, played: play, degrees: plan.map((p) => p.deg) });
   }
 
   function step(t) {
     tempoStep(t);
+    if (intensity !== intensityTarget) {
+      const d = stepLen / Math.max(0.05, intensityRamp);
+      intensity = intensity < intensityTarget ? Math.min(intensityTarget, intensity + d) : Math.max(intensityTarget, intensity - d);
+      if (intensity === intensityTarget) emit('intensity', { time: t, intensity });
+    }
     if (route.length && t >= keyNext) keyStep(t);
-    if (t >= padNext) { pad(t); padNext = t + 18 + R() * 10; }
+    if (t >= padNext) { pad(t); padNext = t + (18 + R() * 10) * (1 - 0.4 * intensity); }
     if (t >= droneNext) droneMove(t);
     if (t >= revoiceNext) revoice(t);
     const inPhrase = stepNo % PHRASE;
@@ -936,6 +1003,7 @@ export function create(opts = {}) {
     if (!running) return;
     const now = ctx.currentTime;
     lastTick = now;
+    if (duckSrc) followDuck();
     if (pending && now - pendingAt >= pending.settle && now - lastApply > pending.gap) commit();
     // If the page stalled (a long frame, a breakpoint, a sleeping laptop) and steps were missed, skip
     // them instead of playing them all at once. The bar count moves on, so the meter stays in place.
@@ -983,6 +1051,52 @@ export function create(opts = {}) {
     tick();
   }
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onVisible);
+
+  // ---------- stingers ----------
+  // The next beat at or after `from`, on the composer's own grid.
+  function nextBeat(from) {
+    const n = Math.max(0, Math.floor((nextT - from) / stepLen));
+    let j = stepNo - n, tj = nextT - n * stepLen;
+    if (tj < from) { j++; tj += stepLen; }
+    if (j % 2) tj += stepLen;
+    return tj;
+  }
+  function playStinger(name, o = {}) {
+    alive();
+    if (!N || !running) return null;
+    const L = H.scale.length;
+    const def = Array.isArray(name) ? { deg: () => name, spacing: o.spacing ?? 1, level: 1 } : STINGERS[name];
+    if (!def) throw new TypeError(`Hush Engine: unknown stinger "${name}". Use one of ${Object.keys(STINGERS).join(', ')}, or an array of scale degrees.`);
+    const degs = def.deg(L);
+    if (!degs.every((d) => Number.isInteger(d))) throw new TypeError('Hush Engine: a stinger is whole scale degrees (0 is home).');
+    const now = ctx.currentTime, t0 = o.when === 'now' ? now + 0.02 : nextBeat(now + 0.03);
+    const gap = (o.spacing ?? def.spacing) * stepLen, lvl = 0.05 * def.level * (o.level ?? 1), oct = (def.octave || 0) * L;
+    degs.forEach((d, k) => lead(t0 + k * gap, degreeToNote(d + oct), lvl * (k === degs.length - 1 ? 1.15 : 1)));
+    // cues that land home are confirmed with a soft tonic chord under the last note
+    if (def.home) [0, 2, 4].forEach((d) => lead(t0 + (degs.length - 1) * gap, degreeToNote(d - L), lvl * 0.45));
+    emit('stinger', { time: t0, name: Array.isArray(name) ? 'custom' : name, degrees: degs.slice() });
+    return t0;
+  }
+
+  // ---------- ducking ----------
+  function setDuck(level, attack, release) {
+    const target = clamp(level, 0, 1), t = ctx.currentTime;
+    if (target === duckLevel) return;
+    const tc = (target < duckLevel ? attack : release) / 3;
+    duckLevel = target;
+    N.duck.gain.cancelScheduledValues(t); N.duck.gain.setValueAtTime(N.duck.gain.value, t); N.duck.gain.setTargetAtTime(target, t, Math.max(0.005, tc));
+    emit('duck', { time: t, level: target });
+  }
+  // Follow a dialogue signal: dip while it's above the threshold, recover after a short hold.
+  function followDuck() {
+    const { analyser: an, buf, threshold, level, attack, release, hold } = duckOpts;
+    an.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    const db = 10 * Math.log10(sum / buf.length + 1e-12), now = ctx.currentTime;
+    if (db > threshold) { duckedAt = now; setDuck(level, attack, release); }
+    else if (now - duckedAt > hold) setDuck(1, attack, release);
+  }
 
   const alive = () => { if (disposed) throw new Error('Hush Engine: this engine has been disposed.'); };
 
@@ -1086,6 +1200,58 @@ export function create(opts = {}) {
       }
       return queue({ ...(pending ? pending.s : scene) }, o, options.settle ?? 0.6, 0);
     },
+    /**
+     * Tension, 0 (calm) to 1 (full). The melody gets busier and climbs, passing notes fill the gaps,
+     * chords stay away from home longer, filters open, layers fill out and an arpeggio rises in from
+     * about halfway. It eases there over `ramp` seconds (default 2) and never changes the key or place.
+     */
+    setIntensity(value, options = {}) {
+      alive();
+      intensityTarget = clamp(+value || 0, 0, 1);
+      intensityRamp = Math.max(0, options.ramp ?? 2);
+      if (!intensityRamp) intensity = intensityTarget;
+      if (N) { const t = ctx.currentTime; applyColour(t, Math.max(0.3, intensityRamp / 3)); }
+      return intensityTarget;
+    },
+    get intensity() { return intensity; },
+    /**
+     * Play a short cue in the current key, on the current instrument, starting on the next beat:
+     * 'discover', 'arrive', 'success', 'reward', 'danger', 'fail', or your own scale degrees.
+     * Options: { when: 'beat' | 'now', spacing (eighth notes), level }. Returns the audio time it starts.
+     */
+    stinger(name, options) { return playStinger(name, options); },
+    /** Play a leitmotif as the next phrase: the current place's own (default) or the scale degrees given. */
+    quote(motif) {
+      alive();
+      const m = motif == null ? P[scene.place].motif : motifOf(motif, 'quote', 'quote()');
+      if (!m) throw new TypeError(`Hush Engine: place "${scene.place}" has no motif. Give it one with motif: true or degrees, or pass degrees to quote().`);
+      quoteNext = m;
+      return m.slice();
+    },
+    /**
+     * Dip the music under dialogue: duck(0.35) lowers it to 35%, duck(false) or duck(1) brings it back.
+     * Options: { attack (s, default 0.12), release (s, default 0.8) }.
+     */
+    duck(level = 0.35, options = {}) {
+      alive();
+      if (!N) build();
+      setDuck(level === false ? 1 : level === true ? 0.35 : +level, options.attack ?? 0.12, options.release ?? 0.8);
+    },
+    /**
+     * Duck automatically whenever an audio node carries sound, e.g. your dialogue bus. duckFrom(null) stops.
+     * Options: { threshold (dB, default -45), level (default 0.35), attack, release, hold (s, default 0.4) }.
+     */
+    duckFrom(node, options = {}) {
+      alive();
+      if (!N) build();
+      if (duckSrc) { try { duckSrc.disconnect(duckOpts.analyser); } catch (e) { /* already gone */ } clearInterval(duckTimer); duckSrc = null; }
+      if (!node) { setDuck(1, 0.12, 0.8); return; }
+      const an = ctx.createAnalyser(); an.fftSize = 1024;
+      node.connect(an);
+      duckSrc = node;
+      duckOpts = { analyser: an, buf: new Float32Array(an.fftSize), threshold: options.threshold ?? -45, level: options.level ?? 0.35, attack: options.attack ?? 0.12, release: options.release ?? 0.8, hold: options.hold ?? 0.4 };
+      if (AUTO) duckTimer = setInterval(() => { if (running) followDuck(); }, 50);
+    },
     /** Hand every setMood() field back to the place. */
     clearMood() { alive(); return queue({ ...(pending ? pending.s : scene) }, {}, 0.6, 0); },
     /** Add or replace a place at runtime. */
@@ -1102,7 +1268,7 @@ export function create(opts = {}) {
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
     },
-    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'section', 'phrase', 'chord', 'bell', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
@@ -1120,6 +1286,7 @@ export function create(opts = {}) {
         stepsToGo: route.length, waiting: !!pending,
         section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg,
         quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
+        intensity: +intensity.toFixed(3), duck: duckLevel,
       };
     },
     get output() { return N ? N.out : null; },
@@ -1144,7 +1311,7 @@ export function create(opts = {}) {
     /** Stop immediately and release every audio node. An engine-owned context is closed. */
     dispose() {
       if (disposed) return;
-      running = false; stopClock(); disposed = true;
+      running = false; stopClock(); disposed = true; clearInterval(duckTimer);
       if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', onVisible);
       if (N) {
         for (const s of N.sources) { try { s.stop(); } catch (e) { /* already stopped */ } }
@@ -1157,4 +1324,4 @@ export function create(opts = {}) {
   return api;
 }
 
-export default { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+export default { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };

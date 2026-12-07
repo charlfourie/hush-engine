@@ -3,11 +3,12 @@
 <script src="../../dist/hush.js"></script>
 <script>
 // Renders every style offline with the recorded instruments and reports loudness, peaks and errors.
-window.renderStyle = async (style, secs = 30, quality = 'high') => {
+window.renderStyle = async (style, secs = 30, quality = 'high', intensity = 0) => {
   const sr = 44100, ctx = new OfflineAudioContext(2, sr * secs, sr);
   const hush = HushEngine.create({ seed: 5, context: ctx, autoUpdate: false, volume: 0.6, quality, samples: new URL('../../samples/', location.href).href, places: { p: { root: 'D', mode: 'dorian', density: 0.35, style } } });
   const samples = await hush.preload();
   hush.start();
+  if (intensity) hush.setIntensity(intensity, { ramp: 0 });
   if (ctx.suspend) for (let t = 0.25; t < secs; t += 0.25) ctx.suspend(t).then(() => { hush.update(); ctx.resume(); });
   else hush.update(secs); // Firefox can't suspend an offline render: schedule it all up front
   const buf = await ctx.startRendering();

@@ -16,6 +16,11 @@ function node(ctx, kind) {
     disconnect() { n.connections = []; },
     start() { ctx.stats.started++; }, stop() { ctx.stats.stopped++; },
   };
+  if (kind === 'Analyser') {
+    n.fftSize = 2048;
+    // tests set ctx.signalLevel (0–1) to fake what's flowing through the node
+    n.getFloatTimeDomainData = (buf) => { for (let i = 0; i < buf.length; i++) buf[i] = (ctx.signalLevel || 0) * (i % 2 ? 1 : -1); };
+  }
   for (const k of ['gain', 'frequency', 'detune', 'Q', 'pan', 'delayTime', 'threshold', 'ratio', 'attack', 'release', 'knee', 'playbackRate']) n[k] = param(k === 'gain' ? 1 : 0);
   return n;
 }

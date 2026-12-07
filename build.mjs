@@ -16,7 +16,7 @@ const body = src
 const iife = `${banner}(function (global) {
 'use strict';
 ${body}
-const HushEngine = { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+const HushEngine = { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
 if (typeof module !== 'undefined' && module.exports) module.exports = HushEngine;
 global.HushEngine = HushEngine;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -25,7 +25,7 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 - [x] A limiter on the output and every style matched to the same loudness
 - [x] Humanising: notes up to 12 ms off the beat, a variable touch, strummed chords
 
-## 0.3: reliability (now)
+## 0.3: reliability
 
 - [x] A Web Worker clock that keeps time in background tabs, with further lookahead while hidden
 - [x] Stall recovery: missed steps are skipped, never crammed in, and the meter stays in place
@@ -37,16 +37,20 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 
 Why not an AudioWorklet? Web Audio's own nodes already render on the audio thread, so a busy game frame can't stutter what's already scheduled. What a busy page *can* do is delay the scheduling, which the worker clock, the 1.2 s lookahead and stall recovery now cover. A worklet would only be needed for custom DSP, which may come with plug-in instruments.
 
-## 0.4: more expression
+## 0.4: reacting to the game (now)
+
+- [x] **Intensity**: one 0–1 control for tension, easing in, never changing the key
+- [x] **Stingers**: discovery, arrival, success, reward, danger, failure, or your own, in key on the next beat
+- [x] **Leitmotifs**: place themes from degrees or from the name, opening A sections; `quote()` on demand
+- [x] **Ducking** under dialogue, by hand or following an audio node
+
+## 0.5: more expression
 
 - [ ] **More styles, and styles as plug-ins.** Layers and instruments become modules with a small interface, so people can add their own (a plucked string, granular textures from samples).
-- [ ] **Intensity.** One 0–1 control that thickens the texture, raises density and register, and opens the filters together, for tension in a game without changing the mood.
-- [ ] **Stingers.** Short musical cues that land in key and on the beat: discovery, arrival, danger, success.
-- [ ] **Motifs from seeds.** A place, character or item can own a motif the bells quote now and then (a leitmotif).
 - [ ] **More harmonic colour.** Suspended chords that resolve, added sixths and ninths, a pedal that can move to the fifth.
 - [ ] **Time signatures.** 3/4 and 5/4 alongside 4/4.
 
-## 0.5: tools
+## 0.6: tools
 
 - [ ] **Stems and WAV export.** A helper that renders separate layers to WAV files, for trailers and for engines that can't run Web Audio.
 - [ ] **Hush Studio.** The playground grows into a free tool for designing places and styles by ear and exporting them as JSON.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, LAYERS, VERSION } from '../dist/hush.mjs';
+import { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, STINGERS, LAYERS, VERSION } from '../dist/hush.mjs';
 import { MockAudioContext, advance, mockFetch } from './mock-audio.mjs';
 
 const require = createRequire(import.meta.url);
@@ -401,4 +401,109 @@ test('the clock is a page timer in Node and manual with autoUpdate: false', () =
   const b = create({ samples: false, context: new MockAudioContext(), autoUpdate: false });
   b.start();
   assert.equal(b.state.clock, 'manual');
+});
+
+test('intensity: busier, higher, more tension and an arpeggio rising in, same key', () => {
+  const run = (level) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 12, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.3, style: 'glass' } } });
+    const notes = [], chords = [], pulses = [];
+    hush.on('bell', (d) => notes.push(d.note));
+    hush.on('chord', (d) => chords.push(d.degree));
+    hush.on('pulse', () => pulses.push(1));
+    hush.start();
+    hush.setIntensity(level, { ramp: 0 });
+    advance(ctx, hush, 600);
+    const scale = hush.places.p.scale;
+    for (const m of notes) assert.ok(scale.includes(((m - 2) % 12 + 12) % 12), `note ${m} out of D Dorian`);
+    return { n: notes.length, mean: notes.reduce((a, b) => a + b, 0) / notes.length, home: chords.filter((c) => c === 0).length / chords.length, pulses: pulses.length, chords: chords.length };
+  };
+  const calm = run(0), tense = run(1);
+  assert.ok(tense.n > calm.n * 1.5, `notes ${calm.n} → ${tense.n}`);
+  assert.ok(tense.mean > calm.mean + 1, `register ${calm.mean.toFixed(1)} → ${tense.mean.toFixed(1)}`);
+  assert.ok(tense.home < calm.home, `home chords ${calm.home.toFixed(2)} → ${tense.home.toFixed(2)}`);
+  assert.equal(calm.pulses, 0);
+  assert.ok(tense.pulses > 100, 'the arpeggio rises in');
+  assert.ok(tense.chords > calm.chords, 'chords change more often');
+});
+
+test('intensity eases rather than jumping', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 1, context: ctx, autoUpdate: false, samples: false });
+  hush.start();
+  advance(ctx, hush, 5);
+  hush.setIntensity(1, { ramp: 4 });
+  advance(ctx, hush, 1);
+  assert.ok(hush.intensity > 0 && hush.intensity < 0.6, `after 1 s: ${hush.intensity}`);
+  advance(ctx, hush, 5);
+  assert.equal(hush.intensity, 1);
+});
+
+test('stingers: in key, on the beat, on the current instrument', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 4, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'E', mode: 'aeolian', style: 'felt', density: 0 } } });
+  const notes = [], stings = [];
+  hush.on('bell', (d) => notes.push(d));
+  hush.on('stinger', (d) => stings.push(d));
+  hush.start();
+  advance(ctx, hush, 10.1);
+  const scale = hush.places.p.scale, step = 30 / 50;
+  for (const name of Object.keys(STINGERS)) {
+    const before = notes.length;
+    const t0 = hush.stinger(name);
+    assert.ok(t0 >= ctx.currentTime, `${name} starts in the future`);
+    const beats = (t0 - 0.1) / step;
+    assert.ok(Math.abs(beats - Math.round(beats)) < 1e-6 && Math.round(beats) % 2 === 0, `${name} starts on a beat`);
+    const mine = notes.slice(before);
+    assert.ok(mine.length >= 4, `${name}: ${mine.length} notes`);
+    for (const n of mine) {
+      assert.ok(scale.includes(((n.note - 4) % 12 + 12) % 12), `${name}: ${n.note} out of E minor`);
+      assert.equal(n.instrument, 'piano');
+    }
+    advance(ctx, hush, 4);
+  }
+  assert.equal(stings.length, Object.keys(STINGERS).length);
+  assert.ok(hush.stinger([0, 4, 7]) > 0);
+  assert.throws(() => hush.stinger('kazoo'), /unknown stinger/);
+});
+
+test('leitmotifs open A sections, and quote() plays one next', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 2, context: ctx, autoUpdate: false, samples: false, places: { home: { root: 'G', mode: 'ionian', motif: [0, 2, 4, 2, 0] }, away: { root: 'D', motif: true }, plain: { root: 'C' } } });
+  const motifs = [];
+  hush.on('motif', (d) => motifs.push(d));
+  hush.start();
+  advance(ctx, hush, 9.7 * 16 * 3 / 4);
+  assert.ok(motifs.length >= 1 && motifs[0].degrees.join() === '0,2,4,2,0', 'the place motif opens the first section');
+  const n = motifs.length;
+  hush.quote([4, 3, 2, 1, 0]);
+  advance(ctx, hush, 20);
+  assert.equal(motifs[n].degrees.join(), '4,3,2,1,0');
+  assert.equal(hush.places.away.motif.length >= 4, true, 'motif: true makes one from the name');
+  assert.deepEqual(definePlace('away', { motif: true }).motif, hush.places.away.motif, 'and always the same one');
+  hush.setPlace('plain');
+  advance(ctx, hush, 10);
+  assert.throws(() => hush.quote(), /no motif/);
+  assert.throws(() => definePlace('x', { motif: [0, 1.5] }), /motif must be/);
+});
+
+test('ducking: by hand, and following a dialogue signal', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 2, context: ctx, autoUpdate: false, samples: false });
+  hush.start();
+  hush.duck(0.3);
+  assert.equal(hush.state.duck, 0.3);
+  hush.duck(false);
+  assert.equal(hush.state.duck, 1);
+  const voice = ctx.createGain();
+  hush.duckFrom(voice, { level: 0.25, hold: 0.5 });
+  ctx.signalLevel = 0.2;                 // someone starts talking
+  advance(ctx, hush, 1);
+  assert.equal(hush.state.duck, 0.25);
+  ctx.signalLevel = 0;                   // they stop
+  advance(ctx, hush, 0.25);
+  assert.equal(hush.state.duck, 0.25, 'holds briefly');
+  advance(ctx, hush, 1);
+  assert.equal(hush.state.duck, 1, 'then comes back');
+  hush.duckFrom(null);
 });
