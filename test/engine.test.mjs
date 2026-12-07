@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { create, definePlace, modulationPath, PRESETS, SCALES, LAYERS, VERSION } from '../dist/hush.mjs';
+import { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, LAYERS, VERSION } from '../dist/hush.mjs';
 import { MockAudioContext, advance } from './mock-audio.mjs';
 
 const require = createRequire(import.meta.url);
@@ -213,4 +213,31 @@ test('the composer: answers come home, sections follow the form, chords return t
   // bells land on the step grid
   const step = 30 / 50;
   for (const b of bells) assert.ok(Math.abs(((b.time - 0.1) / step) - Math.round((b.time - 0.1) / step)) < 1e-6);
+});
+
+test('every style plays, with its own instrument, and styles can be switched', () => {
+  const lead = { glass: 'bell', felt: 'piano', tape: 'piano', choir: 'whistle', chime: 'gamelan', deep: 'bell', pulse: 'bell' };
+  for (const style of Object.keys(STYLES)) {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 8, context: ctx, autoUpdate: false, places: { p: { root: 'A', mode: 'dorian', density: 0.7, style } } });
+    const bells = [], pulses = [];
+    hush.on('bell', (d) => bells.push(d.instrument));
+    hush.on('pulse', (d) => pulses.push(d.note));
+    hush.start();
+    advance(ctx, hush, 120);
+    assert.ok(bells.length > 0, `${style} played no melody`);
+    assert.ok(bells.every((i) => i === lead[style]), `${style} used ${[...new Set(bells)]}`);
+    assert.equal(pulses.length > 0, style === 'pulse', `${style} pulse`);
+    assert.equal(hush.state.style, style);
+  }
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 8, context: ctx, autoUpdate: false });
+  const seen = new Set();
+  hush.on('bell', (d) => seen.add(d.instrument));
+  hush.start();
+  hush.setMood({ style: 'chime' });
+  advance(ctx, hush, 120);
+  assert.ok(seen.has('gamelan'));
+  assert.throws(() => hush.setMood({ style: 'dubstep' }), /unknown style/);
+  assert.throws(() => definePlace('x', { style: 'polka' }), /unknown style/);
 });

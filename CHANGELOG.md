@@ -10,6 +10,8 @@ First release, spun out of The Charted Dark's soundtrack.
 - Tempo eases in; the echoes cross-fade between two delay lines instead of warping.
 - A composer: bars and phrases, motifs with sequence and variation, question-and-answer resolution, harmonic rhythm on scale degrees, a rondo form, phrase and section dynamics.
 - Your own `AudioContext` and destination, `autoUpdate: false` with `update()`, per-layer `setMix`, events with audio-clock times, `analyser()`, `dispose()`.
-- Presets: `hush` and `chartedDark`. Custom scales. Readable errors.
+- Seven styles: glass, felt, tape, choir, chime, deep and pulse, each with its own melody and chord instruments; tape wow and flutter, vinyl crackle, a sequenced arpeggio.
+- Works with `OfflineAudioContext` for rendering to audio.
+- Presets: `hush` (seven places, one per style) and `chartedDark`. Custom scales. Readable errors.
 - ES module and script/CommonJS builds, TypeScript types, tests.
 - The playground.

@@ -60,14 +60,17 @@ const NOTE_INDEX = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#
  *   noise    0–1, how much wind                           (default 0.35)
  *   space    0–1, how much reverb                         (default 0.85)
  *   tempo    beats per minute; the echoes follow it       (default 50)
+ *   style    the instruments, from STYLES                 (default 'glass')
  */
 export const PRESETS = {
   hush: {
-    dawn:    { name: 'Dawn',     root: 'G', mode: 'lydian',   bright: 0.55, density: 0.22, noise: 0.35 },
-    harbour: { name: 'Harbour',  root: 'D', mode: 'dorian',   bright: 0.45, density: 0.30, noise: 0.30 },
-    meadow:  { name: 'Meadow',   root: 'A', mode: 'majpenta', bright: 0.55, density: 0.28, noise: 0.25 },
-    deepsea: { name: 'Deep sea', root: 'E', mode: 'aeolian',  bright: 0.30, density: 0.20, noise: 0.45 },
-    tundra:  { name: 'Tundra',   root: 'B', mode: 'minpenta', bright: 0.40, density: 0.18, noise: 0.55 },
+    dawn:    { name: 'Dawn',       root: 'G', mode: 'lydian',   bright: 0.55, density: 0.22, noise: 0.35, style: 'glass' },
+    harbour: { name: 'Harbour',    root: 'D', mode: 'dorian',   bright: 0.45, density: 0.30, noise: 0.30, style: 'felt', tempo: 56 },
+    meadow:  { name: 'Meadow',     root: 'A', mode: 'majpenta', bright: 0.55, density: 0.28, noise: 0.25, style: 'chime', tempo: 60 },
+    deepsea: { name: 'Deep sea',   root: 'E', mode: 'aeolian',  bright: 0.30, density: 0.20, noise: 0.45, style: 'deep', tempo: 40 },
+    tundra:  { name: 'Tundra',     root: 'B', mode: 'minpenta', bright: 0.40, density: 0.18, noise: 0.55, style: 'choir', tempo: 44 },
+    attic:   { name: 'Attic',      root: 'F', mode: 'ionian',   bright: 0.40, density: 0.28, noise: 0.15, style: 'tape', tempo: 52, space: 0.6 },
+    drive:   { name: 'Night drive', root: 'C', mode: 'aeolian', bright: 0.50, density: 0.25, noise: 0.20, style: 'pulse', tempo: 84 },
   },
   // The regions of The Charted Dark, the game the engine was first written for.
   chartedDark: {
@@ -79,7 +82,35 @@ export const PRESETS = {
   },
 };
 
-export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips'];
+export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'pulse', 'texture'];
+
+/**
+ * Styles: the instruments and how they behave. A style changes the sound, not the key.
+ *   lead     the melody instrument: bell (FM glass), piano (felt piano), whistle (breathy sine), gamelan (paired metal)
+ *   pad      the chord instrument: saw (warm synth), organ (soft sines), choir (vowel formants), dark (low, closed filter)
+ *   drone, padLevel, leadLevel   relative levels
+ *   density  how busy the melody is, times the place's density
+ *   octave   melody register, in octaves from the octave above middle C
+ *   echo     how much of the melody goes to the delay
+ *   tone     how open the master filter is
+ *   wow      tape wow and flutter, 0–1
+ *   crackle  vinyl crackle, 0–1
+ *   arp      a sequenced arpeggio on the chord, 0–1
+ */
+export const STYLES = {
+  glass: { lead: 'bell',    pad: 'saw',   drone: 1,   padLevel: 1,   leadLevel: 1,   density: 1,   octave: 0,  echo: 1,   tone: 1,    wow: 0, crackle: 0, arp: 0 },
+  felt:  { lead: 'piano',   pad: 'organ', drone: 0.6, padLevel: 0.9, leadLevel: 1.8, density: 1.5, octave: -1, echo: 0.35, tone: 0.9, wow: 0, crackle: 0, arp: 0 },
+  tape:  { lead: 'piano',   pad: 'organ', drone: 0.7, padLevel: 0.9, leadLevel: 1.3, density: 1.2, octave: -1, echo: 0.5, tone: 0.55, wow: 1, crackle: 1, arp: 0 },
+  choir: { lead: 'whistle', pad: 'choir', drone: 0.8, padLevel: 1.4, leadLevel: 0.9, density: 0.7, octave: 0,  echo: 0.6, tone: 0.95, wow: 0, crackle: 0, arp: 0 },
+  chime: { lead: 'gamelan', pad: 'saw',   drone: 0.7, padLevel: 0.6, leadLevel: 1.6, density: 1.9, octave: 0, echo: 0.8, tone: 1,    wow: 0, crackle: 0, arp: 0 },
+  deep:  { lead: 'bell',    pad: 'dark',  drone: 1.1, padLevel: 1,   leadLevel: 0.6, density: 0.4, octave: -1, echo: 1,   tone: 0.5,  wow: 0, crackle: 0, arp: 0 },
+  pulse: { lead: 'bell',    pad: 'saw',   drone: 0.8, padLevel: 0.85, leadLevel: 0.7, density: 0.6, octave: 0, echo: 1,   tone: 1,    wow: 0, crackle: 0, arp: 1 },
+};
+function styleOf(v, id) {
+  if (v == null) return 'glass';
+  if (!STYLES[v]) throw new TypeError(`Hush Engine: ${id} has an unknown style "${v}". Use one of ${Object.keys(STYLES).join(', ')}.`);
+  return v;
+}
 export const TEMPO_RANGE = [30, 120];
 
 function rootOf(r, id) {
@@ -113,6 +144,7 @@ export function definePlace(id, p) {
     bright: num(who, 'bright', p.bright ?? 0.45), density: num(who, 'density', p.density ?? 0.25),
     noise: num(who, 'noise', p.noise ?? 0.35), space: num(who, 'space', p.space ?? 0.85),
     tempo: num(who, 'tempo', p.tempo ?? 50, ...TEMPO_RANGE),
+    style: styleOf(p.style, who),
   };
 }
 
@@ -240,6 +272,7 @@ export function create(opts = {}) {
       tempo: o.tempo ?? p.tempo,
       blips: s.near ? 1 : 0, engine: s.motion ? 1 : 0,
       label: p.name,
+      style: o.style ?? p.style, S: STYLES[o.style ?? p.style],
     };
   }
   function keyOf(s, o) { return JSON.stringify([s.place, (+s.tint || 0).toFixed(2), s.motion ? 1 : 0, o]); }
@@ -249,7 +282,7 @@ export function create(opts = {}) {
     for (let m = lo; m <= hi; m++) if (H.scale.includes(pc(m - H.root))) out.push(m);
     return out;
   };
-  const cutoff = (kind) => kind === 'drone' ? 160 + T.bright * 900 : kind === 'pad' ? 380 + T.bright * 2200 : 2500 + T.bright * 9000;
+  const cutoff = (kind) => kind === 'drone' ? 160 + T.bright * 900 : kind === 'pad' ? (380 + T.bright * 2200) * (T.S.pad === 'dark' ? 0.45 : 1) : (2500 + T.bright * 9000) * T.S.tone;
 
   // Drone voicings, as intervals over the root. Only those that fit the current scale are used.
   const TEMPLATES = [[0, 7, 12], [0, 7, 14], [0, 7, 15], [0, 7, 16], [0, 5, 12], [-5, 0, 7], [0, 12, 19], [0, 7, 10], [0, 7, 11], [0, 2, 7], [-12, 0, 7]];
@@ -270,9 +303,18 @@ export function create(opts = {}) {
   }
 
   // Layer levels: each layer bus has a base level; mix multiplies it.
-  const BASE = { drone: 0.07, pad: 0.11, bells: 1, blips: 1 };
-  const layerLevel = (k) => k === 'wind' ? T.noise * 0.05 * mix.wind : k === 'motion' ? T.engine * 0.07 * mix.motion : BASE[k] * mix[k];
-  const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus })[k];
+  const BASE = { drone: 0.07, pad: 0.11, bells: 1, blips: 1, pulse: 1 };
+  const layerLevel = (k) => {
+    const S = T.S;
+    if (k === 'wind') return T.noise * 0.05 * mix.wind;
+    if (k === 'motion') return T.engine * 0.07 * mix.motion;
+    if (k === 'texture') return S.crackle * 0.5 * mix.texture;
+    if (k === 'drone') return BASE.drone * S.drone * mix.drone;
+    if (k === 'pad') return BASE.pad * S.padLevel * mix.pad;
+    if (k === 'pulse') return S.arp * mix.pulse;
+    return BASE[k] * mix[k];
+  };
+  const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus })[k];
   const revLevel = () => 0.15 + 0.6 * T.space;
 
   function build() {
@@ -286,7 +328,7 @@ export function create(opts = {}) {
     n.tone = ctx.createBiquadFilter(); n.tone.type = 'lowpass'; n.tone.frequency.value = cutoff('master');
     n.comp = ctx.createDynamicsCompressor();
     n.comp.threshold.value = -22; n.comp.ratio.value = 3; n.comp.attack.value = 0.05; n.comp.release.value = 0.8;
-    n.out = ctx.createGain();
+    n.out = ctx.createGain(); n.out.gain.value = 2.5; // make-up gain after the compressor
     n.master.connect(n.tone); n.tone.connect(n.comp); n.comp.connect(n.out); n.out.connect(opts.destination || ctx.destination);
 
     // shared effects
@@ -346,6 +388,27 @@ export function create(opts = {}) {
     n.padBus = bus(0, 0.5, 0.9, 0.15);
     n.bellBus = bus(0, 0.35, 0.8, 0.55);
     n.blipBus = bus(0, 0.2, 0.4, 0.8);
+    // the melody goes to a dry/wet pair, so a style can choose how much of it echoes
+    n.leadDry = ctx.createGain(); n.leadDry.connect(n.bellBus);
+    n.leadEcho = ctx.createGain(); n.leadEcho.connect(n.dIn);
+    n.arpBus = bus(0, 0.6, 0.5, 0.45);
+
+    // TAPE: a shared wow (slow) and flutter (fast) that bends the pitch of melody and pads
+    n.wow = ctx.createGain(); n.wow.gain.value = 0;
+    const wowO = ctx.createOscillator(), flutO = ctx.createOscillator(), flutG = ctx.createGain();
+    wowO.frequency.value = 0.45; flutO.frequency.value = 6.3; flutG.gain.value = 0.25;
+    wowO.connect(n.wow); flutO.connect(flutG); flutG.connect(n.wow); wowO.start(); flutO.start();
+    n.sources.push(wowO, flutO);
+    // TEXTURE: sparse vinyl crackle
+    n.crackleBus = bus(0, 1, 0.1, 0);
+    {
+      const cr = mulberry(seed ^ 0x99), len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) if (cr() < 0.0009) { const a = (cr() * 2 - 1) * (cr() < 0.1 ? 0.9 : 0.3); for (let j = 0; j < 12 && i + j < len; j++) d[i + j] += a * Math.exp(-j / 3); }
+      const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter();
+      src.buffer = buf; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 1200;
+      src.connect(hp); hp.connect(n.crackleBus); src.start();
+      n.sources.push(src);
+    }
 
     // WIND
     n.windBus = bus(0, 0.6, 0.7, 0);
@@ -373,10 +436,19 @@ export function create(opts = {}) {
 
     N = n;
     for (const k of LAYERS) busOf(k).gain.value = layerLevel(k);
+    n.leadDry.gain.value = 1 - 0.5 * T.S.echo; n.leadEcho.gain.value = 0.55 * T.S.echo; n.wow.gain.value = T.S.wow * 9;
   }
 
   // A new target: glide the colour at once; harmony and tempo follow at their own pace.
   function applyColour(t, tc) {
+    const S = T.S;
+    N.droneBus.gain.setTargetAtTime(layerLevel('drone'), t, tc);
+    N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, tc);
+    N.arpBus.gain.setTargetAtTime(layerLevel('pulse'), t, 3);
+    N.crackleBus.gain.setTargetAtTime(layerLevel('texture'), t, 3);
+    N.wow.gain.setTargetAtTime(S.wow * 9, t, 3);
+    N.leadDry.gain.setTargetAtTime(1 - 0.5 * S.echo, t, 2);
+    N.leadEcho.gain.setTargetAtTime(0.55 * S.echo, t, 2);
     N.droneF.frequency.setTargetAtTime(cutoff('drone'), t, tc);
     N.tone.frequency.setTargetAtTime(cutoff('master'), t, tc);
     N.windBus.gain.setTargetAtTime(layerLevel('wind'), t, tc);
@@ -466,35 +538,108 @@ export function create(opts = {}) {
     const notes = [sc[i], sc[i + 2], sc[i + 4], sc[i + (R() < 0.5 ? 6 : 7)]].filter((x) => x != null);
     const dur = 30, v = 0.05;
     for (let k = padVoices.length - 1; k >= 0; k--) if (padVoices[k].end < t) padVoices.splice(k, 1);
-    notes.forEach((m) => {
-      const a = ctx.createOscillator(), b = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
-      a.type = 'sawtooth'; b.type = 'triangle';
-      a.frequency.value = b.frequency.value = mtof(m); a.detune.value = -7; b.detune.value = 7;
-      f.type = 'lowpass'; f.Q.value = 0.3; f.frequency.value = cutoff('pad');
-      p.pan.value = R() * 1.2 - 0.6;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 8);
-      g.gain.setValueAtTime(v, t + dur - 10); g.gain.linearRampToValueAtTime(0, t + dur);
-      a.connect(f); b.connect(f); f.connect(g); g.connect(p); p.connect(N.padBus);
-      a.start(t); b.start(t); a.stop(t + dur + 0.1); b.stop(t + dur + 0.1);
-      a.onended = () => p.disconnect();
-      padVoices.push({ note: m, g, end: t + dur });
-    });
+    const kind = T.S.pad;
+    notes.forEach((m) => padVoice(t, kind === 'dark' ? m - 12 : m, dur, v, kind));
     emit('chord', { time: t, notes, duration: dur, degree: chordDeg });
   }
 
-  function bell(t, m, level) {
-    const f = mtof(m);
-    const c = ctx.createOscillator(), mo = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain(), p = ctx.createStereoPanner();
-    const pan = R() * 1.6 - 0.8;
-    c.frequency.value = f; mo.frequency.value = f * 2;
-    mg.gain.setValueAtTime(f * 1.1, t); mg.gain.exponentialRampToValueAtTime(f * 0.04, t + 2.5);
-    mo.connect(mg); mg.connect(c.frequency);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 5);
-    p.pan.value = pan;
-    c.connect(g); g.connect(p); p.connect(N.bellBus);
-    c.start(t); mo.start(t); c.stop(t + 5.2); mo.stop(t + 5.2);
-    c.onended = () => p.disconnect();
-    emit('bell', { time: t, note: m, level, pan });
+  // ---------- instruments ----------
+  // A pad voice: an 8 s swell, held, then a 10 s release. The kind sets the timbre.
+  function padVoice(t, m, dur, v, kind) {
+    const g = ctx.createGain(), p = ctx.createStereoPanner(), f = ctx.createBiquadFilter(), oscs = [];
+    const osc = (type, freq, det, lvl, dest) => {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = type; o.frequency.value = freq; o.detune.value = det; og.gain.value = lvl;
+      N.wow.connect(o.detune); o.connect(og); og.connect(dest); oscs.push(o); return o;
+    };
+    f.type = 'lowpass'; f.Q.value = 0.3; f.frequency.value = cutoff('pad');
+    const hz = mtof(m);
+    if (kind === 'organ') {
+      osc('sine', hz, -3, 0.9, f); osc('sine', hz * 2, 3, 0.25, f); osc('triangle', hz, 0, 0.3, f);
+    } else if (kind === 'choir') {
+      // two detuned saws through the formants of an open 'ah', with a singer's vibrato
+      const mixG = ctx.createGain(); mixG.gain.value = 1;
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 4.6 + R() * 0.8; vg.gain.value = 9; vib.connect(vg);
+      [[-9, 0.5], [9, 0.5]].forEach(([det, lvl]) => vg.connect(osc('sawtooth', hz, det, lvl, mixG).detune));
+      [[750, 6, 1], [1150, 7, 0.55], [2800, 9, 0.25]].forEach(([fq, q, lvl]) => {
+        const bp = ctx.createBiquadFilter(), bg = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = q; bg.gain.value = lvl * 2.2;
+        mixG.connect(bp); bp.connect(bg); bg.connect(f);
+      });
+      oscs.push(vib);
+    } else {
+      osc('sawtooth', hz, -7, 1, f); osc('triangle', hz, 7, 1, f);
+    }
+    p.pan.value = R() * 1.2 - 0.6;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 8);
+    g.gain.setValueAtTime(v, t + dur - 10); g.gain.linearRampToValueAtTime(0, t + dur);
+    f.connect(g); g.connect(p); p.connect(N.padBus);
+    oscs.forEach((o) => { o.start(t); o.stop(t + dur + 0.1); });
+    oscs[0].onended = () => p.disconnect();
+    padVoices.push({ note: m, g, end: t + dur });
+  }
+
+  // The melody instrument for the current style.
+  function lead(t, m, level) {
+    const S = T.S, kind = S.lead;
+    level *= S.leadLevel;
+    const f = mtof(m), out = ctx.createGain(), p = ctx.createStereoPanner(), pan = R() * 1.6 - 0.8, oscs = [];
+    p.pan.value = pan; out.connect(p); p.connect(N.leadDry); p.connect(N.leadEcho);
+    const osc = (type, freq, dest) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; N.wow.connect(o.detune); o.connect(dest); oscs.push(o); return o; };
+    let end;
+    if (kind === 'piano') {
+      // felt piano: a few slightly stretched partials, a soft attack and a filter that closes as the note dies
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.connect(out);
+      lp.frequency.setValueAtTime(Math.min(9000, f * 7), t); lp.frequency.exponentialRampToValueAtTime(Math.max(300, f * 1.5), t + 2.5);
+      const decay = clamp(5 - (m - 60) * 0.06, 2.5, 6);
+      [[1, 1], [2.002, 0.35], [3.006, 0.14], [4.013, 0.06]].forEach(([r, lvl]) => {
+        const g = ctx.createGain(); osc('sine', f * r, g); g.connect(lp);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + decay / r ** 0.4);
+      });
+      out.gain.value = level * 1.1; end = t + decay + 0.2;
+    } else if (kind === 'whistle') {
+      // a breathy sine with vibrato that arrives late, like a held voice
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.2; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(10, t + 1.2);
+      vib.connect(vg); oscs.push(vib);
+      const g = ctx.createGain(); vg.connect(osc('sine', f, g).detune); vg.connect(osc('triangle', f, g).detune);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.6, t + 0.35); g.gain.setTargetAtTime(0, t + 1.4, 0.9);
+      g.connect(out); out.gain.value = level; end = t + 6;
+    } else if (kind === 'gamelan') {
+      // metal bars: inharmonic partials, and a second bar tuned a few hertz apart so they beat (ombak)
+      [0, 3.2].forEach((beat) => [[1, 1], [2.76, 0.45], [5.4, 0.2], [8.93, 0.08]].forEach(([r, lvl]) => {
+        const g = ctx.createGain(); osc('sine', f * r + beat, g); g.connect(out);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl * 0.5, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.5 / r ** 0.6);
+      }));
+      out.gain.value = level; end = t + 4.8;
+    } else {
+      // glass bell: two-operator FM, the brightness falling away as it rings
+      const mg = ctx.createGain(), g = ctx.createGain();
+      const c = osc('sine', f, g), mo = ctx.createOscillator(); mo.frequency.value = f * 2; oscs.push(mo);
+      mg.gain.setValueAtTime(f * 1.1, t); mg.gain.exponentialRampToValueAtTime(f * 0.04, t + 2.5);
+      mo.connect(mg); mg.connect(c.frequency);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 5);
+      g.connect(out); out.gain.value = 1; end = t + 5.2;
+    }
+    oscs.forEach((o) => { o.start(t); o.stop(end); });
+    oscs[0].onended = () => p.disconnect();
+    emit('bell', { time: t, note: m, level, pan, instrument: kind });
+  }
+
+  // PULSE: a sequenced arpeggio over the current chord, one note a step, accented on the beat.
+  const ARP = [0, 2, 4, 7, 4, 2, 0, 4];
+  function arp(t) {
+    const S = T.S;
+    if (!S.arp || !mix.pulse) return;
+    const k = stepNo % ARP.length, deg = chordDeg + ARP[k], m = degreeToNote(deg) - 12;
+    const accent = stepNo % 2 === 0 ? 1 : 0.6;
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = mtof(m); N.wow.connect(o.detune);
+    f.type = 'lowpass'; f.Q.value = 4;
+    const top = 500 + T.bright * 2600;
+    f.frequency.setValueAtTime(top * accent, t); f.frequency.exponentialRampToValueAtTime(220, t + 0.25);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.022 * accent, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.7, stepLen * 1.4));
+    o.connect(f); f.connect(g); g.connect(N.arpBus);
+    o.start(t); o.stop(t + 0.8); o.onended = () => g.disconnect();
+    emit('pulse', { time: t, note: m });
   }
 
   function blip(t) {
@@ -536,7 +681,7 @@ export function create(opts = {}) {
   // Scale degree to a bell pitch: degree 0 is the tonic in the octave above middle C.
   function degreeToNote(d) {
     const L = H.scale.length;
-    let base = 72; while (pc(base) !== H.root) base++;
+    let base = 72 + 12 * T.S.octave; while (pc(base) !== H.root) base++;
     const o = Math.floor(d / L), k = ((d % L) + L) % L;
     return base + 12 * o + H.scale[k];
   }
@@ -558,7 +703,7 @@ export function create(opts = {}) {
     // Repeats are varied by sequence (moving the shape up or down the scale) and by leaving notes out.
     const m = motifFor(letter);
     const shift = (letter === 'B' ? 2 : letter === 'C' ? -2 : 0) + (answer ? 0 : [0, 1, -1, 2][(R() * 4) | 0]);
-    const play = R() < clamp(T.density * (letter === 'C' ? 0.9 : 1.6), 0.06, 0.95);
+    const play = R() < clamp(T.density * T.S.density * (letter === 'C' ? 0.9 : 1.6), 0.06, 0.95);
     plan = [];
     if (play) {
       m.at.forEach((at, k) => {
@@ -584,11 +729,12 @@ export function create(opts = {}) {
     const inPhrase = stepNo % PHRASE;
     if (inPhrase === 0) compose(t);
     // degrees become pitches only when played, so a phrase stays in key through a modulation
-    for (const p of plan) if (p.at === inPhrase) bell(t, degreeToNote(p.deg), p.level);
+    for (const p of plan) if (p.at === inPhrase) lead(t, degreeToNote(p.deg), p.level);
+    arp(t);
     // a stray note between phrases, on a beat, keeps sparse places from going silent
     if (!plan.length && inPhrase % 2 === 0 && R() < T.density * 0.03) {
       const L = H.scale.length;
-      bell(t, degreeToNote(resolve((R() * L * 2) | 0, false)), 0.02 + R() * 0.015);
+      lead(t, degreeToNote(resolve((R() * L * 2) | 0, false)), 0.02 + R() * 0.015);
     }
     if (T.blips && stepNo % BAR === 4 && R() < 0.15) blip(t);
     stepNo++;
@@ -622,7 +768,7 @@ export function create(opts = {}) {
     start() {
       alive();
       if (!N) build();
-      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      if (ctx.state === 'suspended' && ctx.resume && typeof ctx.startRendering !== 'function') ctx.resume();
       running = true;
       const t = ctx.currentTime;
       nextT = t + 0.1; padNext = t + 0.1; droneNext = t + 15 + R() * 15; revoiceNext = t + 50 + R() * 30; keyNext = t;
@@ -675,10 +821,11 @@ export function create(opts = {}) {
       const base = pending ? pending.o : over;
       const o = { ...base };
       for (const [k, v] of Object.entries(m || {})) {
-        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, bright, density, noise, space or tempo.`);
+        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, bright, density, noise, space or tempo.`);
         if (v == null) { delete o[k]; continue; }
         if (k === 'key') o.key = rootOf(v, 'setMood key');
         else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
+        else if (k === 'style') o.style = styleOf(v, 'setMood');
         else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
         else o[k] = num('setMood', k, v);
       }
@@ -700,7 +847,7 @@ export function create(opts = {}) {
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
     },
-    /** Listen for 'change', 'key', 'tempo', 'section', 'phrase', 'chord', 'bell', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'section', 'phrase', 'chord', 'bell', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
@@ -712,8 +859,8 @@ export function create(opts = {}) {
     /** What is sounding now, and where it is heading. */
     get state() {
       return {
-        key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, bright: T.bright, density: T.density, noise: T.noise, space: T.space },
+        key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style,
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, bright: T.bright, density: T.density, noise: T.noise, space: T.space },
         stepsToGo: route.length, waiting: !!pending,
         section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg,
       };
@@ -743,4 +890,4 @@ export function create(opts = {}) {
   return api;
 }
 
-export default { create, definePlace, modulationPath, PRESETS, SCALES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+export default { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };

@@ -2,7 +2,8 @@
 
 export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
-export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips';
+export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture';
+export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse';
 
 /** A place: its key and character. Numbers are 0–1 unless noted. */
 export interface Place {
@@ -21,6 +22,8 @@ export interface Place {
   space?: number;
   /** Beats per minute, 30–120. Default 50. */
   tempo?: number;
+  /** The instruments. Default 'glass'. */
+  style?: StyleName;
 }
 
 export interface Scene {
@@ -36,6 +39,7 @@ export interface Scene {
 export interface Mood {
   key?: NoteName | number | null;
   mode?: ModeName | number[] | null;
+  style?: StyleName | null;
   bright?: number | null;
   density?: number | null;
   noise?: number | null;
@@ -70,7 +74,8 @@ export interface State {
   key: string;
   mode: string;
   tempo: number;
-  target: { key: string; mode: string; tempo: number; bright: number; density: number; noise: number; space: number };
+  style: StyleName;
+  target: { key: string; mode: string; tempo: number; style: StyleName; bright: number; density: number; noise: number; space: number };
   stepsToGo: number;
   waiting: boolean;
   section: 'A' | 'B' | 'C';
@@ -86,7 +91,8 @@ export interface Events {
   section: { time: number; section: 'A' | 'B' | 'C'; phrase: number };
   phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[] };
   chord: { time: number; notes: number[]; duration: number; degree: number };
-  bell: { time: number; note: number; level: number; pan: number };
+  bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' };
+  pulse: { time: number; note: number };
   drone: { time: number; notes: number[] };
   blip: { time: number };
   start: { time: number };
@@ -127,6 +133,8 @@ export function definePlace(id: string, place: Place): Required<Omit<Place, 'mod
 export function modulationPath(from: PathStep, to: PathStep): PathStep[];
 export const PRESETS: Record<'hush' | 'chartedDark', Record<string, Place>>;
 export const SCALES: Record<ModeName, number[]>;
+export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'dark'; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
+export const STYLES: Record<StyleName, Style>;
 export const LAYERS: Layer[];
 export const NOTE_NAMES: string[];
 export const TEMPO_RANGE: [number, number];
@@ -134,6 +142,6 @@ export const VERSION: string;
 
 declare const HushEngine: {
   create: typeof create; definePlace: typeof definePlace; modulationPath: typeof modulationPath;
-  PRESETS: typeof PRESETS; SCALES: typeof SCALES; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
+  PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
 };
 export default HushEngine;

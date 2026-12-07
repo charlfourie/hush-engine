@@ -10,11 +10,13 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 - [x] A composer: meter, motifs, question-and-answer phrases, harmonic rhythm, rondo form
 - [x] Your own audio context and mixer, driven by your game loop; events; per-layer mix
 - [x] Seeded and deterministic; tests; TypeScript types
+- [x] Seven styles: glass, felt, tape, choir, chime, deep, pulse
+- [x] Offline rendering through `OfflineAudioContext`
 - [x] A public playground
 
 ## 0.2: more expression
 
-- [ ] **Instruments as plug-ins.** Layers become modules with a small interface, so people can add their own (a plucked string, a choir pad, granular textures from samples).
+- [ ] **More styles, and styles as plug-ins.** Layers and instruments become modules with a small interface, so people can add their own (a plucked string, granular textures from samples).
 - [ ] **Intensity.** One 0–1 control that thickens the texture, raises density and register, and opens the filters together, for tension in a game without changing the mood.
 - [ ] **Stingers.** Short musical cues that land in key and on the beat: discovery, arrival, danger, success.
 - [ ] **Motifs from seeds.** A place, character or item can own a motif the bells quote now and then (a leitmotif).
@@ -23,7 +25,7 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 
 ## 0.3: tools
 
-- [ ] **Offline rendering.** Render minutes of music to WAV or separate stems with `OfflineAudioContext`, for trailers and for engines that can't run Web Audio.
+- [ ] **Stems and WAV export.** A helper that renders separate layers to WAV files, for trailers and for engines that can't run Web Audio.
 - [ ] **A place designer.** The playground grows into a tool for designing places and exporting them as JSON.
 - [ ] **MIDI out.** Send the notes to a DAW or hardware synth.
 
