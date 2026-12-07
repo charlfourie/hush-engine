@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="../../dist/hush.js"></script>
+<script>
+// Renders every style offline with the recorded instruments and reports loudness, peaks and errors.
+window.renderStyle = async (style, secs = 30, quality = 'high') => {
+  const sr = 44100, ctx = new OfflineAudioContext(2, sr * secs, sr);
+  const hush = HushEngine.create({ seed: 5, context: ctx, autoUpdate: false, volume: 0.6, quality, samples: new URL('../../samples/', location.href).href, places: { p: { root: 'D', mode: 'dorian', density: 0.35, style } } });
+  const samples = await hush.preload();
+  hush.start();
+  if (ctx.suspend) for (let t = 0.25; t < secs; t += 0.25) ctx.suspend(t).then(() => { hush.update(); ctx.resume(); });
+  else hush.update(secs); // Firefox can't suspend an offline render: schedule it all up front
+  const buf = await ctx.startRendering();
+  const L = buf.getChannelData(0), R = buf.getChannelData(1); let sum = 0, peak = 0, bad = 0;
+  const from = sr * 8;
+  for (let i = from; i < L.length; i++) { const a = L[i], b = R[i]; if (!Number.isFinite(a) || !Number.isFinite(b)) bad++; sum += (a * a + b * b) / 2; peak = Math.max(peak, Math.abs(a), Math.abs(b)); }
+  return { style, rmsDb: +(10 * Math.log10(sum / (L.length - from))).toFixed(1), peakDb: +(20 * Math.log10(peak)).toFixed(1), bad, samples };
+};
+// Starts the engine live for a few seconds and reports which clock it used.
+window.live = async () => {
+  const hush = HushEngine.create({ samples: false });
+  hush.start();
+  await new Promise((r) => setTimeout(r, 2500));
+  const s = { clock: hush.state.clock, ahead: hush.stats.scheduledAhead, state: hush.context.state };
+  hush.dispose();
+  return s;
+};
+</script>

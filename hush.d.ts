@@ -1,4 +1,4 @@
-// Type definitions for Hush Engine 0.2
+// Type definitions for Hush Engine 0.3
 
 export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
@@ -73,6 +73,14 @@ export interface Options {
   minGap?: number;
   /** Seconds between the one-note steps of a key or mode change. Default 3. */
   keyStep?: number;
+  /** 'low' for lighter instruments and fewer voices on weak devices; 'auto' (default) picks from the device. */
+  quality?: 'high' | 'low' | 'auto';
+  /** Most melody notes ringing at once; the oldest fades to make room. Default 16 (6 on 'low'). */
+  maxVoices?: number;
+  /** false: use a page timer instead of a tiny Web Worker as the clock. Default true. */
+  worker?: boolean;
+  /** false: leave the page's audio session alone. By default iOS 16.4+ is set to 'playback'. */
+  audioSession?: boolean;
   /** Where the sampled instruments live (default DEFAULT_SAMPLES), false for synth only, or your own loader. */
   samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
 }
@@ -92,6 +100,9 @@ export interface State {
   bar: number;
   /** Scale degree of the current pad chord (0 is home). */
   chord: number;
+  quality: 'high' | 'low';
+  /** What keeps time: a Web Worker, a page timer, or your own update() calls. */
+  clock: 'worker' | 'timer' | 'manual';
 }
 
 export interface Events {
@@ -104,6 +115,7 @@ export interface Events {
   bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
   room: { time: number; room: RoomName };
   load: { instrument: InstrumentName };
+  skip: { time: number; steps: number };
   loaderror: { instrument: InstrumentName; error: string };
   pulse: { time: number; note: number };
   drone: { time: number; notes: number[] };
@@ -117,7 +129,8 @@ export interface Engine {
   preload(styles?: StyleName | StyleName[]): Promise<State['samples']>;
   start(): void;
   stop(): void;
-  update(): void;
+  /** Schedule ahead. update(seconds) schedules that far in one go (e.g. a whole offline render). */
+  update(seconds?: number): void;
   setScene(scene: Partial<Scene>): boolean;
   setPlace(place: string): boolean;
   setMood(mood: Mood, options?: { settle?: number }): boolean;
@@ -131,6 +144,7 @@ export interface Engine {
   describe(): string;
   dispose(): void;
   readonly state: State;
+  readonly stats: { voices: number; maxVoices: number; stolen: number; skipped: number; padVoices: number; listeners: number; scheduledAhead: number; lastTick: number };
   readonly output: AudioNode | null;
   readonly context: BaseAudioContext | null;
   readonly playing: boolean;

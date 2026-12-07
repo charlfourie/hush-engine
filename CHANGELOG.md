@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 · 7 December 2026
+
+Reliability.
+
+- **Worker clock.** Time is kept by a tiny Web Worker, whose timer isn't slowed in background tabs the way page timers are; schedules 4 s ahead while the tab is hidden. Falls back to a page timer where workers can't be made (`worker: false` forces it). `state.clock` says which.
+- **Stall recovery.** After a freeze, missed steps are skipped instead of played all at once; the bar count moves on. New `skip` event.
+- **Voice budget.** `maxVoices` (16, or 6 on low quality): the oldest melody note fades out in 40 ms to make room.
+- **Quality.** `quality: 'high' | 'low' | 'auto'`. Low: single-oscillator pads and drones, lighter synth instruments, one wind band, reverbs capped at 4 s. Auto picks low on devices reporting ≤ 2 GB or ≤ 2 cores. All random choices are made before any quality or sample branch, so the notes are identical either way.
+- **iOS.** Sets the audio session to `playback` (iOS 16.4+) so the music plays with the ringer switch on silent (`audioSession: false` to opt out), and resumes after interruptions when the tab is visible again.
+- **Firefox offline renders.** `update(seconds)` schedules that far ahead in one go, for browsers whose `OfflineAudioContext` can't suspend.
+- `stats` for long-running games: voices, stolen, skipped, pad voices, listeners, how far ahead it's scheduled.
+- Older Safari: no longer assumes `detune` on buffer sources.
+- **Tests:** a simulated 12-hour session, stall recovery, the voice budget, low quality keeping the notes, the clock. `npm run test:browsers` renders every style in Chromium, Firefox and WebKit and checks level, peaks, glitches and instrument loading. GitHub Actions runs both on every push.
+
 ## 0.2.1 · 7 December 2026
 
 - **Quieter, softer wind.** The wind layer read as static: it was broad, bright noise, and the 0.2 loudness matching made it louder still in some styles. It's now two narrow bands of soft noise around 500–700 Hz under a low-pass, its level follows `noise²` (so the default 0.35 is a hint of air and only high values are windy), and it no longer rises with a style's loudness trim. High-frequency noise at the default setting is down by about 10 dB.

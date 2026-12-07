@@ -320,3 +320,85 @@ test('a limiter sits at the end of the chain', () => {
   hush.start();
   assert.equal(ctx.stats.created.DynamicsCompressor, 2);
 });
+
+test('after a stall the engine skips the missed steps instead of playing them all at once', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', density: 1, style: 'chime' } } });
+  const bells = [], skips = [];
+  hush.on('bell', (d) => bells.push(d.time));
+  hush.on('skip', (d) => skips.push(d.steps));
+  hush.start();
+  advance(ctx, hush, 30);
+  const barBefore = hush.state.bar;
+  ctx.currentTime += 12;                 // the page froze for 12 seconds
+  const n = bells.length;
+  hush.update();
+  assert.equal(skips.length, 1);
+  assert.ok(skips[0] >= 16, `skipped ${skips[0]} steps`); // 12 s less the 1.2 s already scheduled
+  const burst = bells.slice(n).filter((t) => t < ctx.currentTime + 0.3).length;
+  assert.ok(burst <= 2, `${burst} notes crammed into the first 0.3 s`);
+  // the meter kept counting: 12 s at 50 bpm is 20 eighth-note steps, two and a half bars
+  assert.ok(hush.state.bar - barBefore >= 2, 'bars moved on');
+  advance(ctx, hush, 60);
+  assert.ok(bells.length > n + 5, 'and the music carries on');
+});
+
+test('the voice budget fades the oldest notes to make room', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, maxVoices: 3, places: { p: { root: 'D', density: 1, style: 'chime' } } });
+  let peak = 0;
+  hush.start();
+  for (let i = 0; i < 240; i++) { advance(ctx, hush, 0.5); peak = Math.max(peak, hush.stats.voices); }
+  assert.ok(peak <= 3, `peak ${peak} voices`);
+  assert.ok(hush.stats.stolen > 0);
+});
+
+test('low quality builds lighter instruments, with the same notes', () => {
+  const run = (quality) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 6, context: ctx, autoUpdate: false, samples: false, quality, places: { p: { root: 'A', density: 0.8, style: 'choir' } } });
+    const notes = [];
+    hush.on('bell', (d) => notes.push(d.note));
+    hush.start();
+    advance(ctx, hush, 120);
+    return { osc: ctx.stats.created.Oscillator, notes, quality: hush.state.quality };
+  };
+  const hi = run('high'), lo = run('low');
+  assert.equal(lo.quality, 'low');
+  assert.ok(lo.osc < hi.osc * 0.8, `low ${lo.osc} vs high ${hi.osc} oscillators`);
+  assert.deepEqual(lo.notes, hi.notes);
+});
+
+test('twelve hours on: nothing grows, timing holds', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 9, context: ctx, autoUpdate: false, samples: false, places: PRESETS.hush });
+  hush.on('bell', () => {});
+  hush.start();
+  const ids = Object.keys(PRESETS.hush);
+  let worst = { pad: 0, voices: 0, ahead: 0 };
+  for (let h = 0; h < 12; h++) {
+    for (let k = 0; k < 12; k++) {
+      hush.setMood({ style: Object.keys(STYLES)[(h * 12 + k) % 12], tempo: 40 + ((h * 7 + k * 13) % 60) });
+      hush.setPlace(ids[(h + k) % ids.length]);
+      advance(ctx, hush, 300);
+      const s = hush.stats;
+      worst = { pad: Math.max(worst.pad, s.padVoices), voices: Math.max(worst.voices, s.voices), ahead: Math.max(worst.ahead, s.scheduledAhead) };
+    }
+  }
+  assert.ok(ctx.currentTime >= 12 * 3600);
+  assert.ok(worst.pad <= 12, `pad voices peaked at ${worst.pad}`);
+  assert.ok(worst.voices <= 16, `melody voices peaked at ${worst.voices}`);
+  assert.ok(worst.ahead <= 1.2 + 1.1, `scheduled ${worst.ahead} s ahead`);
+  assert.equal(hush.stats.listeners, 1);
+  assert.equal(hush.stats.skipped, 0);
+});
+
+test('the clock is a page timer in Node and manual with autoUpdate: false', () => {
+  const a = create({ samples: false, context: new MockAudioContext() });
+  a.start();
+  assert.equal(a.state.clock, 'timer');
+  a.dispose();
+  const b = create({ samples: false, context: new MockAudioContext(), autoUpdate: false });
+  b.start();
+  assert.equal(b.state.clock, 'manual');
+});

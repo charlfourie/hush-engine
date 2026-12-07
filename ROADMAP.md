@@ -25,12 +25,17 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 - [x] A limiter on the output and every style matched to the same loudness
 - [x] Humanising: notes up to 12 ms off the beat, a variable touch, strummed chords
 
-## 0.3: reliability
+## 0.3: reliability (now)
 
-- [ ] Sound generation in an AudioWorklet, so a busy game frame can never stutter the music
-- [ ] A voice limit and a processing budget for low-end phones
-- [ ] Tested on Safari, iOS, Firefox and Android; 12-hour stability runs
-- [ ] Automated tests on every change (GitHub Actions)
+- [x] A Web Worker clock that keeps time in background tabs, with further lookahead while hidden
+- [x] Stall recovery: missed steps are skipped, never crammed in, and the meter stays in place
+- [x] A voice budget and a light mode for weak devices, chosen automatically; same notes either way
+- [x] iOS: plays with the ringer switch on silent, wakes up after interruptions
+- [x] Every style checked in Chromium, Firefox and WebKit; a simulated 12-hour run; 30-minute real renders
+- [x] GitHub Actions on every push: unit tests on Node 18, 20 and 22, and the three browser engines
+- [ ] Checked on real iPhones and Android phones (WebKit and Firefox engines are tested; the hardware isn't yet)
+
+Why not an AudioWorklet? Web Audio's own nodes already render on the audio thread, so a busy game frame can't stutter what's already scheduled. What a busy page *can* do is delay the scheduling, which the worker clock, the 1.2 s lookahead and stall recovery now cover. A worklet would only be needed for custom DSP, which may come with plug-in instruments.
 
 ## 0.4: more expression
 

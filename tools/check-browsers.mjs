@@ -1,0 +1,47 @@
+// Renders every style offline in Chromium, Firefox and WebKit with the recorded instruments, and fails
+// if any style is silent, broken (NaN), clipping, out of balance with the others, or can't load its
+// instruments. Run with: npm run test:browsers  (needs: npx playwright install chromium firefox webkit)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, firefox, webkit } from 'playwright';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+const server = createServer(async (req, res) => {
+  const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
+  if (!path.startsWith(root)) { res.writeHead(403).end(); return; }
+  try { const body = await readFile(path); res.writeHead(200, { 'content-type': types[extname(path)] || 'application/octet-stream' }).end(body); }
+  catch { res.writeHead(404).end(); }
+}).listen(0);
+const url = `http://localhost:${server.address().port}/test/browser/check.html`;
+
+const STYLES = ['glass', 'felt', 'tape', 'choir', 'chime', 'deep', 'pulse', 'kalimba', 'harp', 'vibes', 'cathedral', 'crystal'];
+const TARGET = -28, TOLERANCE = 2.5;
+let failed = false;
+for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]]) {
+  const browser = await type.launch();
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.setDefaultTimeout(300000);
+  await page.goto(url);
+  const problems = [];
+  const levels = [];
+  for (const style of STYLES) {
+    const r = await page.evaluate((s) => window.renderStyle(s, 24), style);
+    levels.push(r.rmsDb);
+    if (r.bad) problems.push(`${style}: ${r.bad} broken samples`);
+    if (Math.abs(r.rmsDb - TARGET) > TOLERANCE) problems.push(`${style}: ${r.rmsDb} dB RMS, expected ${TARGET} ± ${TOLERANCE}`);
+    if (r.peakDb > -0.5) problems.push(`${style}: peaks at ${r.peakDb} dB`);
+    for (const [inst, state] of Object.entries(r.samples)) if (state !== 'ready') problems.push(`${style}: ${inst} ${state}`);
+  }
+  problems.push(...errors);
+  console.log(`${name.padEnd(8)} ${problems.length ? 'FAIL' : 'ok'}  RMS ${Math.min(...levels)} … ${Math.max(...levels)} dB`);
+  for (const p of problems) console.log(`  - ${p}`);
+  if (problems.length) failed = true;
+  await browser.close();
+}
+server.close();
+process.exit(failed ? 1 : 0);

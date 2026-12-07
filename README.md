@@ -20,7 +20,8 @@
   <img alt="TypeScript types included" src="https://img.shields.io/badge/types-included-8fd3c7?style=flat-square">
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
   <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
-  <img alt="Version 0.2.1" src="https://img.shields.io/badge/version-0.2.1-30363f?style=flat-square">
+  <a href="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml/badge.svg"></a>
+  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-30363f?style=flat-square">
 </p>
 
 ---
@@ -44,6 +45,7 @@ It's small, dependency-free and built to live inside games: give it your audio c
 | 🎚️ **Finished sound** | A compressor and limiter on the output, every style matched to the same loudness, rooms matched in energy, and notes placed with a player's looseness. |
 | 🎮 **Made for games** | Your own `AudioContext` and mixer, your own game loop, scene changes that wait for the camera to settle, events on the audio clock. |
 | 🌱 **Deterministic** | The same seed and the same calls give the same music, so a saved game sounds the same when it loads. |
+| 🛡️ **Built to keep running** | A Web Worker clock that keeps time in background tabs, recovery from stalls without a burst of notes, a voice budget, a light mode for weak phones, iOS silent-switch handling, and every style checked in Chromium, Firefox and WebKit on every change. |
 | 🪶 **Small** | One file, no dependencies, about 60 KB unminified. Instruments load on demand. TypeScript types included. |
 
 ## Quick start
@@ -175,6 +177,10 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `settle` | 2.5 | Seconds a new scene must hold before the music follows |
 | `minGap` | 4 | Minimum seconds between scene changes |
 | `keyStep` | 3 | Seconds between the steps of a key or mode change |
+| `quality` | `'auto'` | `'low'` for lighter instruments, a shorter reverb and fewer voices on weak devices; `'auto'` picks from the device |
+| `maxVoices` | 16 (6 on low) | Most melody notes ringing at once; the oldest fades out to make room |
+| `worker` | `true` | `false` to keep time with a page timer instead of a tiny Web Worker |
+| `audioSession` | `true` | `false` to leave the page's audio session alone (by default iOS 16.4+ plays with the ringer switch on silent) |
 | `samples` | the free CDN | Where the recorded instruments live: a URL (host them yourself by copying `samples/`), `false` for synths only, or `{ baseUrl, fetch }` |
 
 ### Methods and properties
@@ -183,7 +189,7 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 |---|---|
 | `preload(styles?)` | Load the recorded instruments for some styles (default: the current one) ahead of time, e.g. behind a loading screen. Resolves with their states. |
 | `start()` · `stop()` | Fade in over four seconds · out over two. Start from a user gesture. |
-| `update()` | Schedule the next stretch of music. Only with `autoUpdate: false`; at least every 250 ms. |
+| `update(seconds?)` | Schedule the next stretch of music. Only with `autoUpdate: false`; at least every 250 ms. `update(seconds)` schedules that far ahead in one go. |
 | `setScene({ place, tint, motion, near })` | Where the listener is. Returns `true` if anything changed. |
 | `setPlace(id)` | Shorthand for `setScene({ place })`. |
 | `setMood(mood, { settle })` | Steer directly. Waits `settle` seconds (0.6) for more changes, e.g. while a slider is dragged. |
@@ -193,7 +199,8 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, quality, clock }` |
+| `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
 
@@ -212,6 +219,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
+| `skip` | The page stalled and missed steps were skipped rather than crammed in: `{ steps }` |
 | `start` · `stop` | |
 
 Also exported: `definePlace`, `modulationPath`, `PRESETS` (`hush`, `chartedDark`), `STYLES`, `ROOMS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
@@ -271,17 +279,28 @@ const hush = create({ samples: '/assets/hush-samples/' });
 const secs = 120, ctx = new OfflineAudioContext(2, 44100 * secs, 44100);
 const hush = create({ seed: 7, context: ctx, autoUpdate: false, places: { p: { root: 'F', style: 'tape' } } });
 await hush.preload();                         // so the recorded piano plays from the first note
-for (let t = 0.25; t < secs; t += 0.25) ctx.suspend(t).then(() => { hush.update(); ctx.resume(); });
 hush.start();
+if (ctx.suspend) for (let t = 0.25; t < secs; t += 0.25) ctx.suspend(t).then(() => { hush.update(); ctx.resume(); });
+else hush.update(secs);                      // Firefox can't suspend an offline render: schedule it all at once
 const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV for a trailer
 ```
 </details>
+
+## Reliability
+
+- **The clock is a Web Worker.** Browsers slow down a page's own timers in background tabs and in power-saving modes; a worker's timer keeps firing, so the music keeps going when the player alt-tabs. While the tab is hidden it schedules further ahead (4 s instead of 1.2 s). Where a worker can't be made (a strict content security policy), it falls back to a page timer.
+- **Stalls don't cause bursts.** If the page freezes (a long frame, a breakpoint, a laptop waking up), the missed steps are skipped, not all played at once, and the bar count moves on so the meter stays in place.
+- **A voice budget.** At most `maxVoices` melody notes ring at once; the oldest is faded in 40 ms to make room.
+- **A light mode** for weak phones (`quality: 'low'`, chosen automatically on devices reporting ≤ 2 GB of memory or ≤ 2 cores): one oscillator per pad and drone voice, lighter synth instruments, one wind band and reverbs capped at 4 s. **Same notes**: quality and samples never change the music, only how it's voiced.
+- **iOS:** the audio session is set to `playback`, so it plays with the ringer switch on silent, and the audio wakes up again after a call or when the tab comes back.
+- **Tested:** 26 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
 
 ## Development
 
 ```sh
 npm test        # builds dist/ and runs the tests with a stand-in audio context (Node 18+)
 npm run build   # src/hush.mjs → dist/hush.mjs (ES module) and dist/hush.js (script tag / CommonJS)
+npm run test:browsers   # every style in Chromium, Firefox and WebKit (npm i --no-save playwright; npx playwright install)
 npx serve .     # the playground, at index.html
 ```
 

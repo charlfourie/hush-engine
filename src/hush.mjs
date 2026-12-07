@@ -22,7 +22,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -285,6 +285,13 @@ function noiseBuffer(ctx, seconds, rnd) {
  *   settle       seconds a new scene must hold before the music follows (default 2.5)
  *   minGap       minimum seconds between scene changes (default 4)
  *   keyStep      seconds between the one-note steps of a key or mode change (default 3)
+ *   quality      'high', 'low' or 'auto' (default): 'low' uses lighter instruments, a shorter reverb
+ *                and fewer simultaneous melody notes, for weak phones; 'auto' picks from the device
+ *   maxVoices    the most melody notes allowed to ring at once (default 16, or 6 on 'low'); the
+ *                oldest is faded out quickly to make room
+ *   worker       false to use a page timer instead of a tiny Web Worker as the clock (default true)
+ *   audioSession false to leave the page's audio session alone; by default, on iOS 16.4+ it is set
+ *                to 'playback' so the music plays even with the ringer switch on silent
  */
 export function create(opts = {}) {
   const seed = (opts.seed >>> 0) || 1;
@@ -293,10 +300,19 @@ export function create(opts = {}) {
   if (!Object.keys(P).length) throw new TypeError('Hush Engine: give at least one place.');
   const SETTLE = opts.settle ?? 2.5, MIN_GAP = opts.minGap ?? 4, KEY_STEP = opts.keyStep ?? 3;
   const AUTO = opts.autoUpdate !== false;
+  // Quality: 'low' on devices that report very little memory or very few cores.
+  const nav = globalThis.navigator || {};
+  const QUALITY = opts.quality === 'low' || opts.quality === 'high' ? opts.quality
+    : (nav.deviceMemory && nav.deviceMemory <= 2) || (nav.hardwareConcurrency && nav.hardwareConcurrency <= 2) ? 'low' : 'high';
+  const LOW = QUALITY === 'low';
+  const MAX_VOICES = Math.max(1, Math.round(opts.maxVoices ?? (LOW ? 6 : 16)));
+  const LOOKAHEAD = 1.2, LOOKAHEAD_HIDDEN = 4, TICK_MS = 250;
   const R = mulberry(seed);
   let ctx = opts.context || null;
   const ownCtx = !opts.context;
-  let N = null, running = false, timer = null, analyser = null, disposed = false;
+  let N = null, running = false, timer = null, clock = null, analyser = null, disposed = false;
+  const voices = []; // melody notes still ringing: { end, out }
+  let skipped = 0, stolen = 0, lastTick = 0;
   const startPlace = opts.place ?? Object.keys(P)[0];
   if (!P[startPlace]) throw new TypeError(`Hush Engine: unknown starting place "${startPlace}".`);
 
@@ -385,7 +401,10 @@ export function create(opts = {}) {
   };
   const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus })[k];
   const revLevel = () => 0.15 + 0.6 * T.space;
-  function roomImpulse(name) { return (impulses[name] ||= impulse(ctx, ROOMS[name], mulberry(seed ^ 0x51 ^ name.length * 977))); }
+  function roomImpulse(name) {
+    const room = LOW ? { ...ROOMS[name], secs: Math.min(ROOMS[name].secs, 4) } : ROOMS[name];
+    return (impulses[name] ||= impulse(ctx, room, mulberry(seed ^ 0x51 ^ name.length * 977)));
+  }
   function setRoom(t) {
     const a = N.rooms[N.activeRoom], b = N.rooms[1 - N.activeRoom];
     if (a.room === T.room) return;
@@ -424,7 +443,7 @@ export function create(opts = {}) {
     const P = PLAY[name], src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = n.buffer;
     src.playbackRate.value = Math.pow(2, (m - n.note - (n.tune || 0) / 100) / 12);
-    N.wow.connect(src.detune);
+    if (src.detune) N.wow.connect(src.detune); // older Safari has no detune on buffer sources
     const len = n.buffer.duration / src.playbackRate.value;
     if (n.loop && dur != null) { src.loop = true; src.loopStart = n.loop[0]; src.loopEnd = n.loop[1]; }
     if (envelope) envelope(g.gain);
@@ -502,7 +521,7 @@ export function create(opts = {}) {
       vg.gain.value = base; vg.connect(n.droneF);
       const br = ctx.createOscillator(), bg = ctx.createGain();
       br.frequency.value = 0.015 + R() * 0.035; bg.gain.value = base * 0.4; br.connect(bg); bg.connect(vg.gain); br.start();
-      const oscs = [['triangle', -5, 0.5], ['sine', 5, 0.5], ['sawtooth', 0, 0.06]].map(([type, det, lvl]) => {
+      const oscs = (LOW ? [['triangle', 0, 0.9]] : [['triangle', -5, 0.5], ['sine', 5, 0.5], ['sawtooth', 0, 0.06]]).map(([type, det, lvl]) => {
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.type = type; o.frequency.value = mtof(m); o.detune.value = det;
         g.gain.value = lvl; o.connect(g); g.connect(vg); o.start();
@@ -548,7 +567,7 @@ export function create(opts = {}) {
     const windTop = ctx.createBiquadFilter(); windTop.type = 'lowpass'; windTop.frequency.value = 1800; windTop.Q.value = 0.5;
     windTop.connect(n.windBus);
     const nb = noiseBuffer(ctx, 5, mulberry(seed ^ 0x77));
-    [-0.7, 0.7].forEach((pan, i) => {
+    (LOW ? [0] : [-0.7, 0.7]).forEach((pan, i) => {
       const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lg = ctx.createGain(), p = ctx.createStereoPanner();
       src.buffer = nb; src.loop = true;
       bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.value = 520 + i * 180;
@@ -693,7 +712,8 @@ export function create(opts = {}) {
       N.wow.connect(o.detune); o.connect(og); og.connect(dest); oscs.push(o); return o;
     };
     f.type = 'lowpass'; f.Q.value = 0.3; f.frequency.value = cutoff('pad');
-    const hz = mtof(m), pan = R() * 1.2 - 0.6, name = T.S.padSample, rec = ready(name);
+    // random draws happen here, before any branch, so quality and samples never change the music
+    const hz = mtof(m), pan = R() * 1.2 - 0.6, vibRate = kind === 'choir' ? 4.6 + R() * 0.8 : 0, name = T.S.padSample, rec = ready(name);
     if (rec) {
       // a sampled pad: the recorded note looped through its steady part, under the same swell and release
       p.pan.value = pan;
@@ -706,12 +726,15 @@ export function create(opts = {}) {
       padVoices.push({ note: m, g, end: t + dur });
       return;
     }
-    if (kind === 'organ') {
+    if (LOW) {
+      // one oscillator per voice on weak devices
+      osc(kind === 'organ' || kind === 'choir' ? 'triangle' : 'sawtooth', hz, 0, kind === 'organ' || kind === 'choir' ? 1.3 : 1.6, f);
+    } else if (kind === 'organ') {
       osc('sine', hz, -3, 0.9, f); osc('sine', hz * 2, 3, 0.25, f); osc('triangle', hz, 0, 0.3, f);
     } else if (kind === 'choir') {
       // two detuned saws through the formants of an open 'ah', with a singer's vibrato
       const mixG = ctx.createGain(); mixG.gain.value = 1;
-      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 4.6 + R() * 0.8; vg.gain.value = 9; vib.connect(vg);
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = vibRate; vg.gain.value = 9; vib.connect(vg);
       [[-9, 0.5], [9, 0.5]].forEach(([det, lvl]) => vg.connect(osc('sawtooth', hz, det, lvl, mixG).detune));
       [[750, 6, 1], [1150, 7, 0.55], [2800, 9, 0.25]].forEach(([fq, q, lvl]) => {
         const bp = ctx.createBiquadFilter(), bg = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = q; bg.gain.value = lvl * 2.2;
@@ -738,12 +761,16 @@ export function create(opts = {}) {
     // a player is never exactly on the grid: up to 12 ms either way, and a little variation in touch
     const nudge = (R() - 0.5) * 0.024, touch = 0.85 + R() * 0.3;
     t = Math.max(ctx.currentTime, t + nudge); level *= touch;
+    // voice budget: if too many notes are still ringing, fade the oldest out quickly
+    for (let k = voices.length - 1; k >= 0; k--) if (voices[k].end <= t) voices.splice(k, 1);
+    while (voices.length >= MAX_VOICES) { const v = voices.shift(); v.out.gain.cancelScheduledValues(t); v.out.gain.setTargetAtTime(0, t, 0.04); stolen++; }
     p.pan.value = pan; out.connect(p); p.connect(N.leadDry); p.connect(N.leadEcho);
     const rec = ready(S.leadSample);
     if (rec) {
       const P = PLAY[S.leadSample];
       out.gain.value = 1;
-      playSample(rec, S.leadSample, t, m, level * P.level, out, P.hold, null);
+      const { end } = playSample(rec, S.leadSample, t, m, level * P.level, out, P.hold, null);
+      voices.push({ end, out });
       emit('bell', { time: t, note: m, level, pan, instrument: S.leadSample });
       return;
     }
@@ -755,7 +782,7 @@ export function create(opts = {}) {
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.connect(out);
       lp.frequency.setValueAtTime(Math.min(9000, f * 7), t); lp.frequency.exponentialRampToValueAtTime(Math.max(300, f * 1.5), t + 2.5);
       const decay = clamp(5 - (m - 60) * 0.06, 2.5, 6);
-      [[1, 1], [2.002, 0.35], [3.006, 0.14], [4.013, 0.06]].forEach(([r, lvl]) => {
+      (LOW ? [[1, 1], [2.002, 0.35]] : [[1, 1], [2.002, 0.35], [3.006, 0.14], [4.013, 0.06]]).forEach(([r, lvl]) => {
         const g = ctx.createGain(); osc('sine', f * r, g); g.connect(lp);
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + decay / r ** 0.4);
       });
@@ -764,12 +791,12 @@ export function create(opts = {}) {
       // a breathy sine with vibrato that arrives late, like a held voice
       const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.2; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(10, t + 1.2);
       vib.connect(vg); oscs.push(vib);
-      const g = ctx.createGain(); vg.connect(osc('sine', f, g).detune); vg.connect(osc('triangle', f, g).detune);
+      const g = ctx.createGain(); vg.connect(osc('sine', f, g).detune); if (!LOW) vg.connect(osc('triangle', f, g).detune);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.6, t + 0.35); g.gain.setTargetAtTime(0, t + 1.4, 0.9);
       g.connect(out); out.gain.value = level; end = t + 6;
     } else if (kind === 'gamelan') {
       // metal bars: inharmonic partials, and a second bar tuned a few hertz apart so they beat (ombak)
-      [0, 3.2].forEach((beat) => [[1, 1], [2.76, 0.45], [5.4, 0.2], [8.93, 0.08]].forEach(([r, lvl]) => {
+      (LOW ? [0] : [0, 3.2]).forEach((beat) => [[1, 1], [2.76, 0.45], [5.4, 0.2], [8.93, 0.08]].forEach(([r, lvl]) => {
         const g = ctx.createGain(); osc('sine', f * r + beat, g); g.connect(out);
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl * 0.5, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.5 / r ** 0.6);
       }));
@@ -785,6 +812,7 @@ export function create(opts = {}) {
     }
     oscs.forEach((o) => { o.start(t); o.stop(end); });
     oscs[0].onended = () => p.disconnect();
+    voices.push({ end, out });
     emit('bell', { time: t, note: m, level, pan, instrument: kind });
   }
 
@@ -904,13 +932,57 @@ export function create(opts = {}) {
     stepNo++;
   }
 
-  function tick() {
+  function tick(horizon) {
     if (!running) return;
     const now = ctx.currentTime;
+    lastTick = now;
     if (pending && now - pendingAt >= pending.settle && now - lastApply > pending.gap) commit();
-    const ahead = ctx.currentTime + 1.2;
+    // If the page stalled (a long frame, a breakpoint, a sleeping laptop) and steps were missed, skip
+    // them instead of playing them all at once. The bar count moves on, so the meter stays in place.
+    if (nextT < now - 0.1) {
+      const missed = Math.ceil((now + 0.05 - nextT) / stepLen), before = Math.floor(stepNo / PHRASE);
+      stepNo += missed; nextT += missed * stepLen; skipped += missed;
+      const after = Math.floor(stepNo / PHRASE);
+      // phraseNo counts composed phrases: the phrase we landed in stays silent unless it starts right now
+      if (after !== before) { phraseNo = stepNo % PHRASE === 0 ? after - 1 : after; plan = []; }
+      emit('skip', { time: now, steps: missed });
+    }
+    // Hidden tabs get fewer timer calls, so schedule further ahead while hidden.
+    const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const ahead = now + Math.max(+horizon || 0, hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD);
     while (nextT < ahead) { step(nextT); nextT += stepLen; }
   }
+
+  // The clock. A tiny Web Worker keeps time: its timer keeps firing when a page's own timers are
+  // slowed down (background tabs, power saving). Where workers can't be made (some content
+  // security policies, Node), a page timer does the job.
+  function startClock() {
+    stopClock();
+    if (!AUTO) return;
+    if (opts.worker !== false && typeof Worker === 'function' && typeof Blob === 'function' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      try {
+        const url = URL.createObjectURL(new Blob(['let t=0;onmessage=(e)=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data)}'], { type: 'text/javascript' }));
+        clock = new Worker(url);
+        URL.revokeObjectURL(url);
+        clock.onmessage = () => tick();
+        clock.onerror = () => { stopClock(); timer = setInterval(() => tick(), TICK_MS); };
+        clock.postMessage(TICK_MS);
+        return;
+      } catch (e) { clock = null; }
+    }
+    timer = setInterval(() => tick(), TICK_MS);
+  }
+  function stopClock() {
+    clearInterval(timer); timer = null;
+    if (clock) { try { clock.postMessage(0); clock.terminate(); } catch (e) { /* gone */ } clock = null; }
+  }
+  // Coming back to a tab, or after an interruption (a phone call on iOS), wake the audio up again.
+  function onVisible() {
+    if (typeof document === 'undefined' || document.visibilityState !== 'visible' || !running || !ctx || !ownCtx) return;
+    if (ctx.state !== 'running' && ctx.resume) ctx.resume().catch(() => {});
+    tick();
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onVisible);
 
   const alive = () => { if (disposed) throw new Error('Hush Engine: this engine has been disposed.'); };
 
@@ -943,7 +1015,10 @@ export function create(opts = {}) {
     start() {
       alive();
       if (!N) build();
-      if (ctx.state === 'suspended' && ctx.resume && typeof ctx.startRendering !== 'function') ctx.resume();
+      const offline = typeof ctx.startRendering === 'function';
+      // iOS 16.4+: 'playback' lets the music play with the ringer switch on silent, like any music app
+      if (!offline && ownCtx && opts.audioSession !== false && nav.audioSession) { try { nav.audioSession.type = 'playback'; } catch (e) { /* not allowed here */ } }
+      if (ctx.state !== 'running' && ctx.resume && !offline) ctx.resume().catch?.(() => {});
       running = true;
       const t = ctx.currentTime;
       nextT = t + 0.1; padNext = t + 0.1; droneNext = t + 15 + R() * 15; revoiceNext = t + 50 + R() * 30; keyNext = t;
@@ -951,14 +1026,14 @@ export function create(opts = {}) {
       N.master.gain.cancelScheduledValues(t);
       N.master.gain.setValueAtTime(N.master.gain.value, t);
       N.master.gain.linearRampToValueAtTime(vol, t + 4);
-      clearInterval(timer); if (AUTO) timer = setInterval(tick, 250);
+      startClock();
       tick();
       emit('start', { time: t });
     },
     /** Fade out over two seconds. An engine-owned audio context is suspended afterwards. */
     stop() {
       if (!N || !running) return;
-      running = false; clearInterval(timer);
+      running = false; stopClock();
       const t = ctx.currentTime;
       N.master.gain.cancelScheduledValues(t);
       N.master.gain.setValueAtTime(N.master.gain.value, t);
@@ -966,8 +1041,12 @@ export function create(opts = {}) {
       if (ownCtx) setTimeout(() => { if (!running && !disposed && ctx.suspend) ctx.suspend(); }, 2300);
       emit('stop', { time: t });
     },
-    /** Schedule the next stretch of music. Only needed with autoUpdate: false: call it every frame, or at least every 250 ms. */
-    update() { tick(); },
+    /**
+     * Schedule the next stretch of music. Only needed with autoUpdate: false: call it every frame, or at
+     * least every 250 ms. update(seconds) schedules that far ahead in one go, e.g. a whole offline
+     * render in a browser whose OfflineAudioContext can't suspend (Firefox).
+     */
+    update(seconds) { tick(seconds); },
     /**
      * Describe where the listener is: { place, tint (-1 darker … 1 brighter), motion, near }.
      * Changes wait until the scene settles, so a fast pan across a border gives one gentle shift.
@@ -1023,7 +1102,7 @@ export function create(opts = {}) {
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
     },
-    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'section', 'phrase', 'chord', 'bell', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'section', 'phrase', 'chord', 'bell', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
@@ -1040,11 +1119,21 @@ export function create(opts = {}) {
         target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space },
         stepsToGo: route.length, waiting: !!pending,
         section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg,
+        quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
       };
     },
     get output() { return N ? N.out : null; },
     get context() { return ctx; },
     get playing() { return running; },
+    /** Housekeeping figures, for tests and for keeping an eye on a long-running game. */
+    get stats() {
+      const now = ctx ? ctx.currentTime : 0;
+      return {
+        voices: voices.filter((v) => v.end > now).length, maxVoices: MAX_VOICES, stolen, skipped,
+        padVoices: padVoices.length, listeners: Object.values(listeners).reduce((a, l) => a + l.length, 0),
+        scheduledAhead: ctx ? +(nextT - now).toFixed(3) : 0, lastTick,
+      };
+    },
     get scene() { return { ...scene }; },
     get mood() { return { ...over }; },
     get pending() { return pending ? { ...pending.s } : null; },
@@ -1055,7 +1144,8 @@ export function create(opts = {}) {
     /** Stop immediately and release every audio node. An engine-owned context is closed. */
     dispose() {
       if (disposed) return;
-      running = false; clearInterval(timer); disposed = true;
+      running = false; stopClock(); disposed = true;
+      if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', onVisible);
       if (N) {
         for (const s of N.sources) { try { s.stop(); } catch (e) { /* already stopped */ } }
         try { N.out.disconnect(); } catch (e) { /* ignore */ }
