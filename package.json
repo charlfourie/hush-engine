@@ -1,6 +1,6 @@
 {
   "name": "hush-engine",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Generative ambient music for the browser and games. Never loops, never wears thin, always in key; real recorded instruments, free forever.",
   "keywords": [
     "generative music",

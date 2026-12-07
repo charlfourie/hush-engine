@@ -1,4 +1,4 @@
-// Type definitions for Hush Engine 0.5
+// Type definitions for Hush Engine 0.6
 
 export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
@@ -39,6 +39,10 @@ export interface Place {
   cycle?: number;
   /** How often a whole section rests, 0–1. Default 0. */
   breath?: number;
+  /** Stereo width, 0 (mono) to 2 (very wide). Default 1. */
+  width?: number;
+  /** How much the slow weather moves light, reverb and width, 0–1. Default 0.5. */
+  weather?: number;
 }
 
 export interface Scene {
@@ -65,6 +69,8 @@ export interface Mood {
   echoes?: 'beat' | 'free' | null;
   cycle?: number | null;
   breath?: number | null;
+  width?: number | null;
+  weather?: number | null;
 }
 
 export interface Options {
@@ -101,6 +107,8 @@ export interface Options {
   drift?: number;
   /** 2–8 tape-loop lengths in seconds (1–120 each). Default: chosen from the seed, no two in a simple ratio. */
   loopLengths?: number[];
+  /** Seconds over which the layers come in on the first start, drone first. Default 0. */
+  unfold?: number;
   samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
 }
 
@@ -112,13 +120,18 @@ export interface State {
   room: RoomName;
   /** Loading state of each sampled instrument asked for so far. */
   samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
-  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number };
+  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number };
   /** The melody is resting for this section. */
   resting: boolean;
   /** How many times the motifs have drifted. */
   drifts: number;
   /** The echoes sounding now. */
   echoes: 'beat' | 'free';
+  /** Where the weather's walk is, -1 to 1. */
+  weather: number;
+  width: number;
+  /** The layers are still coming in. */
+  unfolding: boolean;
   stepsToGo: number;
   waiting: boolean;
   section: 'A' | 'B' | 'C';
@@ -141,6 +154,7 @@ export interface Events {
   phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean };
   loop: { time: number; voice: number; note: number; period: number; slow: boolean };
   swell: { time: number; note: number };
+  weather: { time: number; value: number; amount: number };
   drift: { time: number; cycle: number; changed: { letter: string; how: 'note' | 'beat' | 'new' }[] };
   chord: { time: number; notes: number[]; duration: number; degree: number };
   bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
@@ -181,7 +195,8 @@ export interface Engine {
   duckFrom(node: AudioNode | null, options?: { threshold?: number; level?: number; attack?: number; release?: number; hold?: number }): void;
   /** Load the sampled instruments for some styles (default: the current one). Resolves with their loading states. */
   preload(styles?: StyleName | StyleName[]): Promise<State['samples']>;
-  start(): void;
+  /** Fade in, or unfold layer by layer over `unfold` seconds. Call from a user gesture. */
+  start(options?: { unfold?: number }): void;
   stop(): void;
   /** Schedule ahead. update(seconds) schedules that far in one go (e.g. a whole offline render). */
   update(seconds?: number): void;
