@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://hush-engine.vercel.app"><img src=".github/banner.svg" alt="Hush Engine: generative ambient music for the browser and games. Never loops, always in key, changes like a musician would." width="100%"></a>
+  <a href="https://hush.charl.space"><img src=".github/banner.svg" alt="Hush Engine: generative ambient music for the browser and games. Never loops, always in key, changes like a musician would." width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://hush-engine.vercel.app"><strong>Play with it →</strong></a>
+  <a href="https://hush.charl.space"><strong>Play with it →</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://hush-engine.vercel.app/learn.html">Learn how it works</a>
+  <a href="https://hush.charl.space/learn.html">Learn how it works</a>
   &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a>
   &nbsp;·&nbsp;
@@ -152,7 +152,7 @@ G Lydian → E Aeolian    G Lydian → C Lydian (C♯ becomes C) → E Aeolian (
 
 ## Hours, not minutes
 
-Notes that never repeat exactly aren't enough. A listener recognises the *shape* of a phrase, its rises and falls, even moved up or down, so a piece that keeps restating the same motifs turns, an hour in, into a loop you can hum. These are for games and apps that leave the music on all evening. Each one is [a lesson you can play](https://hush-engine.vercel.app/learn.html).
+Notes that never repeat exactly aren't enough. A listener recognises the *shape* of a phrase, its rises and falls, even moved up or down, so a piece that keeps restating the same motifs turns, an hour in, into a loop you can hum. These are for games and apps that leave the music on all evening. Each one is [a lesson you can play](https://hush.charl.space/learn.html).
 
 **Tape loops** (`loops` on a place, mood or style). After Eno's "2/1" from *Ambient 1: Music for Airports*, built from loops of about 23.5, 25.9 and 29.9 seconds: a few notes of the home chord, each repeating on its own loop length, chosen from the seed so that no two are in a simple ratio (within 1% of a/b for a, b ≤ 9). Loops of 3, 4 and 6 seconds come back together every 12 seconds; the default lengths take years. They follow every key change, keep turning silently while the layer is off, and have a `mix` level of their own. Give your own with `loopLengths` or `setLoopLengths()`: lengths you give all start together, so you hear whether they come back into line.
 
