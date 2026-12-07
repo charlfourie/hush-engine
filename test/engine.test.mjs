@@ -722,3 +722,89 @@ test('reverse swells and slowed loop notes, on their own random stream', async (
   assert.deepEqual(real.loops.map((d) => d.note), synth.loops.map((d) => d.note), 'treatments never change the notes');
   assert.deepEqual(real.bells, synth.bells);
 });
+
+// ---------- 0.6: sound and space ----------
+
+test('0.6 never changes the notes: weather, width and unfold only shape the sound', () => {
+  const play = (extra, place) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 31, context: ctx, autoUpdate: false, samples: false, place: 'terminal', quality: 'high', ...extra });
+    const log = [];
+    for (const e of ['bell', 'chord', 'loop', 'swell', 'section']) hush.on(e, (d) => log.push(e + d.time.toFixed(3) + (d.note ?? d.notes ?? d.section)));
+    hush.start(); advance(ctx, hush, 900);
+    return log;
+  };
+  const plain = play({ places: { ...PRESETS.hush, terminal: { ...PRESETS.hush.terminal, weather: 0 } } });
+  assert.ok(plain.length > 100);
+  assert.deepEqual(play({ unfold: 120 }), plain, 'unfold and the default weather');
+  assert.deepEqual(play({ places: { ...PRESETS.hush, terminal: { ...PRESETS.hush.terminal, weather: 1, width: 1.8 } } }), plain, 'full weather and wide');
+});
+
+test('weather: a slow seeded walk that moves light, reverb and width together', () => {
+  const go = (weather) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 8, context: ctx, autoUpdate: false, samples: false, places: { p: { weather } } });
+    const steps = [];
+    hush.on('weather', (d) => steps.push(d));
+    hush.start(); advance(ctx, hush, 1200);
+    return { steps, hush, ctx };
+  };
+  const { steps, hush, ctx } = go(1);
+  assert.ok(steps.length >= 15 && steps.length <= 40, `${steps.length} steps in 20 minutes`);
+  steps.slice(1).forEach((s, k) => assert.ok(s.time - steps[k].time >= 29.9 && s.time - steps[k].time <= 60.1, 'every 30–60 s'));
+  assert.ok(steps.every((s) => s.value >= -1 && s.value <= 1));
+  assert.ok(Math.max(...steps.map((s) => s.value)) - Math.min(...steps.map((s) => s.value)) > 0.6, 'it really moves');
+  assert.deepEqual(go(1).steps.map((s) => s.value), steps.map((s) => s.value), 'deterministic');
+  assert.equal(hush.state.weather, steps[steps.length - 1].value);
+  // the master filter glides on a slow time constant, not in jumps
+  const slow = ctx.nodes.filter((n) => n.kind === 'BiquadFilter' && n.type === 'lowpass').some((n) => n.frequency.events.some(([m, , , tc]) => m === 'setTargetAtTime' && tc === 20));
+  assert.ok(slow, 'filter moves with a 20 s time constant');
+  assert.equal(go(0).steps.length, 0, 'weather 0 holds still');
+  assert.throws(() => hush.setMood({ weather: 'stormy' }), /weather/);
+  assert.equal(definePlace('x', { weather: 3 }).weather, 1, 'clamped');
+});
+
+test('unfold: the drone first, then each layer in turn; start({ unfold }) on a later start', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, unfold: 100 });
+  hush.start();
+  const t0 = ctx.currentTime;
+  // entry gains are the gains that get a linear ramp to 1: one per layer that waits its turn
+  const ramps = ctx.nodes.filter((n) => n.kind === 'Gain').map((n) => n.gain.events.find(([m, v]) => m === 'linearRampToValueAtTime' && v === 1)).filter(Boolean);
+  const ends = ramps.map(([, , at]) => +(at - t0).toFixed(3)).sort((a, b) => a - b);
+  assert.deepEqual(ends, [12 + 30, 20 + 30, 35 + 30, 50 + 30, 70 + 30], 'pad, texture, loops, melody, pulse');
+  assert.equal(hush.state.unfolding, true);
+  advance(ctx, hush, 110);
+  assert.equal(hush.state.unfolding, false);
+  hush.stop(); advance(ctx, hush, 3);
+  const splitters = ctx.stats.created.ChannelSplitter;
+  hush.start({ unfold: 40 });
+  assert.equal(hush.state.unfolding, true, 'a later start can unfold again');
+  assert.equal(ctx.stats.created.ChannelSplitter, splitters, 'without rebuilding the mix');
+  const c2 = new MockAudioContext(), h2 = create({ seed: 3, context: c2, autoUpdate: false, samples: false });
+  h2.start();
+  assert.equal(h2.state.unfolding, false, 'off by default');
+});
+
+test('mix: an 80 Hz high-pass on every layer but the low ones, a clean reverb, pre-delay in every room', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false });
+  hush.start();
+  const hp = ctx.nodes.filter((n) => n.kind === 'BiquadFilter' && n.type === 'highpass');
+  assert.equal(hp.filter((n) => n.frequency.value === 80).length, 7, 'pad, melody, blips, pulse, loops, texture, wind');
+  assert.equal(hp.filter((n) => n.frequency.value === 120).length, 1, 'into the reverb');
+  for (const [name, room] of Object.entries(ROOMS)) assert.ok(room.pre >= 0.012, `${name} has pre-delay`);
+});
+
+test('width: mid-side on the mix, 0 (mono) to 2, by place or mood', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, places: { p: { width: 1.5, weather: 0 } } });
+  hush.start();
+  assert.equal(ctx.stats.created.ChannelSplitter, 1);
+  assert.equal(hush.state.width, 1.5);
+  hush.setMood({ width: 0 }, { settle: 0 }); advance(ctx, hush, 2);
+  assert.equal(hush.state.width, 0);
+  assert.equal(hush.state.target.width, 0);
+  assert.throws(() => hush.setMood({ width: 'wide' }), /width/);
+  assert.equal(definePlace('x', { width: 5 }).width, 2, 'clamped');
+});

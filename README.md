@@ -23,7 +23,7 @@
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
   <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
   <a href="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml/badge.svg"></a>
-  <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-30363f?style=flat-square">
+  <img alt="Version 0.6.0" src="https://img.shields.io/badge/version-0.6.0-30363f?style=flat-square">
 </p>
 
 ---
@@ -44,6 +44,7 @@ It's small, dependency-free and built to live inside games: give it your audio c
 |---|---|
 | 🎼 **Composed, not random** | Chords on scale degrees, motifs in question-and-answer phrases, bars and beats, and a rondo form. Tension builds and resolves home. |
 | 🔑 **Musical transitions** | The shortest one-note-at-a-time route between any two keys and modes. Tempo eases. Echoes cross-fade to the new beat. |
+| 🌫️ **Sound and space** | A slow seeded "weather" that moves light, reverb and stereo width together over minutes, layers that unfold one by one, mid-side width, and a mix kept clean: 80 Hz high-passes, a reverb free of low end, pre-delay in every room. |
 | ⏳ **Hours, not minutes** | Eno-style tape loops whose lengths never line up, motifs that drift after each full form, sections that rest, polymeter and free tape echoes. A built-in check measures how repetitive it gets over simulated hours. |
 | 🎻 **Real instruments** | Recorded grand piano, harp, vibraphone (struck and bowed), kalimba, hand chimes, church organ and wine glasses, alongside the synths. Public domain, streamed only when a style needs them. |
 | 🎨 **Thirteen styles, five rooms** | From glass bells and felt piano to choirs, gamelan, a cathedral, pulsing arpeggios and Eno's airport tape loops, in a chamber, hall, cathedral, cave or open space. |
@@ -175,6 +176,18 @@ Notes that never repeat exactly aren't enough. A listener recognises the *shape*
 
 **Tape treatments** (style fields `reverse` and `slow`). A new chord can be swelled into by a reversed note, and a loop note can be a recording an octave up played at half speed: the same pitch, longer and darker.
 
+### Sound and space
+
+From ambient production practice: slow movement over minutes, a clean low end, and space you can hear.
+
+**Weather** (`weather`, 0–1, default 0.5, on a place or mood). One slow seeded random walk, a step every 30–60 seconds, gliding over about a minute: it opens and closes the light, the reverb and the stereo width together, so a place breathes even when nothing happens in the game. Measured on a ten-minute render at full weather: width moves about ±2.5 dB and brightness about ±1.5 dB, while loudness holds within ±0.6 dB. `0` holds still.
+
+**Width** (`width`, 0–2, default 1). Mid-side on the whole mix: `0` is mono, `2` very wide. Mid (what both speakers share) is left alone, so nothing moves and the low end stays centred.
+
+**Unfold** (`unfold` seconds on `create()`, or `start({ unfold })`). The layers come in one at a time: drone and wind at once, then pads, texture, loops, melody and arpeggio, each fading in. Short (20–40 s) for a game's title screen, long (a few minutes) for listening. The notes are chosen all along, unheard, so unfolding never changes what plays.
+
+**A cleaner mix.** Everything but the drone and the motion hum is high-passed at 80 Hz, nothing below 120 Hz goes into the reverb, and every room has some pre-delay (12–50 ms), so each note is heard clear of its own tail.
+
 **Compatibility:** each of these runs on its own random stream. With `drift: 0` and the new fields off, a seed gives exactly the notes 0.4 gave (a test checks it); with the default drift, the music is the same until the first full form has gone by, then it starts to move on.
 
 ## The music theory inside
@@ -211,10 +224,12 @@ Notes that never repeat exactly aren't enough. A listener recognises the *shape*
 | `echoes` | `'beat'` or `'free'` | the style's (`'beat'`) | Echoes timed to the tempo, or long free tape echoes |
 | `cycle` | 0, or 5–15 | 0 | Polymeter: the melody cell's length in eighth notes |
 | `breath` | 0–1 | 0 | How often a whole section rests |
+| `width` | 0–2 | 1 | Stereo width: 0 mono, 2 very wide |
+| `weather` | 0–1 | 0.5 | How much the slow weather moves light, reverb and width |
 
 **The scene** is where the listener is right now: `{ place, tint, motion, near }`. `tint` (−1 to 1) darkens or brightens the place, `motion` brings in a low hum while something travels, `near` brings in faint beacons up close. A new scene must hold for 2.5 seconds before the music follows, so a camera panning across three borders produces one gentle change at the end.
 
-**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, breath })` overrides the place, field by field. Pass `null` to hand a field back.
+**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, breath, width, weather })` overrides the place, field by field. Pass `null` to hand a field back.
 
 ## API
 
@@ -239,6 +254,7 @@ Notes that never repeat exactly aren't enough. A listener recognises the *shape*
 | `audioSession` | `true` | `false` to leave the page's audio session alone (by default iOS 16.4+ plays with the ringer switch on silent) |
 | `drift` | 0.3 | How much the motifs move on after each full form; 0 keeps them all session |
 | `loopLengths` | from the seed | 2–8 tape-loop lengths in seconds (1–120 each) |
+| `unfold` | 0 | Seconds over which the layers come in on the first start, drone first |
 | `samples` | the free CDN | Where the recorded instruments live: a URL (host them yourself by copying `samples/`), `false` for synths only, or `{ baseUrl, fetch }` |
 
 ### Methods and properties
@@ -246,7 +262,7 @@ Notes that never repeat exactly aren't enough. A listener recognises the *shape*
 | | |
 |---|---|
 | `preload(styles?)` | Load the recorded instruments for some styles (default: the current one) ahead of time, e.g. behind a loading screen. Resolves with their states. |
-| `start()` · `stop()` | Fade in over four seconds · out over two. Start from a user gesture. |
+| `start({ unfold })` · `stop()` | Fade in over four seconds, or unfold layer by layer · fade out over two. Start from a user gesture. |
 | `update(seconds?)` | Schedule the next stretch of music. Only with `autoUpdate: false`; at least every 250 ms. `update(seconds)` schedules that far ahead in one go. |
 | `setScene({ place, tint, motion, near })` | Where the listener is. Returns `true` if anything changed. |
 | `setPlace(id)` | Shorthand for `setScene({ place })`. |
@@ -263,7 +279,7 @@ Notes that never repeat exactly aren't enough. A listener recognises the *shape*
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, quality, clock, intensity, duck, resting, drifts, echoes }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
@@ -283,6 +299,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `loop` | A tape-loop note: `{ voice, note, period, slow }` |
 | `swell` | A reversed note swelling into a chord: `{ note }` |
 | `drift` | The motifs moved on: `{ cycle, changed: [{ letter, how }] }` |
+| `weather` | The weather took a step: `{ value, amount }` (value −1 to 1) |
 | `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
@@ -363,7 +380,7 @@ const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV
 - **A voice budget.** At most `maxVoices` melody notes ring at once; the oldest is faded in 40 ms to make room.
 - **A light mode** for weak phones (`quality: 'low'`, chosen automatically on devices reporting ≤ 2 GB of memory or ≤ 2 cores): one oscillator per pad and drone voice, lighter synth instruments, one wind band and reverbs capped at 4 s. **Same notes**: quality and samples never change the music, only how it's voiced.
 - **iOS:** the audio session is set to `playback`, so it plays with the ringer switch on silent, and the audio wakes up again after a call or when the tab comes back.
-- **Tested:** 42 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
+- **Tested:** 47 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
 
 ## Development
 

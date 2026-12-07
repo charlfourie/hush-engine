@@ -30,8 +30,9 @@ export class MockAudioContext {
     this.sampleRate = sampleRate; this.currentTime = 0; this.state = 'running';
     this.stats = { connects: 0, started: 0, stopped: 0, created: {} };
     this.destination = node(this, 'destination');
-    const make = (kind) => () => { this.stats.created[kind] = (this.stats.created[kind] || 0) + 1; return node(this, kind); };
-    for (const k of ['Gain', 'BiquadFilter', 'DynamicsCompressor', 'Convolver', 'Delay', 'ChannelMerger', 'Oscillator', 'BufferSource', 'StereoPanner', 'Analyser']) this[`create${k}`] = make(k);
+    this.nodes = [];
+    const make = (kind) => () => { this.stats.created[kind] = (this.stats.created[kind] || 0) + 1; const n = node(this, kind); this.nodes.push(n); return n; };
+    for (const k of ['Gain', 'BiquadFilter', 'DynamicsCompressor', 'Convolver', 'Delay', 'ChannelMerger', 'ChannelSplitter', 'Oscillator', 'BufferSource', 'StereoPanner', 'Analyser']) this[`create${k}`] = make(k);
   }
   createBuffer(channels, length) {
     const data = Array.from({ length: channels }, () => new Float32Array(length));

@@ -174,7 +174,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     </div>
 
     <details>
-      <summary>eno's toolkit · loops, echoes, polymeter, breath, drift</summary>
+      <summary>eno's toolkit · loops, echoes, polymeter, breath, drift, weather, width</summary>
       <div class="controls">
         <label class="slider"><span class="head"><span class="label">tape loops</span><span class="val" id="v-loops">style</span></span>
           <input type="range" id="loops" min="0" max="100" value="0">
@@ -185,6 +185,12 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
         <label class="slider"><span class="head"><span class="label">drift · themes move on</span><span class="val" id="v-drift">30%</span></span>
           <input type="range" id="drift" min="0" max="100" value="30">
           <span class="ends"><span>same all session</span><span>restless</span></span></label>
+        <label class="slider"><span class="head"><span class="label">weather · slow change</span><span class="val" id="v-weather">50%</span></span>
+          <input type="range" id="weather" min="0" max="100" value="50">
+          <span class="ends"><span>still</span><span>changeable</span></span></label>
+        <label class="slider"><span class="head"><span class="label">width</span><span class="val" id="v-width">100%</span></span>
+          <input type="range" id="width" min="0" max="200" value="100">
+          <span class="ends"><span>mono</span><span>wide</span></span></label>
       </div>
       <div class="row" style="margin-top:1rem">
         <span class="label">echoes</span>
@@ -237,10 +243,12 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <div><dt>tape loops</dt><dd>After Eno's <em>Music for Airports</em>: a few notes of the home chord, each on a loop of its own length (15 to 36 seconds), chosen so no two are in a simple ratio. They drift in and out of each other and almost never line up, so they keep making chords nobody wrote. They follow every key change.</dd></div>
       <div><dt>drift</dt><dd>Notes that never repeat aren't enough: listeners recognise a phrase's shape. After each full form, motifs move on a little: a note steps, a note moves beat, now and then one is retired. Without it, nine in ten of the third hour's phrase shapes were heard in the first half hour; with it, about one in five. Leitmotifs never drift.</dd></div>
       <div><dt>breath &amp; polymeter</dt><dd>A section can rest: the melody stops and the pads fall back while the drone and loops carry on. And the melody can run in a cell of 5, 7, 9 or 11 eighth notes against the 16 of a phrase, landing somewhere new each time round.</dd></div>
+      <div><dt>weather &amp; width</dt><dd>One slow, seeded random walk moves the light, the reverb and the stereo width together over minutes, so a place breathes even when nothing happens. The mix is mid-side, so width opens the sound out without moving anything or thinning it in mono.</dd></div>
+      <div><dt>unfolding</dt><dd>When the music starts, the layers can come in one at a time: drone and wind first, then pads, loops, melody and arpeggio, as an ambient track would build over its first minutes.</dd></div>
       <div><dt>tape treatments</dt><dd>Echoes can run free of the beat, long and dark, as in <em>Discreet Music</em>. Recordings can be played backwards, swelling into a new chord, or an octave up at half speed, for a longer, darker note.</dd></div>
       <div><dt>timbre &amp; style</dt><dd>Thirteen styles change the instruments, not the key. Seven are synthesised: glass (FM bells), choir (vowel formants), gamelan (metal bars that beat against each other), deep (dark drones), pulse (a sequenced arpeggio) and felt piano and tape as fallbacks. Five more use real recorded instruments, free to use for anything (CC0): grand piano, kalimba, harp, vibraphone (struck and bowed), hand chimes with a church organ, and rubbed wine glasses. Airports puts the recorded piano on tape loops, with free echoes and the odd reversed swell.</dd></div>
       <div><dt>rooms</dt><dd>Five spaces for the reverb: chamber, hall, cathedral, cave and space. They cross-fade when they change, and carry the same energy, so a bigger room sounds bigger, not louder.</dd></div>
-      <div><dt>texture &amp; dynamics</dt><dd>Nine layers (drone, pad, melody, wind, motion, blips, pulse, texture, loops) through one shared reverb, then a compressor and a limiter, with every style matched to the same loudness. Notes land up to 12 ms either side of the beat and chords are gently strummed, as a player would. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Light opens or closes the filters.</dd></div>
+      <div><dt>texture &amp; dynamics</dt><dd>Nine layers (drone, pad, melody, wind, motion, blips, pulse, texture, loops) through one shared reverb, with everything but the drone and hum high-passed at 80 Hz and the reverb kept clear of low end, then a compressor and a limiter, with every style matched to the same loudness. Notes land up to 12 ms either side of the beat and chords are gently strummed, as a player would. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Light opens or closes the filters.</dd></div>
     </dl>
   </section>
 
@@ -285,7 +293,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   const SAMPLED = (id) => !!(H.STYLES[id].leadSample || H.STYLES[id].padSample);
   let ui = { place: 'harbour', key: 2, mode: 'dorian', style: 'felt' };
 
-  const hush = H.create({ seed: 0xC0FFEE, places: PLACES, place: 'harbour', volume: 0.5, samples: new URL('samples/', location.href).href });
+  const hush = H.create({ seed: 0xC0FFEE, places: PLACES, place: 'harbour', volume: 0.5, unfold: 30, samples: new URL('samples/', location.href).href });
 
   // ---------- circle of fifths ----------
   const wheel = $('wheel'), NS = 'http://www.w3.org/2000/svg';
@@ -409,6 +417,8 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   $('loops').addEventListener('input', (e) => { $('v-loops').textContent = e.target.value + '%'; hush.setMood({ loops: e.target.value / 100 }); });
   $('breath').addEventListener('input', (e) => { $('v-breath').textContent = e.target.value + '%'; hush.setMood({ breath: e.target.value / 100 }); });
   $('drift').addEventListener('input', (e) => { $('v-drift').textContent = e.target.value + '%'; hush.setDrift(e.target.value / 100); });
+  $('weather').addEventListener('input', (e) => { $('v-weather').textContent = e.target.value + '%'; hush.setMood({ weather: e.target.value / 100 }); });
+  $('width').addEventListener('input', (e) => { $('v-width').textContent = e.target.value + '%'; hush.setMood({ width: e.target.value / 100 }); });
   const toolkit = { echoes: '', cycle: 0 };
   function toolkitPressed() {
     $('echoes').querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.echoes === toolkit.echoes)));
@@ -421,6 +431,8 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     toolkit.echoes = ''; toolkit.cycle = p.cycle || 0; toolkitPressed();
     const lp = Math.round((p.loops ?? H.STYLES[p.style].loops) * 100); $('loops').value = lp; $('v-loops').textContent = lp + '%';
     $('breath').value = Math.round(p.breath * 100); $('v-breath').textContent = Math.round(p.breath * 100) + '%';
+    $('weather').value = Math.round(p.weather * 100); $('v-weather').textContent = Math.round(p.weather * 100) + '%';
+    $('width').value = Math.round(p.width * 100); $('v-width').textContent = Math.round(p.width * 100) + '%';
   }
 
   // ---------- readout ----------

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 · 7 December 2026
+
+Sound and space. Nothing here changes a single note: the same seed plays exactly what 0.5 played.
+
+- **Weather** (`weather` on places and moods, 0–1, default 0.5): one slow seeded random walk that moves the light, the reverb and the stereo width together over minutes. A `weather` event and `state.weather`. At full weather over ten minutes: width ±2.5 dB, brightness ±1.5 dB, loudness within ±0.6 dB.
+- **Width** (`width`, 0–2): mid-side on the whole mix, 0 mono to 2 very wide, the centre left alone.
+- **Unfold** (`unfold` on `create()`, or `start({ unfold })`): layers come in one at a time, drone first and melody later; `state.unfolding`. The playground unfolds over 30 s.
+- **A cleaner mix**: an 80 Hz high-pass on every layer but the drone and the motion hum, nothing below 120 Hz into the reverb, and pre-delay in every room (hall 25 ms, chamber 12 ms, cave 18 ms). Make-up gain +0.6 dB, so every style still sits at -28 dB RMS (measured in Chromium: -28.5 to -26.5).
+- Playground: weather and width sliders in Eno's toolkit.
+- Tests: 47 (from 42), including that weather, width and unfold never change the notes.
+
 ## 0.5.0 · 7 December 2026
 
 Hours, not minutes: Eno's toolkit, and music that doesn't wear thin.

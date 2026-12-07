@@ -1,4 +1,4 @@
-/*! Hush Engine 0.5.0 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 0.6.0 · MIT · https://github.com/charlfourie/hush-engine */
 /*
  * Hush Engine: generative ambient music for the browser and games.
  *
@@ -29,7 +29,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -142,12 +142,13 @@ for (const k of Object.keys(STYLES)) STYLES[k] = { ...BASE_STYLE, ...STYLES[k] }
  * Rooms: the reverb's space. A place, a mood or a style can choose one (default 'hall').
  *   secs   length of the tail     damp   how quickly the tail darkens (higher is darker)
  *   pre    pre-delay in seconds   early  discrete early reflections, as in a cave or a small room
+ * Every room has some pre-delay, so the dry note is heard clear of its own tail.
  */
 export const ROOMS = {
-  chamber:   { secs: 2.6, damp: 0.7, pre: 0.006, early: 4 },
-  hall:      { secs: 7, damp: 0.8, pre: 0, early: 0 },
+  chamber:   { secs: 2.6, damp: 0.7, pre: 0.012, early: 4 },
+  hall:      { secs: 7, damp: 0.8, pre: 0.025, early: 0 },
   cathedral: { secs: 11, damp: 0.86, pre: 0.035, early: 3 },
-  cave:      { secs: 5, damp: 0.95, pre: 0.012, early: 7 },
+  cave:      { secs: 5, damp: 0.95, pre: 0.018, early: 7 },
   space:     { secs: 15, damp: 0.7, pre: 0.05, early: 0 },
 };
 function roomOf(v, id) {
@@ -304,6 +305,8 @@ export function definePlace(id, p) {
     echoes: echoesOf(p.echoes, who),
     cycle: cycleOf(p.cycle, who),
     breath: num(who, 'breath', p.breath ?? 0),
+    width: num(who, 'width', p.width ?? 1, 0, 2),
+    weather: num(who, 'weather', p.weather ?? 0.5),
   };
 }
 
@@ -406,6 +409,8 @@ function noiseBuffer(ctx, seconds, rnd) {
  *                them for the whole session. Leitmotifs never drift.
  *   loopLengths  seconds for each tape loop (2–8 of them, 1–120 s each); default: chosen from the seed
  *                so that no two are in a simple ratio
+ *   unfold       seconds over which the layers come in when the music starts, drone first and melody
+ *                later (default 0: everything fades in together over four seconds)
  */
 export function create(opts = {}) {
   const seed = (opts.seed >>> 0) || 1;
@@ -420,6 +425,8 @@ export function create(opts = {}) {
     : (nav.deviceMemory && nav.deviceMemory <= 2) || (nav.hardwareConcurrency && nav.hardwareConcurrency <= 2) ? 'low' : 'high';
   const LOW = QUALITY === 'low';
   const MAX_VOICES = Math.max(1, Math.round(opts.maxVoices ?? (LOW ? 6 : 16)));
+  // make-up gain after the compressor: 2.5, plus 0.6 dB for the low end the 80 Hz high-passes take out
+  const MAKEUP = 2.68;
   const LOOKAHEAD = 1.2, LOOKAHEAD_HIDDEN = 4, TICK_MS = 250;
   const R = mulberry(seed);
   let ctx = opts.context || null;
@@ -453,6 +460,12 @@ export function create(opts = {}) {
   // composer's own stream chooses: the same seed gives the same chords and phrase decisions as 0.4.
   const LR = mulberry(seed ^ 0x100f), DR = mulberry(seed ^ 0x2d1f), TR = mulberry(seed ^ 0x3e2a), BR = mulberry(seed ^ 0x4b3b), ER = mulberry(seed ^ 0x5c4c);
   let drift = clamp(opts.drift ?? 0.3, 0, 1), drifts = 0, resting = false, lastRest = -99;
+  // Weather: one slow seeded random walk, -1 to 1, that moves light, reverb and width together over
+  // minutes, so a place breathes even when nothing happens in the game. Its own stream again.
+  const WR = mulberry(seed ^ 0x6e5d);
+  let weatherV = 0, weatherNext = 0;
+  // Unfold: layers that come in one by one when the music starts, drone first.
+  let unfoldEnd = 0;
   const FREE_ECHO = (() => { const l = 3.3 + ER() * 1.8; let r = l * (1.52 + ER() * 0.3); return { l: +l.toFixed(3), r: +Math.min(9.5, r).toFixed(3) }; })();
   let loopV = [];
   function makeLoops(lengths, t0) {
@@ -502,6 +515,7 @@ export function create(opts = {}) {
       loops: o.loops ?? p.loops ?? STYLES[o.style ?? p.style].loops,
       echoes: o.echoes ?? p.echoes ?? STYLES[o.style ?? p.style].echoes,
       cycle: o.cycle ?? p.cycle, breath: o.breath ?? p.breath,
+      width: o.width ?? p.width, weather: o.weather ?? p.weather,
     };
   }
   function keyOf(s, o) { return JSON.stringify([s.place, (+s.tint || 0).toFixed(2), s.motion ? 1 : 0, o]); }
@@ -513,7 +527,8 @@ export function create(opts = {}) {
   };
   // intensity opens every filter: up to 60% brighter at full tension
   const lift = () => 1 + 0.6 * intensityTarget;
-  const cutoff = (kind) => (kind === 'drone' ? 160 + T.bright * 900 : kind === 'pad' ? (380 + T.bright * 2200) * (T.S.pad === 'dark' ? 0.45 : 1) : (2500 + T.bright * 9000) * T.S.tone) * lift();
+  const wx = () => T.weather * weatherV; // the weather, scaled by how much of it this place has
+  const cutoff = (kind) => (kind === 'drone' ? 160 + T.bright * 900 : kind === 'pad' ? (380 + T.bright * 2200) * (T.S.pad === 'dark' ? 0.45 : 1) : (2500 + T.bright * 9000) * T.S.tone * (1 + 0.35 * wx())) * lift();
   // the arpeggio rises in from about half intensity, even in styles that don't have one
   const arpAmount = () => Math.max(T.S.arp, clamp((intensityTarget - 0.45) / 0.4, 0, 1) * 0.8);
 
@@ -552,7 +567,9 @@ export function create(opts = {}) {
     return BASE[k] * mix[k];
   };
   const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus, loops: N.loopBus })[k];
-  const revLevel = () => 0.15 + 0.6 * T.space;
+  const revLevel = () => (0.15 + 0.6 * T.space) * (1 + 0.25 * wx());
+  // stereo width: the side signal's level (1 is as mixed); the weather opens it out and draws it in
+  const sideLevel = () => clamp(T.width * (1 + 0.35 * wx()), 0, 2.2);
   function roomImpulse(name) {
     const room = LOW ? { ...ROOMS[name], secs: Math.min(ROOMS[name].secs, 4) } : ROOMS[name];
     return (impulses[name] ||= impulse(ctx, room, mulberry(seed ^ 0x51 ^ name.length * 977)));
@@ -638,21 +655,39 @@ export function create(opts = {}) {
     n.comp = ctx.createDynamicsCompressor();
     n.comp.threshold.value = -22; n.comp.ratio.value = 3; n.comp.attack.value = 0.05; n.comp.release.value = 0.8;
     // make-up gain, then a fast limiter so nothing ever clips, whatever the style or mix
-    n.makeup = ctx.createGain(); n.makeup.gain.value = 2.5 * T.S.gain;
+    n.makeup = ctx.createGain(); n.makeup.gain.value = MAKEUP * T.S.gain;
     n.limit = ctx.createDynamicsCompressor();
     n.limit.threshold.value = -4; n.limit.knee.value = 0; n.limit.ratio.value = 20; n.limit.attack.value = 0.002; n.limit.release.value = 0.12;
     n.out = ctx.createGain();
     n.duck = ctx.createGain(); n.duck.gain.value = duckLevel;
-    n.master.connect(n.duck); n.duck.connect(n.tone); n.tone.connect(n.comp); n.comp.connect(n.makeup); n.makeup.connect(n.limit); n.limit.connect(n.out); n.out.connect(opts.destination || ctx.destination);
+    // WIDTH: mid-side on the whole mix. Mid is what both speakers share, side is what differs; turning
+    // side up widens the image without moving anything or causing phase trouble in mono, and the
+    // drone and bass, being in the middle, stay put.
+    n.widthIn = ctx.createGain();
+    {
+      const sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2), mid = ctx.createGain(), side = ctx.createGain(), inv = ctx.createGain();
+      const g = (v) => { const x = ctx.createGain(); x.gain.value = v; return x; };
+      const mL = g(0.5), mR = g(0.5), sL = g(0.5), sR = g(-0.5);
+      n.widthIn.connect(sp);
+      sp.connect(mL, 0); sp.connect(mR, 1); sp.connect(sL, 0); sp.connect(sR, 1);
+      mL.connect(mid); mR.connect(mid); sL.connect(side); sR.connect(side);
+      n.side = ctx.createGain(); n.side.gain.value = sideLevel(); side.connect(n.side);
+      inv.gain.value = -1; n.side.connect(inv);
+      mid.connect(mg, 0, 0); mid.connect(mg, 0, 1); n.side.connect(mg, 0, 0); inv.connect(mg, 0, 1);
+      mg.connect(n.duck);
+    }
+    n.master.connect(n.widthIn); n.duck.connect(n.tone); n.tone.connect(n.comp); n.comp.connect(n.makeup); n.makeup.connect(n.limit); n.limit.connect(n.out); n.out.connect(opts.destination || ctx.destination);
 
     // shared effects
     n.dry = ctx.createGain(); n.dry.gain.value = 0.8; n.dry.connect(n.master);
     // Two reverbs: when the room changes, the idle one takes the new space and they cross-fade.
+    // Nothing below 120 Hz goes into the reverb: a long tail of low end is mud under the drone.
     n.rev = ctx.createGain();
+    n.revHP = ctx.createBiquadFilter(); n.revHP.type = 'highpass'; n.revHP.frequency.value = 120; n.revHP.Q.value = 0.5; n.rev.connect(n.revHP);
     n.revOut = ctx.createGain(); n.revOut.gain.value = revLevel(); n.revOut.connect(n.master);
     n.rooms = [0, 1].map((i) => {
       const c = ctx.createConvolver(), g = ctx.createGain();
-      g.gain.value = i === 0 ? 1 : 0; n.rev.connect(c); c.connect(g); g.connect(n.revOut);
+      g.gain.value = i === 0 ? 1 : 0; n.revHP.connect(c); c.connect(g); g.connect(n.revOut);
       return { c, g, room: null };
     });
     n.rooms[0].c.buffer = roomImpulse(T.room); n.rooms[0].room = T.room; n.activeRoom = 0;
@@ -673,16 +708,21 @@ export function create(opts = {}) {
     });
     n.activeDelay = 0;
 
-    const bus = (gain, d, r, del) => {
+    // A layer's bus: its level, then an entry gain (for unfolding), then, for everything but the low
+    // layers, a gentle high-pass at 80 Hz so only the drone and the hum own the bottom of the mix.
+    const bus = (gain, d, r, del, hp = true) => {
       const g = ctx.createGain(); g.gain.value = gain;
-      const s = (dest, v) => { if (!v) return; const x = ctx.createGain(); x.gain.value = v; g.connect(x); x.connect(dest); };
+      const e = ctx.createGain(); e.gain.value = 1; g.connect(e); g.entry = e;
+      let out = e;
+      if (hp) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 80; f.Q.value = 0.5; e.connect(f); out = f; }
+      const s = (dest, v) => { if (!v) return; const x = ctx.createGain(); x.gain.value = v; out.connect(x); x.connect(dest); };
       s(n.dry, d); s(n.rev, r); s(n.dIn, del);
       return g;
     };
 
     // DRONE
     n.droneF = ctx.createBiquadFilter(); n.droneF.type = 'lowpass'; n.droneF.Q.value = 0.7; n.droneF.frequency.value = cutoff('drone');
-    n.droneBus = bus(0, 0.7, 0.7, 0);
+    n.droneBus = bus(0, 0.7, 0.7, 0, false);
     n.droneF.connect(n.droneBus);
     const sweep = ctx.createOscillator(), sweepG = ctx.createGain();
     sweep.frequency.value = 0.012 + R() * 0.02; sweepG.gain.value = 110; sweep.connect(sweepG); sweepG.connect(n.droneF.frequency); sweep.start();
@@ -751,7 +791,7 @@ export function create(opts = {}) {
     });
 
     // MOTION
-    n.engBus = bus(0, 0.8, 0.3, 0);
+    n.engBus = bus(0, 0.8, 0.3, 0, false);
     n.engF = ctx.createBiquadFilter(); n.engF.type = 'lowpass'; n.engF.frequency.value = 320; n.engF.connect(n.engBus);
     n.engAmp = ctx.createGain(); n.engAmp.gain.value = 0.7; n.engAmp.connect(n.engF);
     const puls = ctx.createOscillator(), pg = ctx.createGain();
@@ -773,7 +813,7 @@ export function create(opts = {}) {
     const S = T.S;
     setRoom(t);
     loadStyle(S);
-    N.makeup.gain.setTargetAtTime(2.5 * S.gain, t, tc);
+    N.makeup.gain.setTargetAtTime(MAKEUP * S.gain, t, tc);
     N.droneBus.gain.setTargetAtTime(layerLevel('drone'), t, tc);
     N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, tc);
     N.arpBus.gain.setTargetAtTime(layerLevel('pulse'), t, 3);
@@ -786,6 +826,7 @@ export function create(opts = {}) {
     N.tone.frequency.setTargetAtTime(cutoff('master'), t, tc);
     N.windBus.gain.setTargetAtTime(layerLevel('wind'), t, tc);
     N.revOut.gain.setTargetAtTime(revLevel(), t, tc);
+    N.side.gain.setTargetAtTime(sideLevel(), t, tc);
     N.engBus.gain.setTargetAtTime(layerLevel('motion'), t, 4);
   }
   function commit() {
@@ -1289,6 +1330,22 @@ export function create(opts = {}) {
     const ahead = now + Math.max(+horizon || 0, hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD);
     while (nextT < ahead) { step(nextT); nextT += stepLen; }
     loops(now, ahead);
+    weather(now);
+  }
+
+  // Every 30–60 s the weather takes a step of its random walk (pulled gently back towards the middle),
+  // and light, reverb and width glide there over about a minute. A place with weather 0 holds still.
+  function weather(now) {
+    if (now < weatherNext) return;
+    weatherNext = now + 30 + WR() * 30;
+    const step = WR() * 2 - 1;
+    weatherV = clamp(weatherV * 0.75 + step * 0.55, -1, 1);
+    if (!T.weather) return;
+    const tc = 20;
+    N.tone.frequency.setTargetAtTime(cutoff('master'), now, tc);
+    N.revOut.gain.setTargetAtTime(revLevel(), now, tc);
+    N.side.gain.setTargetAtTime(sideLevel(), now, tc);
+    emit('weather', { time: now, value: +weatherV.toFixed(3), amount: T.weather });
   }
 
   // The clock. A tiny Web Worker keeps time: its timer keeps firing when a page's own timers are
@@ -1395,9 +1452,14 @@ export function create(opts = {}) {
       const list = [].concat(styles ?? T.style).map((st) => { styleOf(st, 'preload'); return STYLES[st]; });
       return Promise.all(list.map(loadStyle)).then(() => api.state.samples);
     },
-    /** Fade in and start playing. Call from a user gesture (browser autoplay rules). */
-    start() {
+    /**
+     * Fade in and start playing. Call from a user gesture (browser autoplay rules).
+     * options.unfold: seconds over which the layers come in, drone first (default: the engine's unfold
+     * option on the first start, otherwise 0).
+     */
+    start(options = {}) {
       alive();
+      const first = !N;
       if (!N) build();
       const offline = typeof ctx.startRendering === 'function';
       // iOS 16.4+: 'playback' lets the music play with the ringer switch on silent, like any music app
@@ -1408,6 +1470,19 @@ export function create(opts = {}) {
       nextT = t + 0.1; padNext = t + 0.1; droneNext = t + 15 + R() * 15; revoiceNext = t + 50 + R() * 30; keyNext = t;
       // the loops start turning from now, each from its own point in its cycle
       for (const v of loopV) if (v.next < t) v.next = t + ((v.next % v.period) + v.period) % v.period;
+      if (!weatherNext) weatherNext = t + 20 + WR() * 20;
+      // Unfold: each layer waits its turn, then fades in; the notes are chosen all along, unheard.
+      const unfold = clamp(+(options.unfold ?? (first ? opts.unfold : 0)) || 0, 0, 600);
+      if (unfold) {
+        const ORDER = { drone: 0, wind: 0, motion: 0, blips: 0, pad: 0.12, texture: 0.2, loops: 0.35, bells: 0.5, pulse: 0.7 };
+        const fade = Math.max(4, unfold * 0.3);
+        for (const k of LAYERS) {
+          const e = busOf(k).entry.gain, at = t + ORDER[k] * unfold;
+          e.cancelScheduledValues(t); e.setValueAtTime(ORDER[k] ? 0 : 1, t);
+          if (ORDER[k]) { e.setValueAtTime(0, at); e.linearRampToValueAtTime(1, at + fade); }
+        }
+        unfoldEnd = t + 0.7 * unfold + fade;
+      }
       if (pending) commit();
       N.master.gain.cancelScheduledValues(t);
       N.master.gain.setValueAtTime(N.master.gain.value, t);
@@ -1461,7 +1536,7 @@ export function create(opts = {}) {
       const base = pending ? pending.o : over;
       const o = { ...base };
       for (const [k, v] of Object.entries(m || {})) {
-        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle or breath.`);
+        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width or weather.`);
         if (v == null) { delete o[k]; continue; }
         if (k === 'key') o.key = rootOf(v, 'setMood key');
         else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
@@ -1470,6 +1545,7 @@ export function create(opts = {}) {
         else if (k === 'echoes') o.echoes = echoesOf(v, 'setMood');
         else if (k === 'cycle') o.cycle = cycleOf(v, 'setMood');
         else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
+        else if (k === 'width') o.width = num('setMood', k, v, 0, 2);
         else o[k] = num('setMood', k, v);
       }
       return queue({ ...(pending ? pending.s : scene) }, o, options.settle ?? 0.6, 0);
@@ -1560,7 +1636,7 @@ export function create(opts = {}) {
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
     },
-    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
@@ -1574,8 +1650,8 @@ export function create(opts = {}) {
       return {
         key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
         samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath },
-        resting, drifts,
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather },
+        resting, drifts, weather: +weatherV.toFixed(3), width: T.width, unfolding: !!ctx && ctx.currentTime < unfoldEnd,
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,
         section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg,

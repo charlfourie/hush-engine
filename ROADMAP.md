@@ -44,7 +44,7 @@ Why not an AudioWorklet? Web Audio's own nodes already render on the audio threa
 - [x] **Leitmotifs**: place themes from degrees or from the name, opening A sections; `quote()` on demand
 - [x] **Ducking** under dialogue, by hand or following an audio node
 
-## 0.5: hours, not minutes (now)
+## 0.5: hours, not minutes
 
 From Alex Bainter's *Introduction to Generative Music* and Eno's own methods: the test isn't that it never repeats, it's that nobody listening can hear it repeat.
 
@@ -55,17 +55,28 @@ From Alex Bainter's *Introduction to Generative Music* and Eno's own methods: th
 - [x] **Free tape echoes**, after *Discreet Music*, and reversed and half-speed recordings
 - [x] A repetition report, and **eight playable lessons** on how it all works
 
-## 0.6: more expression
+## 0.6: sound and space (now)
+
+From ambient production practice: movement over minutes, not seconds, a clean low end, and space you can hear.
+
+- [x] **Weather**: one slow seeded walk moving light, reverb and width together
+- [x] **Width**: mid-side stereo, mono to very wide
+- [x] **Unfold**: layers that come in one at a time
+- [x] **A cleaner mix**: 80 Hz high-passes, a reverb free of low end, pre-delay in every room
+
+## 0.7: more expression
 
 - [ ] **More styles, and styles as plug-ins.** Layers and instruments become modules with a small interface, so people can add their own (a plucked string, granular textures from samples).
 - [ ] **More harmonic colour.** Suspended chords that resolve, added sixths and ninths, a pedal that can move to the fifth.
 - [ ] **Time signatures.** 3/4 and 5/4 alongside 4/4.
 
-## 0.7: tools
+## 0.8: tools
 
 - [ ] **Stems and WAV export.** A helper that renders separate layers to WAV files, for trailers and for engines that can't run Web Audio.
 - [ ] **Hush Studio.** The playground grows into a free tool for designing places and styles by ear and exporting them as JSON.
 - [ ] **More recorded instruments**: strings and voices, as permissively licensed recordings become available.
+- [ ] **Field recordings**: public-domain rain, water, wind and room tone, blended under the synths, one per place.
+- [ ] **A layer budget**: no more than about five layers sounding at once; the quietest step back.
 - [ ] **MIDI out.** Send the notes to a DAW or hardware synth.
 
 ## Beyond
