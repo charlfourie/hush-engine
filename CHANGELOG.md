@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.1 · 8 December 2026
+
+Piano and hums.
+
+- **New style `nocturne`**: the recorded grand piano, played softly, in a cathedral-length reverb, over a new **humming voice** (pad kind `hum`): two singers a few cents apart, a warm nasal resonance near 270 Hz, the closed-mouth dip near 1 kHz, almost nothing above, and a slow vibrato that only comes in once the note has settled.
+- Hums sing the chord in **open voicing** on seven-note scales (root, fifth, octave, and the third above it), the spacing choirs use for warmth; on pentatonic scales they keep the usual voicing.
+- **New place `nocturne`** (D major, 46 bpm, almost no wind). Measured at -28 dB RMS like every style; above 4 kHz it sits 60 dB down, so there's no hiss.
+- Nothing else changes: every other style plays exactly the notes 0.6.0 played.
+
 ## 0.6.0 · 7 December 2026
 
 Sound and space. Nothing here changes a single note: the same seed plays exactly what 0.5 played.

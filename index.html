@@ -296,7 +296,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   // every place in the playground gets a theme made from its name
   const PLACES = Object.fromEntries(Object.entries(H.PRESETS.hush).map(([k, v]) => [k, { ...v, motif: true }]));
   const ROMAN = ['home', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
-  const STYLE_LABELS = { glass: 'glass', felt: 'felt piano', tape: 'tape', choir: 'choir', chime: 'gamelan', deep: 'deep', pulse: 'pulse', kalimba: 'kalimba', harp: 'harp', vibes: 'vibraphone', cathedral: 'cathedral', crystal: 'glass harp', airports: 'airports' };
+  const STYLE_LABELS = { glass: 'glass', felt: 'felt piano', tape: 'tape', choir: 'choir', chime: 'gamelan', deep: 'deep', pulse: 'pulse', kalimba: 'kalimba', harp: 'harp', vibes: 'vibraphone', cathedral: 'cathedral', crystal: 'glass harp', nocturne: 'piano & hums', airports: 'airports' };
   const SAMPLED = (id) => !!(H.STYLES[id].leadSample || H.STYLES[id].padSample);
   let ui = { place: 'harbour', key: 2, mode: 'dorian', style: 'felt' };
 
