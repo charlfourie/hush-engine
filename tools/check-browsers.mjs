@@ -17,7 +17,7 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const url = `http://localhost:${server.address().port}/test/browser/check.html`;
 
-const STYLES = ['glass', 'felt', 'tape', 'choir', 'chime', 'deep', 'pulse', 'kalimba', 'harp', 'vibes', 'cathedral', 'crystal', 'airports'];
+const STYLES = ['glass', 'felt', 'tape', 'choir', 'chime', 'deep', 'pulse', 'kalimba', 'harp', 'vibes', 'cathedral', 'crystal', 'nocturne', 'airports'];
 const TARGET = -28, TOLERANCE = 2.5;
 let failed = false;
 for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]]) {

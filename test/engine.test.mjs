@@ -216,7 +216,7 @@ test('the composer: answers come home, sections follow the form, chords return t
 });
 
 test('every style plays, with its own instrument, and styles can be switched', () => {
-  const lead = { glass: 'bell', felt: 'piano', tape: 'piano', choir: 'whistle', chime: 'gamelan', deep: 'bell', pulse: 'bell', kalimba: 'piano', harp: 'piano', vibes: 'bell', cathedral: 'bell', crystal: 'whistle', airports: 'piano' };
+  const lead = { glass: 'bell', felt: 'piano', tape: 'piano', choir: 'whistle', chime: 'gamelan', deep: 'bell', pulse: 'bell', kalimba: 'piano', harp: 'piano', vibes: 'bell', cathedral: 'bell', crystal: 'whistle', nocturne: 'piano', airports: 'piano' };
   for (const style of Object.keys(STYLES)) {
     const ctx = new MockAudioContext();
     const hush = create({ seed: 8, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'A', mode: 'dorian', density: 0.7, style } } });
@@ -807,4 +807,24 @@ test('width: mid-side on the mix, 0 (mono) to 2, by place or mood', () => {
   assert.equal(hush.state.target.width, 0);
   assert.throws(() => hush.setMood({ width: 'wide' }), /width/);
   assert.equal(definePlace('x', { width: 5 }).width, 2, 'clamped');
+});
+
+test('nocturne: hums sing the chord in open voicing, in key, under the piano', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 5, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'ionian', style: 'nocturne', density: 0.5 } } });
+  const chords = [], bells = [];
+  hush.on('chord', (d) => chords.push(d.notes));
+  hush.on('bell', (d) => bells.push(d));
+  hush.start();
+  advance(ctx, hush, 240);
+  assert.ok(chords.length >= 3, 'chords');
+  const D = [2, 4, 6, 7, 9, 11, 1];
+  for (const n of chords) {
+    assert.ok(n.every((m) => D.includes(((m % 12) + 12) % 12)), `in key: ${n}`);
+    // root, fifth, octave, tenth: 7, 5 and 3–4 semitones apart, and spread over more than an octave
+    assert.equal(n[2] - n[0], 12, `octave above the root: ${n}`);
+    assert.ok([6, 7].includes(n[1] - n[0]), `fifth: ${n}`);
+    assert.ok([3, 4].includes(n[3] - n[2]), `third above the octave: ${n}`);
+  }
+  assert.ok(bells.length > 0 && bells.every((b) => b.instrument === 'piano'), 'the piano plays the melody');
 });

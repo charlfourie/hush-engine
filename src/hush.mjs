@@ -28,7 +28,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -82,6 +82,7 @@ export const PRESETS = {
     lagoon:  { name: 'Lagoon',     root: 'F', mode: 'lydian',   bright: 0.45, density: 0.26, noise: 0.20, style: 'vibes', tempo: 48 },
     chapel:  { name: 'Chapel',     root: 'C', mode: 'ionian',   bright: 0.45, density: 0.20, noise: 0.10, style: 'cathedral', tempo: 40 },
     snowfall: { name: 'Snowfall',  root: 'A', mode: 'lydian',   bright: 0.60, density: 0.18, noise: 0.40, style: 'crystal', tempo: 42 },
+    nocturne: { name: 'Nocturne',  root: 'D', mode: 'ionian',   bright: 0.40, density: 0.20, noise: 0.05, style: 'nocturne', tempo: 46 },
     terminal: { name: 'Terminal',  root: 'F', mode: 'ionian',   bright: 0.45, density: 0.12, noise: 0.15, style: 'airports', tempo: 40, breath: 0.3 },
     tidepool: { name: 'Tide pool', root: 'D', mode: 'majpenta', bright: 0.50, density: 0.32, noise: 0.25, style: 'kalimba', tempo: 58, cycle: 7 },
   },
@@ -133,6 +134,9 @@ export const STYLES = {
   crystal:   style({ lead: 'whistle', leadSample: 'glasses', pad: 'saw', drone: 0.7, padLevel: 0.7, leadLevel: 1, density: 0.6, echo: 0.7, tone: 1, room: 'space' , gain: 1.17 }),
   // After Music for Airports: a few piano notes on tape loops of different lengths, long free
   // echoes, the odd reversed swell, a faint organ underneath and a sparse melody on top.
+  // Piano and hums: a grand piano played softly in a long reverb, over voices humming the chord
+  // in open voicing (root, fifth, octave, and the third above), the way a choir keeps it warm.
+  nocturne:  style({ lead: 'piano', leadSample: 'piano', pad: 'hum', drone: 0.35, padLevel: 1.3, leadLevel: 1.1, density: 0.6, octave: 0, echo: 0.45, tone: 0.8, room: 'cathedral', gain: 1.6 }),
   airports:  style({ lead: 'piano', leadSample: 'piano', loopSample: 'piano', pad: 'organ', drone: 0.5, padLevel: 0.6, leadLevel: 1.2, density: 0.5, octave: -1, echo: 0.6, tone: 0.85, room: 'hall', loops: 1, echoes: 'free', reverse: 0.25, slow: 0.35, gain: 1.9 }),
 };
 for (const k of Object.keys(STYLES)) STYLES[k] = { ...BASE_STYLE, ...STYLES[k] };
@@ -911,9 +915,12 @@ export function create(opts = {}) {
     chordDeg = nextChordDegree();
     const sc = scaleNotes(52, 79);
     const want = pc(H.root + H.scale[chordDeg]);
-    const roots = sc.map((m, k) => k).filter((k) => pc(sc[k]) === want && k + 7 < sc.length);
+    // hums sing in open voicing on seven-note scales: root, fifth, octave, and the third above it
+    const open = T.S.pad === 'hum' && H.scale.length === 7, span = open ? 9 : 7;
+    const roots = sc.map((m, k) => k).filter((k) => pc(sc[k]) === want && k + span < sc.length);
     const i = roots.length ? roots[(R() * roots.length) | 0] : 0;
-    const notes = [sc[i], sc[i + 2], sc[i + 4], sc[i + (R() < 0.5 ? 6 : 7)]].filter((x) => x != null);
+    const top = R() < 0.5 ? 6 : 7;
+    const notes = (open ? [sc[i], sc[i + 4], sc[i + 7], sc[i + 9]] : [sc[i], sc[i + 2], sc[i + 4], sc[i + top]]).filter((x) => x != null);
     const dur = 30, v = 0.05;
     for (let k = padVoices.length - 1; k >= 0; k--) if (padVoices[k].end < t) padVoices.splice(k, 1);
     const kind = T.S.pad;
@@ -935,7 +942,7 @@ export function create(opts = {}) {
     };
     f.type = 'lowpass'; f.Q.value = 0.3; f.frequency.value = cutoff('pad');
     // random draws happen here, before any branch, so quality and samples never change the music
-    const hz = mtof(m), pan = R() * 1.2 - 0.6, vibRate = kind === 'choir' ? 4.6 + R() * 0.8 : 0, name = T.S.padSample, rec = ready(name);
+    const hz = mtof(m), pan = R() * 1.2 - 0.6, vibRate = kind === 'choir' ? 4.6 + R() * 0.8 : kind === 'hum' ? 4.1 + R() * 0.6 : 0, name = T.S.padSample, rec = ready(name);
     if (rec) {
       // a sampled pad: the recorded note looped through its steady part, under the same swell and release
       p.pan.value = pan;
@@ -950,7 +957,8 @@ export function create(opts = {}) {
     }
     if (LOW) {
       // one oscillator per voice on weak devices
-      osc(kind === 'organ' || kind === 'choir' ? 'triangle' : 'sawtooth', hz, 0, kind === 'organ' || kind === 'choir' ? 1.3 : 1.6, f);
+      const soft = kind === 'organ' || kind === 'choir' || kind === 'hum';
+      osc(soft ? 'triangle' : 'sawtooth', hz, 0, soft ? 1.3 : 1.6, f);
     } else if (kind === 'organ') {
       osc('sine', hz, -3, 0.9, f); osc('sine', hz * 2, 3, 0.25, f); osc('triangle', hz, 0, 0.3, f);
     } else if (kind === 'choir') {
@@ -962,6 +970,19 @@ export function create(opts = {}) {
         const bp = ctx.createBiquadFilter(), bg = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = q; bg.gain.value = lvl * 2.2;
         mixG.connect(bp); bp.connect(bg); bg.connect(f);
       });
+      oscs.push(vib);
+    } else if (kind === 'hum') {
+      // a closed-mouth hum: two singers a few cents apart, a warm nasal resonance near 270 Hz,
+      // the 'mm' dip near 1 kHz, almost nothing above, and a slow vibrato that only comes in late
+      const mixG = ctx.createGain(), nasal = ctx.createBiquadFilter(), dip = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+      nasal.type = 'peaking'; nasal.frequency.value = 270; nasal.Q.value = 1.1; nasal.gain.value = 6;
+      dip.type = 'notch'; dip.frequency.value = 1000; dip.Q.value = 1.6;
+      lp.type = 'lowpass'; lp.frequency.value = Math.min(1700, hz * 5); lp.Q.value = 0.4;
+      mixG.connect(nasal); nasal.connect(dip); dip.connect(lp); lp.connect(f);
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = vibRate; vib.connect(vg);
+      vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(0, t + 4); vg.gain.linearRampToValueAtTime(6, t + 10);
+      [[-6, 0.75], [6, 0.75]].forEach(([det, lvl]) => vg.connect(osc('triangle', hz, det, lvl, mixG).detune));
+      osc('sine', hz, 0, 0.5, mixG);
       oscs.push(vib);
     } else {
       osc('sawtooth', hz, -7, 1, f); osc('triangle', hz, 7, 1, f);

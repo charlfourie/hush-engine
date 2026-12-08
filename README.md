@@ -23,7 +23,7 @@
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
   <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
   <a href="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml/badge.svg"></a>
-  <img alt="Version 0.6.0" src="https://img.shields.io/badge/version-0.6.0-30363f?style=flat-square">
+  <img alt="Version 0.6.1" src="https://img.shields.io/badge/version-0.6.1-30363f?style=flat-square">
 </p>
 
 ---
@@ -103,6 +103,7 @@ A style changes the instruments and how they behave, not the key. Every place ca
 | `kalimba` | kalimba | soft organ | chamber | Bright, plucked, a little earthy |
 | `cathedral` | hand chimes | church organ | cathedral | Still and vast |
 | `crystal` | rubbed wine glasses | warm pads | space | Glass harmonica: pure, sustained, otherworldly |
+| `nocturne` | grand piano, played softly | humming voices, in open voicing | cathedral | Piano in a long reverb over a soft hum: warm, unhurried, a lullaby |
 | `airports` | grand piano, sparse, over piano tape loops | soft organ | hall | After *Music for Airports*: loops that never line up, free echoes, the odd reversed swell and half-speed note |
 
 They come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0), prepared by [`tools/prepare-samples.py`](tools/prepare-samples.py): trimmed, tuned (each note's tuning is measured and corrected), normalised per instrument and encoded as small MP3s, about 3.7 MB for all of them. They're streamed from a free CDN only when a style needs them; until they land, or if they can't, the style's synth stands in, so the music never waits.
