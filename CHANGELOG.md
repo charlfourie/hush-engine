@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Simple mode.
+
+- **`simple()`**: the whole engine behind a few controls: `play()`, `stop()`, `toggle()`, `sound(name)`, `next()`, `mood(0–1)` (calm to lively) and `volume(0–1)`. `music.engine` is the full engine underneath.
+- **Six sounds in `SOUNDS`**: `piano`, `harp`, `glass`, `choir`, `crystal` and `deep`, each a ready-made place with its own instruments, key, tempo and room. Switching follows within a fraction of a second and glides there like any scene change.
+- **The playground opens in a simple view**: play, the six sounds, one mood dial and volume. The "every control" button brings back the full playground.
+- Nothing else changes: `create()` plays exactly the notes 0.6.1 played.
+
 ## 0.6.1 · 8 December 2026
 
 Piano and hums.

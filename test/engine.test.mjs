@@ -828,3 +828,58 @@ test('nocturne: hums sing the chord in open voicing, in key, under the piano', (
   }
   assert.ok(bells.length > 0 && bells.every((b) => b.instrument === 'piano'), 'the piano plays the melody');
 });
+
+test('simple mode: a few controls over the whole engine', async () => {
+  const { simple, SOUNDS } = await import('../dist/hush.mjs');
+  const ctx = new MockAudioContext();
+  const h = simple({ seed: 5, context: ctx, autoUpdate: false, samples: false });
+  assert.deepEqual(h.sounds, Object.keys(SOUNDS));
+  assert.equal(h.sound(), 'piano');
+  assert.equal(h.playing, false);
+  h.play();
+  assert.equal(h.playing, true);
+  advance(ctx, h.engine, 20);
+  assert.equal(h.engine.state.style, 'felt');
+
+  // a sound is a whole place: its instruments, key and tempo glide in quickly
+  assert.equal(h.sound('deep'), 'deep');
+  advance(ctx, h.engine, 60);
+  assert.equal(h.engine.state.style, 'deep');
+  assert.equal(h.engine.state.key, 'E');
+  assert.equal(h.engine.state.mode, 'Aeolian');
+
+  // next() goes round the list and back to the start
+  assert.equal(h.next(), 'piano');
+  assert.equal(h.next(), 'harp');
+
+  assert.equal(h.mood(), 0);
+  assert.equal(h.mood(0.7), 0.7);
+  assert.equal(h.mood(5), 1, 'mood is clamped to 0–1');
+  assert.equal(h.engine.intensity <= 1, true);
+  assert.equal(h.volume(), 0.5);
+  assert.equal(h.volume(0.2), 0.2);
+  assert.equal(h.volume(-1), 0);
+
+  assert.throws(() => h.sound('banjo'), /unknown sound "banjo".*piano/);
+  assert.equal(h.toggle(), false);
+  assert.equal(h.playing, false);
+  h.dispose();
+});
+
+test('simple mode: options set the starting sound, mood and volume, and pass through to create()', async () => {
+  const { simple } = await import('../dist/hush.mjs');
+  const ctx = new MockAudioContext();
+  const h = simple({ sound: 'crystal', mood: 0.4, volume: 0.3, seed: 9, context: ctx, autoUpdate: false, samples: false });
+  assert.equal(h.sound(), 'crystal');
+  assert.equal(h.mood(), 0.4);
+  assert.equal(h.engine.intensity, 0.4, 'the starting mood is there from the first note');
+  assert.equal(h.volume(), 0.3);
+  assert.equal(h.engine.state.target.style, 'crystal');
+  assert.throws(() => simple({ sound: 'kazoo', context: ctx, samples: false }), /unknown sound/);
+});
+
+test('simple mode is in both builds', () => {
+  const cjs = require('../dist/hush.js');
+  assert.equal(typeof cjs.simple, 'function');
+  assert.deepEqual(Object.keys(cjs.SOUNDS), ['piano', 'harp', 'glass', 'choir', 'crystal', 'deep']);
+});
