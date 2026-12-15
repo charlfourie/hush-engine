@@ -23,6 +23,15 @@ h.setScene({ place: 'town', tint: 0.5 });
 h.setIntensity(0.8, { ramp: 3 });
 h.stinger('discover');
 h.stinger([0, 2, 4], { when: 'now' });
+h.cue('discovery', { at: 'bar', over: 'chord', level: 0.8 });
+const cueAt: number | null = h.cue([0, 4, 7]);
+h.transition('cave', { at: 'bar', over: 8, cue: true, mood: { bright: 0.6 } }).transition(null, { at: 'now', mood: null });
+h.on('cue', (e) => e.notes.length + e.end);
+h.on('transition', (e) => e.stage === 'arrive' ? e.cue : e.steps);
+// @ts-expect-error not a cue
+h.cue('kazoo');
+// @ts-expect-error not a time
+h.transition('cave', { at: 'soon' });
 h.duck(0.35); h.duck(false);
 const mood: Mood = { key: 'Eb', mode: 'lydian', tempo: 60, meter: '5/4', harmony: 'plain', arc: null, theme: false };
 h.setMood(mood, { settle: 1 });
@@ -41,6 +50,8 @@ void phrase;
 
 const s: Simple = simple({ sound: 'harp', mood: 0.3, harmony: 'colour', meter: 3 });
 const now: SoundName = s.play().sound('crystal');
+s.sound('deep', { at: 'bar', over: 6, cue: 'arrival' });
+s.cue('levelup');
 s.mood(0.9); s.volume(0.5); s.next(); s.toggle();
 s.engine.setIntensity(1);
 void now;

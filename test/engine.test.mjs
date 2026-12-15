@@ -1217,3 +1217,165 @@ test('meter never changes the notes in 4/4', () => {
   hush.start(); advance(ctx, hush, 200);
   assert.deepEqual(log, a);
 });
+
+// ---------- game hooks (0.8): cue() and transition() ----------
+
+const onGrid = (t, unit, step = 0.6) => { const n = (t - 0.1) / step; return Math.abs(n - Math.round(n)) < 1e-6 && Math.round(n) % unit === 0; };
+const inScale = (note, root, scale) => scale.includes((((note - root) % 12) + 12) % 12);
+
+test('cue: in key, over the chord sounding, on the next beat, bar or phrase', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 4, context: ctx, autoUpdate: false, samples: false, harmony: 'plain', places: { p: { root: 'E', mode: 'aeolian', style: 'felt', density: 0, tempo: 50 } } });
+  const cues = [];
+  hush.on('cue', (d) => cues.push(d));
+  assert.equal(hush.cue('discover'), null, 'nothing plays before start');
+  hush.start();
+  advance(ctx, hush, 10.1);
+  const scale = hush.places.p.scale;
+  for (const name of Object.keys(STINGERS)) {
+    const t0 = hush.cue(name);
+    assert.ok(t0 >= ctx.currentTime && onGrid(t0, 2), `${name} starts on a beat`);
+    const c = cues[cues.length - 1];
+    assert.equal(c.name, name);
+    assert.ok(c.notes.length >= 4);
+    for (const n of c.notes) assert.ok(inScale(n, 4, scale), `${name}: ${n} out of E minor`);
+    advance(ctx, hush, 4);
+  }
+  const bar = hush.cue('success', { at: 'bar' }), phrase = hush.cue('success', { at: 'phrase' });
+  assert.ok(onGrid(bar, 8), 'at: bar lands on a downbeat');
+  assert.ok(onGrid(phrase, 16), 'at: phrase lands on a phrase');
+  assert.ok(hush.cue('fail', { at: 'now' }) - ctx.currentTime < 0.1, 'at: now does not wait');
+
+  // over the chord: a cue that doesn't land home is moved onto the chord sounding
+  const chord = hush.state.chord, L = scale.length;
+  hush.cue('discover', { at: 'now' });
+  assert.deepEqual(cues[cues.length - 1].degrees, [0, 2, 4, L].map((d) => d + (chord % L)));
+  hush.cue('discover', { at: 'now', over: 'home' });
+  assert.deepEqual(cues[cues.length - 1].degrees, [0, 2, 4, L]);
+  hush.cue('arrive', { at: 'now' });
+  assert.deepEqual(cues[cues.length - 1].degrees, [4, 2, 1, 0], 'home cues land home');
+
+  // names people reach for first, and your own degrees
+  hush.cue('discovery'); assert.equal(cues[cues.length - 1].name, 'discover');
+  hush.cue('failure'); assert.equal(cues[cues.length - 1].name, 'fail');
+  hush.cue([0, 4, 7]); assert.equal(cues[cues.length - 1].name, 'custom');
+  assert.throws(() => hush.cue('kazoo'), /unknown cue "kazoo"/);
+  assert.throws(() => hush.cue('discover', { at: 'soon' }), /at must be one of/);
+  assert.throws(() => hush.cue('discover', { loud: 1 }), /no option "loud"/);
+  assert.throws(() => hush.cue([0, 1.5]), /whole scale degrees/);
+});
+
+test('cue never changes the music that follows, and nothing changes without it', () => {
+  const play = (withCue) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 11, context: ctx, autoUpdate: false, samples: false, harmony: 'colour' });
+    const log = [], cues = [];
+    for (const ev of ['bell', 'chord', 'drone', 'phrase', 'key']) hush.on(ev, (d) => log.push([ev, +d.time.toFixed(3), d.note ?? d.notes ?? d.degrees ?? d.to]));
+    hush.on('cue', (d) => cues.push(d));
+    hush.start();
+    advance(ctx, hush, 30);
+    if (withCue) { hush.cue('discover'); hush.cue('levelup', { at: 'bar' }); }
+    advance(ctx, hush, 90);
+    return { log, cues };
+  };
+  const a = play(false), b = play(true);
+  assert.equal(b.cues.length, 2);
+  // leave out the cues' own notes (and anything else in their windows), then the rest is identical
+  const outside = (log, cues) => log.filter(([ev, t]) => ev !== 'bell' || cues.every((c) => t < c.time - 0.05 || t > c.end + 0.05));
+  assert.deepEqual(outside(b.log, b.cues), outside(a.log, b.cues));
+  assert.ok(a.log.length > 20, `plenty of music to compare (${a.log.length})`);
+});
+
+test('transition: starts on the next bar, travels over the time given, and cues the arrival in the new key', () => {
+  const ctx = new MockAudioContext();
+  const places = { home: { root: 'C', mode: 'ionian', tempo: 50, density: 0.3 }, away: { root: 'A', mode: 'ionian', tempo: 50, density: 0.3 } };
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, places });
+  const ev = [], keys = [], cues = [];
+  hush.on('transition', (d) => ev.push(d));
+  hush.on('key', (d) => keys.push(d));
+  hush.on('cue', (d) => cues.push(d));
+  hush.start();
+  advance(ctx, hush, 20.3);
+  hush.transition('away', { over: 9, cue: true });
+  assert.equal(hush.state.transition.stage, 'waiting');
+  assert.equal(ev.length, 0, 'it waits for the bar');
+  advance(ctx, hush, 8);
+  const start = ev.find((e) => e.stage === 'start');
+  assert.ok(start && onGrid(start.time, 8), `starts on a downbeat (${start && start.time})`);
+  assert.equal(start.from, 'home'); assert.equal(start.to, 'away'); assert.equal(start.steps, 3);
+  assert.equal(hush.state.transition.stage, 'travelling');
+  advance(ctx, hush, 20);
+  const arrive = ev.find((e) => e.stage === 'arrive');
+  assert.ok(arrive, 'it arrives');
+  assert.equal(keys.length, 3);
+  assert.ok(Math.abs(keys[0].time - start.time) < 1e-6, 'the first key step is on the bar');
+  assert.ok(arrive.time - start.time <= 9 && arrive.time - start.time >= 5, `the journey takes about 9 s (${arrive.time - start.time})`);
+  assert.equal(cues.length, 1);
+  assert.equal(cues[0].name, 'arrive');
+  assert.ok(cues[0].time >= arrive.time && onGrid(cues[0].time, 2), 'the arrival cue lands on a beat after the key');
+  for (const n of cues[0].notes) assert.ok(inScale(n, 9, SCALES.ionian), `${n} is in A major`);
+  assert.equal(hush.state.key, 'A');
+  assert.equal(hush.state.transition, null);
+});
+
+test('transition: at now, beat or phrase; with mood; replaced by a later call; checked', () => {
+  const ctx = new MockAudioContext();
+  const places = { home: { root: 'C', mode: 'ionian', tempo: 50 }, away: { root: 'G', mode: 'ionian', tempo: 50 } };
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, places });
+  const ev = [];
+  hush.on('transition', (d) => ev.push(d));
+  hush.start();
+  advance(ctx, hush, 10.3);
+  hush.transition('away', { at: 'now', mood: { bright: 0.8 } });
+  assert.equal(ev[0].stage, 'start');
+  assert.equal(hush.scene.place, 'away');
+  assert.equal(hush.mood.bright, 0.8);
+  advance(ctx, hush, 10);
+  hush.transition('home', { at: 'phrase', mood: null });
+  advance(ctx, hush, 20);
+  const p = ev.filter((e) => e.stage === 'start')[1];
+  assert.ok(onGrid(p.time, 16), 'at: phrase starts on a phrase');
+  assert.deepEqual(hush.mood, {}, 'mood: null hands everything back');
+  hush.transition('away', { at: 'beat' });
+  hush.setPlace('home'); // the latest call wins
+  advance(ctx, hush, 10);
+  assert.equal(hush.scene.place, 'home');
+  assert.equal(ev.filter((e) => e.stage === 'start').length, 2);
+  hush.transition(null, { at: 'now', mood: { tempo: 60 } });
+  assert.equal(hush.scene.place, 'home', 'null stays in the place');
+  assert.throws(() => hush.transition('mars'), /unknown place "mars"/);
+  assert.throws(() => hush.transition('away', { at: 'later' }), /at must be one of/);
+  assert.throws(() => hush.transition('away', { cue: 'kazoo' }), /unknown cue/);
+  assert.throws(() => hush.transition('away', { speed: 2 }), /no option "speed"/);
+  assert.throws(() => hush.transition('away', { mood: { colour: 1 } }), /setMood has no "colour"/);
+});
+
+test('transition before start commits at once, like setPlace', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, places: { a: { root: 'C' }, b: { root: 'E', mode: 'aeolian' } } });
+  hush.transition('b', { cue: 'arrive' });
+  assert.equal(hush.scene.place, 'b');
+  assert.equal(hush.describe().endsWith('E Aeolian'), true);
+  hush.start();
+  advance(ctx, hush, 5);
+});
+
+test('simple mode: cues, and sounds that travel', async () => {
+  const { simple } = await import('../dist/hush.mjs');
+  const ctx = new MockAudioContext();
+  const h = simple({ seed: 5, context: ctx, autoUpdate: false, samples: false });
+  assert.equal(h.cue('discovery'), null, 'nothing before play');
+  h.play();
+  advance(ctx, h.engine, 10);
+  const cues = [], ev = [];
+  h.engine.on('cue', (d) => cues.push(d));
+  h.engine.on('transition', (d) => ev.push(d));
+  assert.ok(h.cue('discovery') > ctx.currentTime);
+  assert.equal(cues[0].name, 'discover');
+  assert.equal(h.sound('deep', { at: 'bar', over: 6, cue: 'arrive' }), 'deep');
+  advance(ctx, h.engine, 40);
+  assert.deepEqual(ev.map((e) => e.stage), ['start', 'arrive']);
+  assert.equal(h.engine.state.key, 'E');
+  assert.equal(cues[cues.length - 1].name, 'arrive');
+  h.dispose();
+});

@@ -122,7 +122,7 @@ music.volume(0.4);                         // 0–1
 | `crystal` | Rubbed wine glasses, endless and soft |
 | `deep` | Low bells, a heavy drone and a lot of space |
 
-Each sound brings its own key, tempo and room, plays [colour harmony](#colour-harmony) and its style's [theme in slow arcs](#themes-and-arcs), and switching glides there the way every change in Hush does. Options are `sound`, `mood` and `volume` to start with, and anything else is passed to [`create()`](#createoptions) (for example `seed`, `context` or `samples`). With no argument, `sound()`, `mood()` and `volume()` tell you the current value; `toggle()` plays or stops, and `music.engine` is the full engine underneath whenever you need more. The playground opens in this simple view, with a button to show every control.
+Each sound brings its own key, tempo and room, plays [colour harmony](#colour-harmony) and its style's [theme in slow arcs](#themes-and-arcs), and switching glides there the way every change in Hush does. Options are `sound`, `mood` and `volume` to start with, and anything else is passed to [`create()`](#createoptions) (for example `seed`, `context` or `samples`). With no argument, `sound()`, `mood()` and `volume()` tell you the current value. For games, `music.cue('discovery')` plays a [cue](#cues) in key on the next beat, and `music.sound('deep', { at: 'bar', over: 8, cue: 'arrival' })` [travels](#transitions) there on the bar; `toggle()` plays or stops, and `music.engine` is the full engine underneath whenever you need more. The playground opens in this simple view, with a button to show every control.
 
 ## Styles
 
@@ -162,14 +162,29 @@ They come from the [Versilian Community Sample Library](https://github.com/sgoss
 
 ```js
 hush.setIntensity(0.8);            // combat: busier, higher, more tension, an arpeggio rises in
-hush.stinger('discover');          // a new system charted: a rising cue on the next beat, in key
+hush.cue('discovery');             // a new system charted: a rising cue on the next beat, in key
+hush.transition('station', { at: 'bar', over: 8, cue: 'arrival' }); // a new scene, the way a score marks one
 hush.quote();                      // the place's own theme as the next phrase
 hush.duckFrom(game.dialogueBus);   // dip under dialogue automatically
 ```
 
 **Intensity** (`setIntensity(0–1, { ramp })`) is tension without a change of place: the melody plays more often, climbs, and fills its gaps with passing notes; chords stay away from home longer; every filter opens; the drone and pads fill out; and from about halfway an arpeggio on the chord rises in, even in styles that don't have one. It eases there over `ramp` seconds (2) and never touches the key, so pulling it back down is seamless.
 
-**Stingers** (`stinger(name)`) are short phrases written in scale degrees, so they're always in the current key, and played on the current instrument, starting on the next beat: `discover` (a rising arpeggio), `arrive` (a settling fall), `success` and `reward` (bright, and confirmed with a soft home chord), `danger` (below the home note) and `fail` (a slow fall). Or pass your own degrees: `stinger([0, 4, 7])`. `{ when: 'now' }` skips the wait for the beat.
+<a id="cues"></a>**Cues** (`cue(name, { at, over, spacing, level })`) are short phrases written in scale degrees, so they're always in the current key, played on the current instrument, and they wait for the next beat: `discover` (a rising arpeggio), `arrive` (a settling fall), `success` and `levelup` (bright, climbing, and confirmed with a soft home chord), `reward` (high and quick), `pickup` (a short sparkle), `secret` (open fifths that end on the second, unresolved), `danger` (below the home note) and `fail` (a slow fall). The nouns work too: `discovery`, `arrival`, `failure`, `item`, `level-up`. Or pass your own degrees: `cue([0, 4, 7])`.
+
+- `at`: `'beat'` (the default), `'bar'` (the next downbeat), `'phrase'` (the top of the next phrase) or `'now'`.
+- `over`: `'chord'` plays the cue over the chord that's sounding, so a discovery under the subdominant arpeggiates the subdominant; under a borrowed chord it borrows its notes, as the melody does. It's the default for every cue that doesn't land home. `'home'` plays it over the tonic, as `stinger()` does.
+- A cue is humanised from a random stream of its own, so the music after it is exactly the music there would have been without it. The `cue` event gives `{ time, end, name, degrees, notes, at }`.
+
+`stinger(name, { when, spacing, level })` is the 0.4 form, kept as it was: always over home, on the next beat or `{ when: 'now' }`.
+
+<a id="transitions"></a>**Transitions** (`transition(place, { at, over, cue, cueOptions, mood })`) change place the way a score marks a new scene. `setPlace()` waits for the scene to settle and then glides; `transition()` is for a moment you choose: a door, a cutscene, a warp.
+
+- `at`: it starts on the next `'bar'` (the default), `'beat'` or `'phrase'`, or `'now'`.
+- `over`: the seconds the walk through the keys between should take (by default each step takes three). Colour, room and light glide over the same time.
+- `cue`: played when the new key lands, on the next beat: `true` for `arrive`, or any cue name or degrees, with `cueOptions`.
+- `mood`: `setMood()` fields to change on the way, or `null` to hand every field back to the new place. `transition(null, { mood })` changes mood on the bar without moving.
+- A `transition` event fires with `stage: 'start'` (`{ from, to, steps, at }`) and `stage: 'arrive'` (`{ cue }`, the time the cue starts); `state.transition` says whether one is waiting or travelling. A later `setScene()`, `setMood()` or `transition()` replaces one that's still waiting for its bar.
 
 **Leitmotifs**: give a place `motif: [0, 2, 4, 2, 0]` (scale degrees), or `motif: true` for one made from its name, and the theme opens every A section there. `quote()` plays it as the next phrase, whenever the story wants it; `quote([4, 3, 2, 1, 0])` plays any theme. Written in degrees, a theme follows the key wherever the music goes.
 
@@ -345,7 +360,9 @@ Simple mode and the playground play both. With `theme` and `arc` off, a seed pla
 | `setMood(mood, { settle })` | Steer directly. Waits `settle` seconds (0.6) for more changes, e.g. while a slider is dragged. |
 | `clearMood()` | Hand everything back to the place. |
 | `setIntensity(value, { ramp })` · `intensity` | Tension from 0 to 1, easing over `ramp` seconds (2). |
-| `stinger(name \| degrees, { when, spacing, level })` | A cue in key, from the next beat. Returns the audio time it starts. |
+| `cue(name \| degrees, { at, over, spacing, level })` | A [cue](#cues) for a game moment: in key, over the chord, from the next beat, bar or phrase. Returns the audio time it starts. |
+| `transition(place \| null, { at, over, cue, cueOptions, mood })` | [Travel](#transitions) on the next bar, through the keys over `over` seconds, with a cue when the key lands. |
+| `stinger(name \| degrees, { when, spacing, level })` | The 0.4 cue: over home, from the next beat. Returns the audio time it starts. |
 | `quote(degrees?)` | The current place's theme, or the degrees given, as the next phrase. |
 | `duck(level \| false, { attack, release })` · `duckFrom(node \| null, { threshold, level, hold })` | Dip under dialogue, by hand or automatically. |
 | `setDrift(value)` · `drift` | How much the motifs move on, 0–1, from the next form. |
@@ -355,7 +372,7 @@ Simple mode and the playground play both. With `theme` and `arc` off, a seed pla
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, transition, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
@@ -382,6 +399,8 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
 | `intensity` | Intensity arrived at its target: `{ intensity }` |
+| `cue` | `{ end, name, degrees, notes, at }` |
+| `transition` | `{ stage: 'start', from, to, steps, at }`, then `{ stage: 'arrive', from, to, cue? }` |
 | `stinger` · `motif` | `{ name, degrees }` · `{ place, degrees }` |
 | `duck` | `{ level }` |
 | `skip` | The page stalled and missed steps were skipped rather than crammed in: `{ steps }` |
