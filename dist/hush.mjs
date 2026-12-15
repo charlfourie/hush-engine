@@ -69,6 +69,8 @@ const NOTE_INDEX = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#
  *   style    the instruments, from STYLES                 (default 'glass')
  *   room     the reverb's space, from ROOMS               (default: the style's, or 'hall')
  *   harmony  'plain' or 'colour', from HARMONIES          (default: create()'s, or 'plain')
+ *   theme    true (the style's theme), false, or { head, tail } (default: create()'s, or false)
+ *   arc      0–1, how much the mood moves in slow arcs     (default: create()'s, or 0)
  */
 export const PRESETS = {
   hush: {
@@ -298,6 +300,51 @@ function harmonyOf(v, id) {
   return h;
 }
 
+/*
+ * Themes, after Joe Hisaishi's image albums: a short melody written first, then broken into fragments
+ * that are rearranged, varied and recombined, so the music has an identity it keeps coming back to.
+ * A theme is two phrases, a head (the question) and a tail (the answer), each up to eight
+ * [eighth-note position 0–15, scale degree] pairs. With `theme: true` a place plays its style's theme
+ * (one made from the style's name if it has none of its own); you can also give your own.
+ *
+ *   A sections  state the head and tail, then vary them: a fragment repeated as a sequence, or the
+ *               whole phrase with a note or two moved
+ *   B sections  develop a fragment of the head: sequences, inversions
+ *   C sections  augment it: the fragment at half speed, lower, as if remembered
+ *
+ * The longer it plays, the more the theme is developed and the more it comes back changed.
+ */
+export const THEMES = {
+  felt:     { head: [[0, 2], [2, 4], [4, 5], [6, 4], [10, 2]], tail: [[0, 1], [2, 2], [4, 4], [8, 1], [12, 0]] },
+  nocturne: { head: [[0, 4], [3, 5], [4, 4], [6, 2], [8, 7], [12, 6]], tail: [[0, 5], [2, 4], [4, 2], [6, 1], [10, 2], [12, 0]] },
+  harp:     { head: [[0, 0], [2, 2], [4, 4], [6, 7], [8, 6], [12, 4]], tail: [[0, 5], [2, 4], [4, 2], [8, 1], [12, 0]] },
+  glass:    { head: [[0, 4], [4, 7], [6, 6], [8, 4], [12, 2]], tail: [[0, 3], [4, 2], [6, 1], [8, 2], [12, 0]] },
+  choir:    { head: [[0, 0], [4, 1], [6, 2], [8, 4], [12, 3]], tail: [[0, 2], [4, 1], [8, -1], [12, 0]] },
+  crystal:  { head: [[0, 7], [4, 6], [6, 4], [10, 5]], tail: [[0, 4], [4, 2], [6, 1], [10, 0]] },
+  deep:     { head: [[0, 0], [4, 2], [8, 1], [12, 4]], tail: [[0, 3], [4, 2], [8, -1], [12, 0]] },
+};
+// A theme made from a name, for styles without one: a rising head and a tail that comes home.
+function themeFrom(name) {
+  let h = 2166136261;
+  for (const ch of String(name)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const r = mulberry(h >>> 0), line = (n, from, up) => {
+    const out = [[0, from]];
+    let at = 0, d = from;
+    for (let k = 1; k < n; k++) { at += [2, 2, 4, 2, 1][(r() * 5) | 0]; d += (r() < (k < n / 2 === up ? 0.75 : 0.25) ? 1 : -1) * (r() < 0.7 ? 1 : 2); out.push([Math.min(at, 12 + k - n + 1), d]); }
+    return out;
+  };
+  const head = line(4 + ((r() * 2) | 0), [0, 2, 4][(r() * 3) | 0], true), tail = line(4, head[head.length - 1][1] - 1, false);
+  tail[tail.length - 1] = [Math.max(tail[tail.length - 1][0], tail[tail.length - 2][0] + 1), 0];
+  return { head, tail };
+}
+function themeOf(v, who) {
+  if (v == null) return null;
+  if (v === false || v === true) return v;
+  const ok = (ph) => Array.isArray(ph) && ph.length >= 2 && ph.length <= 8 && ph.every((n, i) => Array.isArray(n) && Number.isInteger(n[0]) && n[0] >= 0 && n[0] <= 15 && Number.isInteger(n[1]) && Math.abs(n[1]) <= 14 && (!i || n[0] > ph[i - 1][0]));
+  if (!v || typeof v !== 'object' || !ok(v.head) || !ok(v.tail)) throw new TypeError(`Hush Engine: ${who}.theme must be true, false, or { head, tail }: 2–8 [position 0–15, scale degree] pairs each, positions rising.`);
+  return { head: v.head.map((n) => n.slice()), tail: v.tail.map((n) => n.slice()) };
+}
+
 // Echoes: 'beat' follows the tempo; 'free' runs long tape echoes that never line up with it.
 function echoesOf(v, id) {
   if (v == null) return null;
@@ -377,6 +424,8 @@ export function definePlace(id, p) {
     width: num(who, 'width', p.width ?? 1, 0, 2),
     weather: num(who, 'weather', p.weather ?? 0.5),
     harmony: harmonyOf(p.harmony, who),
+    theme: themeOf(p.theme, who),
+    arc: p.arc == null ? null : num(who, 'arc', p.arc),
   };
 }
 
@@ -485,6 +534,10 @@ function noiseBuffer(ctx, seconds, rnd) {
  *                from each style's bank, borrowed chords when the mood rises, open voicings with
  *                sixths, sevenths and ninths, suspensions that resolve and a pedal that moves to the
  *                fifth. A place or setMood() can choose its own.
+ *   theme        true for each style's theme (THEMES), stated, fragmented, varied and recombined
+ *                through the form; or your own { head, tail }. Default false. A place or setMood() too.
+ *   arc          0–1 (default 0): how far the mood rises and falls on its own, in slow arcs of a few
+ *                minutes (calm, building, peak, release), on top of setIntensity(). A place or setMood() too.
  */
 export function create(opts = {}) {
   const seed = (opts.seed >>> 0) || 1;
@@ -494,6 +547,7 @@ export function create(opts = {}) {
   const SETTLE = opts.settle ?? 2.5, MIN_GAP = opts.minGap ?? 4, KEY_STEP = opts.keyStep ?? 3;
   const AUTO = opts.autoUpdate !== false;
   const HARMONY = harmonyOf(opts.harmony, 'create()') ?? 'plain';
+  const THEME = themeOf(opts.theme, 'create()') ?? false, ARC = opts.arc == null ? 0 : num('create()', 'arc', opts.arc);
   // Quality: 'low' on devices that report very little memory or very few cores.
   const nav = globalThis.navigator || {};
   const QUALITY = opts.quality === 'low' || opts.quality === 'high' ? opts.quality
@@ -596,6 +650,7 @@ export function create(opts = {}) {
       cycle: o.cycle ?? p.cycle, breath: o.breath ?? p.breath,
       width: o.width ?? p.width, weather: o.weather ?? p.weather,
       harmony: o.harmony ?? p.harmony ?? HARMONY,
+      theme: o.theme ?? p.theme ?? THEME, arc: o.arc ?? p.arc ?? ARC,
     };
   }
   function keyOf(s, o) { return JSON.stringify([s.place, (+s.tint || 0).toFixed(2), s.motion ? 1 : 0, o]); }
@@ -1060,8 +1115,8 @@ export function create(opts = {}) {
   }
   function nextColourChord(cs) {
     // the mood is rising: tension has gone up since the last chord, or is still on its way up
-    const rising = intensityTarget > lastChordAt + 0.1 || intensityTarget > intensity + 0.05;
-    lastChordAt = intensityTarget;
+    const f = feel(), rising = f > lastChordAt + 0.1 || f > intensity + 0.05;
+    lastChordAt = f;
     const home = () => { prog = null; return diatonic(cs, 0); };
     if (!harmonyBegun) { harmonyBegun = true; homeNext = false; prog = startProg(cs, false, true); }
     else if (homeNext) { homeNext = false; return home(); }
@@ -1448,6 +1503,64 @@ export function create(opts = {}) {
   }
   const motifFor = (letter) => (motifs[letter] ||= makeMotif());
 
+  // Themes (see THEMES), on their own random stream: which fragment, which variation.
+  const MR = mulberry(seed ^ 0x91a0);
+  const themeNow = () => (T.theme === true ? THEMES[T.style] || themeFrom(T.style) : T.theme || null);
+  function themeMotif(th, letter, answer) {
+    const k = phraseNo % SECTION, forms = Math.floor(phraseNo / (SECTION * FORM.length));
+    // how far the theme has been developed: more variation, and more of it changed, as forms go by
+    const dev = Math.min(0.9, 0.3 + 0.2 * forms);
+    const src = (letter === 'A' && answer ? th.tail : th.head).map((n) => n.slice());
+    const r = MR(), r2 = MR(), r3 = MR(), r4 = MR();
+    let notes, how;
+    const fragment = () => {
+      const len = Math.min(src.length, 2 + ((r2 * 3) | 0)), from = r3 < 0.6 ? 0 : (r3 * (src.length - len + 1)) | 0;
+      const f = src.slice(from, from + len), at0 = f[0][0];
+      return f.map(([at, d]) => [at - at0, d]);
+    };
+    const invert = (ns) => ns.map(([at, d]) => [at, 2 * ns[0][1] - d]);
+    if (letter === 'A' && (k < 2 || r > dev)) {
+      // a statement: the head or tail itself, after the first form with a note moved a step
+      notes = src; how = 'statement';
+      if (forms > 0 && r4 < dev && notes.length > 2) { const i = 1 + ((r2 * (notes.length - 2)) | 0); notes[i][1] += r3 < 0.5 ? 1 : -1; how = 'varied'; }
+    } else if (letter === 'C') {
+      // augmentation: a fragment at half speed, lower, sometimes upside down
+      let f = fragment().map(([at, d]) => [at * 2, d - 2]).filter(([at]) => at <= 14);
+      if (r4 < 0.35) f = invert(f);
+      notes = f; how = 'augmented';
+    } else {
+      // a sequence: the fragment, then again a step or two higher or lower; in B sometimes inverted
+      let f = fragment();
+      if (letter === 'B' && r4 < 0.4) f = invert(f);
+      const span = f[f.length - 1][0] + 2, gap = span <= 8 ? 8 : span, step = (r < 0.5 ? 1 : -1) * (r4 < 0.7 ? 1 : 2);
+      notes = f.concat(f.map(([at, d]) => [at + gap, d + step])).filter(([at]) => at <= 15);
+      how = letter === 'B' && r4 < 0.4 ? 'inverted' : 'sequence';
+    }
+    // positions stay distinct and in order; at least two notes
+    const seen = new Set(), out = notes.filter(([at]) => !seen.has(at) && seen.add(at)).sort((a, b) => a[0] - b[0]);
+    if (out.length < 2) out.push([Math.min(15, out[0][0] + 4), out[0][1] - 1]);
+    return { at: out.map((n) => n[0]), deg: out.map((n) => n[1]), how };
+  }
+
+  // Arcs: the mood follows a slow curve (calm, building, a peak, release) on top of setIntensity(),
+  // the way a film cue follows a scene's feeling rather than each event in it. Its own stream.
+  const AR = mulberry(seed ^ 0xa2b1);
+  let arcV = 0, arcSeg = null;
+  const feel = () => clamp(intensityTarget + arcV, 0, 1);
+  function arcStep(t) {
+    if (!T.arc) { if (arcSeg) { arcSeg = null; emit('arc', { time: t, stage: 'off', level: 0 }); } arcV = 0; return; }
+    if (!arcSeg || t >= arcSeg.t1) {
+      const stage = arcSeg ? { calm: 'building', building: 'peak', peak: 'release', release: 'calm' }[arcSeg.stage] : 'calm';
+      const len = { calm: 60 + AR() * 120, building: 120 + AR() * 120, peak: 30 + AR() * 40, release: 40 + AR() * 50 }[stage];
+      const top = 0.4 + AR() * 0.5, from = arcSeg ? arcSeg.to : 0;
+      const to = stage === 'building' ? top : stage === 'peak' ? from : 0;
+      arcSeg = { stage, t0: t, t1: t + len, from, to };
+      emit('arc', { time: t, stage, level: +(to * T.arc).toFixed(3), seconds: +len.toFixed(1) });
+    }
+    const x = clamp((t - arcSeg.t0) / (arcSeg.t1 - arcSeg.t0), 0, 1);
+    arcV = T.arc * (arcSeg.from + (arcSeg.to - arcSeg.from) * (0.5 - 0.5 * Math.cos(Math.PI * x)));
+  }
+
   // Scale degree to a bell pitch: degree 0 is the tonic in the octave above middle C.
   function degreeToNote(d) {
     const L = H.scale.length;
@@ -1510,10 +1623,16 @@ export function create(opts = {}) {
     }
     // Repetition and contrast: A sections restate their motif, B and C bring a new one.
     // Repeats are varied by sequence (moving the shape up or down the scale) and by leaving notes out.
-    const m = motifFor(letter);
+    // With a theme, the motif is a fragment or variation of it instead (the random one is still made,
+    // so the composer's own stream is unchanged).
+    const th = themeNow(), drawn = motifFor(letter), tm = th ? themeMotif(th, letter, answer) : null, m = tm || drawn;
     // intensity: more phrases, a higher register, fewer notes left out, and passing notes in the gaps
-    const shift = (letter === 'B' ? 2 : letter === 'C' ? -2 : 0) + (answer ? 0 : [0, 1, -1, 2][(R() * 4) | 0]) + Math.round(2 * intensity);
-    const play = R() < clamp(T.density * T.S.density * (letter === 'C' ? 0.9 : 1.6) * (1 + 1.4 * intensity), 0.06, 0.97);
+    const seq = answer ? 0 : [0, 1, -1, 2][(R() * 4) | 0];
+    const shift = (tm ? (letter === 'B' ? 1 : 0) : (letter === 'B' ? 2 : letter === 'C' ? -2 : 0) + seq) + Math.round(2 * intensity);
+    // a theme is heard: its statements play far more often than a random motif would, its fragments a little more
+    const stated = tm && (tm.how === 'statement' || tm.how === 'varied'), heard = tm ? (stated ? 2.2 : 1.3) : 1;
+    const play = R() < clamp(T.density * T.S.density * (letter === 'C' ? 0.9 : 1.6) * (1 + 1.4 * intensity) * heard, 0.06, 0.97)
+      || (stated && phraseNo % SECTION < 2); // and every A section opens with it
     plan = [];
     if (play) {
       m.at.forEach((at, k) => {
@@ -1522,7 +1641,7 @@ export function create(opts = {}) {
         if (!last && k + 1 < m.at.length && m.at[k + 1] - at >= 4 && fill < intensity * 0.8) {
           plan.push({ at: at + 2, deg: m.deg[k] + shift + (m.deg[k + 1] > m.deg[k] ? 1 : -1), level: 0.022 + 0.01 * intensity });
         }
-        if (!last && k > 0 && R() < 0.2 * (1 - intensity)) return; // leave a note out now and then
+        if (!last && k > 0 && R() < 0.2 * (1 - intensity) * (stated ? 0.3 : 1)) return; // leave a note out now and then (rarely from a theme)
         let d = m.deg[k] + shift;
         if (last) d = resolve(d, answer);
         // dynamics: the phrase swells towards its middle, the B section is a touch louder, C softer
@@ -1535,15 +1654,17 @@ export function create(opts = {}) {
     }
     // a resting section still makes its choices (so what follows is unchanged), then lets them go
     if (resting) plan = [];
-    emit('phrase', { time: t, section: letter, phrase: phraseNo, answer, played: play && !resting, degrees: plan.map((p) => p.deg), ...(resting ? { rest: true } : {}) });
+    emit('phrase', { time: t, section: letter, phrase: phraseNo, answer, played: play && !resting, degrees: plan.map((p) => p.deg), ...(resting ? { rest: true } : {}), ...(tm ? { theme: tm.how } : {}) });
   }
 
   function step(t) {
     tempoStep(t);
-    if (intensity !== intensityTarget) {
+    arcStep(t);
+    const want = feel();
+    if (intensity !== want) {
       const d = stepLen / Math.max(0.05, intensityRamp);
-      intensity = intensity < intensityTarget ? Math.min(intensityTarget, intensity + d) : Math.max(intensityTarget, intensity - d);
-      if (intensity === intensityTarget) emit('intensity', { time: t, intensity });
+      intensity = intensity < want ? Math.min(want, intensity + d) : Math.max(want, intensity - d);
+      if (intensity === want && !arcV) emit('intensity', { time: t, intensity });
     }
     if (route.length && t >= keyNext) keyStep(t);
     if (t >= padNext) { pad(t); padNext = t + (18 + R() * 10) * (1 - 0.4 * intensity); }
@@ -1790,7 +1911,7 @@ export function create(opts = {}) {
       const base = pending ? pending.o : over;
       const o = { ...base };
       for (const [k, v] of Object.entries(m || {})) {
-        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather or harmony.`);
+        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme or arc.`);
         if (v == null) { delete o[k]; continue; }
         if (k === 'key') o.key = rootOf(v, 'setMood key');
         else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
@@ -1799,6 +1920,7 @@ export function create(opts = {}) {
         else if (k === 'echoes') o.echoes = echoesOf(v, 'setMood');
         else if (k === 'cycle') o.cycle = cycleOf(v, 'setMood');
         else if (k === 'harmony') o.harmony = harmonyOf(v, 'setMood');
+        else if (k === 'theme') o.theme = themeOf(v, 'setMood');
         else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
         else if (k === 'width') o.width = num('setMood', k, v, 0, 2);
         else o[k] = num('setMood', k, v);
@@ -1891,7 +2013,7 @@ export function create(opts = {}) {
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
     },
-    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'arc', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
@@ -1905,11 +2027,12 @@ export function create(opts = {}) {
       return {
         key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
         samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony },
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc },
         resting, drifts, weather: +weatherV.toFixed(3), width: T.width, unfolding: !!ctx && ctx.currentTime < unfoldEnd,
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,
         section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg, chordName, harmony: T.harmony,
+        arc: { stage: arcSeg ? arcSeg.stage : 'off', value: +arcV.toFixed(3) },
         quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
         intensity: +intensity.toFixed(3), duck: duckLevel,
       };
@@ -1961,12 +2084,12 @@ export function create(opts = {}) {
  *   h.volume(0.4);
  */
 export const SOUNDS = {
-  piano:   { name: 'Piano',   root: 'D', mode: 'dorian',  style: 'felt',    tempo: 54, bright: 0.45, density: 0.28, noise: 0.20, harmony: 'colour' },
-  harp:    { name: 'Harp',    root: 'E', mode: 'dorian',  style: 'harp',    tempo: 54, bright: 0.50, density: 0.28, noise: 0.25, harmony: 'colour' },
-  glass:   { name: 'Glass',   root: 'G', mode: 'lydian',  style: 'glass',   tempo: 50, bright: 0.55, density: 0.24, noise: 0.30, harmony: 'colour' },
-  choir:   { name: 'Choir',   root: 'C', mode: 'ionian',  style: 'choir',   tempo: 44, bright: 0.40, density: 0.20, noise: 0.30, harmony: 'colour' },
-  crystal: { name: 'Crystal', root: 'A', mode: 'lydian',  style: 'crystal', tempo: 42, bright: 0.60, density: 0.18, noise: 0.35, harmony: 'colour' },
-  deep:    { name: 'Deep',    root: 'E', mode: 'aeolian', style: 'deep',    tempo: 40, bright: 0.30, density: 0.20, noise: 0.45, harmony: 'colour' },
+  piano:   { name: 'Piano',   root: 'D', mode: 'dorian',  style: 'felt',    tempo: 54, bright: 0.45, density: 0.28, noise: 0.20, harmony: 'colour', theme: true, arc: 0.5 },
+  harp:    { name: 'Harp',    root: 'E', mode: 'dorian',  style: 'harp',    tempo: 54, bright: 0.50, density: 0.28, noise: 0.25, harmony: 'colour', theme: true, arc: 0.5 },
+  glass:   { name: 'Glass',   root: 'G', mode: 'lydian',  style: 'glass',   tempo: 50, bright: 0.55, density: 0.24, noise: 0.30, harmony: 'colour', theme: true, arc: 0.5 },
+  choir:   { name: 'Choir',   root: 'C', mode: 'ionian',  style: 'choir',   tempo: 44, bright: 0.40, density: 0.20, noise: 0.30, harmony: 'colour', theme: true, arc: 0.5 },
+  crystal: { name: 'Crystal', root: 'A', mode: 'lydian',  style: 'crystal', tempo: 42, bright: 0.60, density: 0.18, noise: 0.35, harmony: 'colour', theme: true, arc: 0.5 },
+  deep:    { name: 'Deep',    root: 'E', mode: 'aeolian', style: 'deep',    tempo: 40, bright: 0.30, density: 0.20, noise: 0.45, harmony: 'colour', theme: true, arc: 0.5 },
 };
 
 export function simple(opts = {}) {
@@ -2013,4 +2136,4 @@ export function simple(opts = {}) {
   return h;
 }
 
-export default { create, simple, SOUNDS, HARMONIES, PROGRESSIONS, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+export default { create, simple, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };

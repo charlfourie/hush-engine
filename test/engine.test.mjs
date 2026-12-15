@@ -884,6 +884,12 @@ test('simple mode is in both builds', () => {
   assert.deepEqual(Object.keys(cjs.SOUNDS), ['piano', 'harp', 'glass', 'choir', 'crystal', 'deep']);
 });
 
+test('the classic build exports everything the module does', async () => {
+  const esm = await import('../dist/hush.mjs'), cjs = require('../dist/hush.js');
+  assert.deepEqual(Object.keys(cjs).sort(), Object.keys(esm.default).sort());
+  for (const k of ['HARMONIES', 'PROGRESSIONS', 'THEMES']) assert.ok(cjs[k], k);
+});
+
 // ---------- 0.7: colour harmony ----------
 const pcOf = (m) => ((m % 12) + 12) % 12;
 function colourRun(o = {}, seconds = 600, mid) {
@@ -1033,4 +1039,91 @@ test('simple mode plays colour harmony', async () => {
   assert.equal(h.engine.state.harmony, 'colour');
   assert.ok(names.length && names.every(Boolean));
   h.dispose();
+});
+
+// ---------- themes and arcs ----------
+function themeRun(o = {}, seconds = 900) {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: o.seed ?? 4, context: ctx, autoUpdate: false, samples: false, ...o });
+  const phrases = [], arcs = [], bells = [];
+  hush.on('phrase', (d) => phrases.push(d));
+  hush.on('arc', (d) => arcs.push(d));
+  hush.on('bell', (d) => bells.push(d));
+  hush.start();
+  advance(ctx, hush, seconds);
+  return { hush, phrases, arcs, bells };
+}
+
+test('themes: off by default, checked, and every A section opens with the theme', () => {
+  assert.equal(themeRun({}, 60).hush.state.target.theme, false);
+  const ctx = new MockAudioContext();
+  assert.throws(() => create({ context: ctx, theme: { head: [[0, 1]], tail: [[0, 0], [4, 1]] } }), /theme must be/);
+  assert.throws(() => definePlace('x', { theme: { head: [[4, 1], [2, 0]], tail: [[0, 0], [4, 1]] } }), /positions rising/);
+  const { phrases } = themeRun({ place: 'harbour', theme: true, drift: 0 }, 1200);
+  const { THEMES } = require('../dist/hush.js');
+  const head = THEMES.felt.head.map((n) => n[1]);
+  const opens = phrases.filter((p) => p.section === 'A' && p.phrase % 8 === 0 && !p.rest);
+  assert.ok(opens.length >= 2);
+  for (const p of opens) {
+    assert.ok(p.played && ['statement', 'varied'].includes(p.theme), `A opens with the theme: ${p.theme}`);
+    // the head's shape: every note but the last (which resolves) as written, or moved a step when varied
+    const d = p.degrees.slice(0, -1), w = head.slice(0, d.length);
+    assert.ok(d.every((x, i) => Math.abs(x - w[i]) <= 1), `head ${d} against ${w}`);
+  }
+});
+
+test('themes: fragments are sequenced, inverted and augmented in B and C, and it develops over time', () => {
+  const { phrases } = themeRun({ place: 'river', theme: true }, 3600);
+  const kinds = (sec) => new Set(phrases.filter((p) => p.section === sec).map((p) => p.theme));
+  assert.ok(kinds('B').has('sequence') && kinds('B').has('inverted'), `B: ${[...kinds('B')]}`);
+  assert.deepEqual([...kinds('C')], ['augmented']);
+  const form = 48, varied = (from, to) => phrases.filter((p) => p.phrase >= from && p.phrase < to && p.section === 'A' && p.theme !== 'statement').length;
+  assert.ok(varied(form, 2 * form) > varied(0, form), 'the second form varies the theme more than the first');
+  assert.ok(phrases.some((p) => p.theme === 'varied'), 'the theme comes back changed');
+});
+
+test('themes: your own theme, setMood, and a theme made for styles without one', () => {
+  const theme = { head: [[0, 0], [4, 2], [8, 4]], tail: [[0, 3], [4, 1], [8, 0]] };
+  const { phrases } = themeRun({ place: 'harbour', theme, drift: 0 }, 120);
+  assert.deepEqual(phrases[0].degrees.slice(0, 2), [0, 2]);
+  const made = themeRun({ place: 'chapel', theme: true }, 120).phrases;
+  assert.ok(made[0].theme === 'statement' && made[0].played, 'cathedral gets a theme made from its name');
+  const a = themeRun({ place: 'harbour' }, 60).hush;
+  a.setMood({ theme: true }); advance(a.context, a, 2);
+  assert.equal(a.state.target.theme, true);
+  assert.throws(() => a.setMood({ theme: 'yes' }), /theme must be/);
+});
+
+test('arcs: the mood rises and falls slowly on its own, on top of intensity, and is off by default', () => {
+  assert.equal(themeRun({}, 300).arcs.length, 0);
+  const { arcs, hush } = themeRun({ place: 'harbour', arc: 1 }, 1800);
+  assert.deepEqual(arcs.slice(0, 5).map((a) => a.stage), ['calm', 'building', 'peak', 'release', 'calm']);
+  for (const a of arcs) if (a.seconds) assert.ok(a.seconds >= 30 && a.seconds <= 240, 'stages last minutes, not seconds');
+  assert.ok(arcs.some((a) => a.stage === 'building' && a.level >= 0.4));
+  // the intensity follows: sample it through a building stage
+  const ctx = new MockAudioContext();
+  const h = create({ seed: 4, context: ctx, autoUpdate: false, samples: false, arc: 1 });
+  h.start();
+  let peak = 0, steps = 0, last = 0, jumps = 0;
+  for (let s = 0; s < 1200; s++) { advance(ctx, h, 1); const v = h.intensity; peak = Math.max(peak, v); if (Math.abs(v - last) > 0.05) jumps++; last = v; steps++; }
+  assert.ok(peak > 0.35, `intensity rose to ${peak.toFixed(2)}`);
+  assert.equal(jumps, 0, 'and never jumps');
+  assert.equal(h.state.target.arc, 1);
+  hush.setMood({ arc: 0 }); advance(hush.context, hush, 30);
+  assert.equal(hush.state.arc.stage, 'off');
+});
+
+test('themes and arcs never change the notes when off', () => {
+  const plain = run(42).log;
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 42, context: ctx, autoUpdate: false, samples: false, theme: false, arc: 0 });
+  const log = [];
+  for (const ev of ['bell', 'chord', 'drone', 'change', 'key']) hush.on(ev, (d) => log.push([ev, +d.time.toFixed(3), d.note ?? d.notes ?? d.description ?? d.to]));
+  hush.start(); advance(ctx, hush, 120);
+  assert.deepEqual(log, plain);
+});
+
+test('simple mode plays its style themes in slow arcs', async () => {
+  const { SOUNDS } = await import('../dist/hush.mjs');
+  assert.ok(Object.values(SOUNDS).every((s) => s.theme === true && s.arc > 0));
 });

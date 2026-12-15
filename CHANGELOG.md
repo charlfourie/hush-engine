@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Simple mode, and colour harmony.
+Simple mode, colour harmony, and themes in slow arcs.
 
 - **Colour harmony** (`harmony: 'colour'` on `create()`, a place or `setMood()`), after film and anime scoring:
   - **Progression banks**: the Royal Road (IV–V–iii–vi), the falling walk (IV–iii–ii–I), falling fifths (iii–vi–ii–V–I), ii–V–I, plagal and a floating ii–IV–V, written in major and played in the mode sounding. Each style has its own favourites. `PROGRESSIONS` lists them.
@@ -13,7 +13,11 @@ Simple mode, and colour harmony.
   - **A pedal that moves to the fifth** under the dominant and comes home with the tonic.
   - The `chord` event adds `name` (e.g. `'IVmaj9'`, `'♭VIadd9'`, `'vi7/3'`), `bass`, `colour`, `progression` and `sus`; `state` adds `chordName` and `harmony`.
   - Pentatonic places take chords from their parent major or minor scale; custom scales keep plain harmony.
-- **Simple mode's sounds play colour harmony**, and so do the playground's places, with a harmony switch to hear plain against colour.
+- **Themes** (`theme: true`, or your own `{ head, tail }`), after Joe Hisaishi's image albums: each style has a short theme in `THEMES` (or one made from its name). A sections open with it and vary it, B sections sequence and invert a fragment of it, C sections augment it, and it comes back more changed as each full form goes by. The `phrase` event adds `theme`.
+- **Arcs** (`arc`, 0–1): the mood rises and falls on its own in slow arcs (calm, building, peak, release, over minutes), on top of `setIntensity()`. An `arc` event, and `state.arc`.
+- Themes and arcs run on their own random streams; off (the default), every seed plays the notes it did before.
+- The classic build (`dist/hush.js`) now exports `HARMONIES`, `PROGRESSIONS` and `THEMES` too.
+- **Simple mode's sounds play colour harmony, their style's theme and arcs of 0.5.** The playground's places play colour harmony and themes, with a harmony switch to hear plain against colour.
 
 - **`simple()`**: the whole engine behind a few controls: `play()`, `stop()`, `toggle()`, `sound(name)`, `next()`, `mood(0–1)` (calm to lively) and `volume(0–1)`. `music.engine` is the full engine underneath.
 - **Six sounds in `SOUNDS`**: `piano`, `harp`, `glass`, `choir`, `crystal` and `deep`, each a ready-made place with its own instruments, key, tempo and room. Switching follows within a fraction of a second and glides there like any scene change.
