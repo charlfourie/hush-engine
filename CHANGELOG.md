@@ -2,12 +2,23 @@
 
 ## Unreleased
 
-Simple mode.
+Simple mode, and colour harmony.
+
+- **Colour harmony** (`harmony: 'colour'` on `create()`, a place or `setMood()`), after film and anime scoring:
+  - **Progression banks**: the Royal Road (IV–V–iii–vi), the falling walk (IV–iii–ii–I), falling fifths (iii–vi–ii–V–I), ii–V–I, plagal and a floating ii–IV–V, written in major and played in the mode sounding. Each style has its own favourites. `PROGRESSIONS` lists them.
+  - **Starts away from home**, on IV or ii, so the music floats before it lands.
+  - **Borrowed chords when the mood rises**: ♭VI–♭VII–I, the backdoor iv–♭VII7–I and IV–V7/vi–vi. The melody, arpeggio, loops and drone borrow their notes while they sound.
+  - **Open voicings** with added sixths, sevenths and ninths: a bass on the root, third or fifth, whichever moves least (about 1.5 semitones a chord, measured), and three upper voices that move as little as they can, never a minor ninth apart.
+  - **Suspensions that resolve**: a fourth or second in place of the third, resolving to it ten seconds in.
+  - **A pedal that moves to the fifth** under the dominant and comes home with the tonic.
+  - The `chord` event adds `name` (e.g. `'IVmaj9'`, `'♭VIadd9'`, `'vi7/3'`), `bass`, `colour`, `progression` and `sus`; `state` adds `chordName` and `harmony`.
+  - Pentatonic places take chords from their parent major or minor scale; custom scales keep plain harmony.
+- **Simple mode's sounds play colour harmony**, and so do the playground's places, with a harmony switch to hear plain against colour.
 
 - **`simple()`**: the whole engine behind a few controls: `play()`, `stop()`, `toggle()`, `sound(name)`, `next()`, `mood(0–1)` (calm to lively) and `volume(0–1)`. `music.engine` is the full engine underneath.
 - **Six sounds in `SOUNDS`**: `piano`, `harp`, `glass`, `choir`, `crystal` and `deep`, each a ready-made place with its own instruments, key, tempo and room. Switching follows within a fraction of a second and glides there like any scene change.
 - **The playground opens in a simple view**: play, the six sounds, one mood dial and volume. The "every control" button brings back the full playground.
-- Nothing else changes: `create()` plays exactly the notes 0.6.1 played.
+- Nothing else changes: `create()` (harmony `'plain'` by default) plays exactly the notes 0.6.1 played.
 
 ## 0.6.1 · 8 December 2026
 
