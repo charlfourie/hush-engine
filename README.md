@@ -25,7 +25,7 @@
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
   <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
   <a href="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml/badge.svg"></a>
-  <img alt="Version 0.7.0" src="https://img.shields.io/badge/version-0.7.0-30363f?style=flat-square">
+  <img alt="Version 0.8.0" src="https://img.shields.io/badge/version-0.8.0-30363f?style=flat-square">
 </p>
 
 ---
@@ -61,7 +61,7 @@ Hush Engine is distributed from GitHub, pinned to a release tag. The quickest wa
 
 ```html
 <script type="module">
-  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.7.0/src/hush.mjs';
+  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.8.0/src/hush.mjs';
 
   const hush = create({
     seed: 1234,
@@ -85,7 +85,7 @@ Other ways to get it, all from GitHub:
 - **In a bundled project** (Vite, webpack, TypeScript), add the GitHub repository as a dependency, pinned to the tag, then `import { create } from 'hush-engine'`. Your package manager fetches it from GitHub and builds it on install:
 
   ```sh
-  npm install github:charlfourie/hush-engine#v0.7.0
+  npm install github:charlfourie/hush-engine#v0.8.0
   ```
 
   TypeScript types come with it, so your editor autocompletes `create()`, `simple()`, places, moods, meters, harmony and every event, and flags a typo like `meter: 6` or `sound: 'kazoo'`. They are right for `import`, for `require()` (which returns `HushEngine` itself, no `.default`), for bundlers, and for the `HushEngine` global from a `<script>` tag:

@@ -64,14 +64,14 @@ From ambient production practice: movement over minutes, not seconds, a clean lo
 - [x] **Unfold**: layers that come in one at a time
 - [x] **A cleaner mix**: 80 Hz high-passes, a reverb free of low end, pre-delay in every room
 
-## 0.7: more expression (now)
+## 0.7: more expression
 
 - [ ] **More styles, and styles as plug-ins.** Layers and instruments become modules with a small interface, so people can add their own (a plucked string, granular textures from samples).
 - [x] **More harmonic colour.** Suspended chords that resolve, added sixths and ninths, a pedal that can move to the fifth: colour harmony, with progression banks from film and anime scores, borrowed chords as the mood rises, and open voicings with a smooth bass.
 - [x] **Themes, after Hisaishi's image albums.** Short themes for each style that the engine quotes, fragments, varies and recombines, and a mood that follows slow arcs (calm, building, release) instead of reacting at once.
 - [x] **Time signatures.** 3/4 and 5/4 alongside 4/4: `meter` on places, moods and `create()`, changing at the next phrase.
 
-## 0.8: tools
+## 0.8: tools (now)
 
 - [x] **WAV export.** `render()`, `renderWav()` and `toWav()`, and buttons in the playground, for trailers and for engines that can't run Web Audio.
 - [ ] **Stems.** The same render, one WAV per layer.
