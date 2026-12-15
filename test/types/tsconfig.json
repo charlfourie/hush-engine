@@ -1,0 +1,17 @@
+{
+  // Type-checks the fixtures here the way a project that installs hush-engine would.
+  // Run with `npm run test:types`. Nothing is emitted.
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2022",
+    "lib": ["es2022", "dom"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "types": [],
+    // global.ts has no imports, so it stays a script like a page's own <script>.
+    "moduleDetection": "legacy"
+  },
+  "files": ["esm.mts", "cjs.cts", "global.ts"]
+}

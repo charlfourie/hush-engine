@@ -19,6 +19,20 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
 
+  types:
+    name: Types (TypeScript, arethetypeswrong)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run test:types
+      - name: hush.d.ts is up to date with hush.d.mts
+        run: git diff --exit-code hush.d.ts || { echo "::error::Run 'node build.mjs' and commit hush.d.ts"; exit 1; }
+      - name: Types resolve in every module mode
+        run: npx --yes @arethetypeswrong/cli@0.18.6 --pack .
+
   browsers:
     name: Every style in Chromium, Firefox and WebKit
     runs-on: ubuntu-latest

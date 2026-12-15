@@ -1,0 +1,6 @@
+{
+  // The same fixture as a Vite or webpack project would see it.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "module": "esnext", "moduleResolution": "bundler" },
+  "files": ["esm.mts"]
+}
