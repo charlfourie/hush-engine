@@ -2176,9 +2176,132 @@ function simple(opts = {}) {
   return h;
 }
 
+/*
+ * Export: render the music offline, faster than real time, and save it as a WAV file, for trailers,
+ * videos, or as a fallback where Web Audio struggles. Same seed and options, same notes.
+ *
+ *   const wav = await renderWav({ seed: 7, seconds: 180, places: { p: { root: 'F', style: 'tape' } } });
+ *   const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+ */
+const RENDER_STEP = 0.25;
+
+/**
+ * Render `seconds` of music offline and resolve with an AudioBuffer. Takes every create() option, plus:
+ *   seconds     length (default 60, up to 3600)
+ *   sampleRate  default 44100
+ *   channels    1 or 2 (default 2)
+ *   fadeOut     seconds of fade at the end (default 4, or a quarter of a short render)
+ *   setup       (engine) => {}: called before the music starts, e.g. to setScene(), setMood() or setIntensity()
+ *   timeline    [[seconds, (engine) => {}], ...]: calls made at those times into the render, e.g. a place change
+ *   onProgress  (fraction) => {}: called about once a second of music
+ *   context     your own OfflineAudioContext (its length sets the length)
+ * Quality is 'high' unless you say otherwise, so the device doesn't change the sound. The recorded
+ * instruments for the starting style are loaded first; pass preload: [...] to load more.
+ */
+async function render(opts = {}) {
+  const { seconds: s0 = 60, sampleRate = 44100, channels = 2, fadeOut, setup, timeline = [], onProgress, preload, context, ...rest } = opts;
+  const OAC = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  if (!context && !OAC) throw new Error('Hush Engine: render() needs OfflineAudioContext (a browser), or pass your own as context.');
+  if (!context && !(Number.isFinite(+s0) && +s0 > 0)) throw new TypeError('Hush Engine: render() seconds must be a positive number.');
+  if (channels !== 1 && channels !== 2) throw new TypeError('Hush Engine: render() channels must be 1 or 2.');
+  if (!Array.isArray(timeline) || timeline.some((e) => !Array.isArray(e) || !Number.isFinite(+e[0]) || typeof e[1] !== 'function')) {
+    throw new TypeError('Hush Engine: render() timeline must be a list of [seconds, (engine) => {}].');
+  }
+  const ctx = context || new OAC(channels, Math.round(sampleRate * Math.min(+s0, 3600)), sampleRate);
+  if (typeof ctx.startRendering !== 'function') throw new TypeError('Hush Engine: render() context must be an OfflineAudioContext.');
+  const secs = ctx.length / ctx.sampleRate;
+  const canSuspend = typeof ctx.suspend === 'function';
+  const events = timeline.map(([at, fn]) => [+at, fn]).sort((a, b) => a[0] - b[0]);
+  if (!canSuspend && events.some(([at]) => at > 0)) throw new Error('Hush Engine: this browser can\'t pause an offline render, so render() timeline can only use time 0.');
+  const engine = create({ quality: 'high', ...rest, context: ctx, autoUpdate: false, worker: false, audioSession: false });
+  let failed = null;
+  try {
+    await engine.preload(preload);
+    if (setup) setup(engine);
+    while (events.length && events[0][0] <= 0) events.shift()[1](engine);
+    engine.start();
+    if (canSuspend) {
+      let lastReport = 0;
+      // A throw in a timeline call or onProgress mustn't leave the render paused for ever:
+      // keep it, carry on, and reject with it at the end.
+      const at = (t) => ctx.suspend(t).then(() => {
+        try {
+          if (failed) return;
+          while (events.length && events[0][0] <= t + 1e-9) events.shift()[1](engine);
+          engine.update();
+          if (onProgress && t - lastReport >= 1) { lastReport = t; onProgress(t / secs); }
+        } catch (e) { failed = { error: e }; } finally { ctx.resume(); }
+      });
+      const n = Math.ceil(secs / RENDER_STEP) - 1;
+      for (let i = 1; i <= n; i++) at(+(i * RENDER_STEP).toFixed(6));
+    } else engine.update(secs); // Firefox can't suspend an offline render: schedule it all up front
+    const buffer = await ctx.startRendering();
+    if (failed) throw failed.error;
+    const fade = Math.min(Math.max(0, fadeOut ?? Math.min(4, secs / 4)), secs);
+    fadeTail(buffer, fade);
+    if (onProgress) onProgress(1);
+    return buffer;
+  } finally {
+    engine.dispose();
+  }
+}
+
+// A cosine fade over the last `secs` of every channel.
+function fadeTail(buffer, secs) {
+  const len = Math.round(secs * buffer.sampleRate);
+  if (!len) return;
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c), from = d.length - len;
+    for (let i = Math.max(0, from); i < d.length; i++) d[i] *= 0.5 + 0.5 * Math.cos(Math.PI * (i - from) / len);
+  }
+}
+
+/**
+ * Encode an AudioBuffer (or { sampleRate, numberOfChannels, getChannelData }) as a WAV file.
+ * options.bits: 16 (default, with a little seeded dither), 24, or 32 (float). Returns an ArrayBuffer.
+ */
+function toWav(buffer, options = {}) {
+  const bits = options.bits ?? 16;
+  if (bits !== 16 && bits !== 24 && bits !== 32) throw new TypeError('Hush Engine: toWav() bits must be 16, 24 or 32.');
+  if (!buffer || typeof buffer.getChannelData !== 'function') throw new TypeError('Hush Engine: toWav() needs an AudioBuffer.');
+  const ch = buffer.numberOfChannels, sr = buffer.sampleRate, frames = buffer.length, bytes = bits / 8;
+  const data = Array.from({ length: ch }, (_, c) => buffer.getChannelData(c));
+  const size = frames * ch * bytes, out = new ArrayBuffer(44 + size), v = new DataView(out);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + size, true); str(8, 'WAVE');
+  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, bits === 32 ? 3 : 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * ch * bytes, true); v.setUint16(32, ch * bytes, true); v.setUint16(34, bits, true);
+  str(36, 'data'); v.setUint32(40, size, true);
+  const rnd = mulberry(0x5eed), dither = bits === 16 && options.dither !== false;
+  let o = 44;
+  for (let i = 0; i < frames; i++) {
+    for (let c = 0; c < ch; c++, o += bytes) {
+      let x = data[c][i];
+      if (!Number.isFinite(x)) x = 0;
+      if (bits === 32) { v.setFloat32(o, x, true); continue; }
+      x = x < -1 ? -1 : x > 1 ? 1 : x;
+      if (bits === 16) {
+        // triangular dither of one bit: hides the quantisation in the quiet tails of a reverb
+        const s = Math.round(x * 32767 + (dither ? rnd() - rnd() : 0));
+        v.setInt16(o, s < -32768 ? -32768 : s > 32767 ? 32767 : s, true);
+      } else {
+        const s = Math.round(x * 8388607);
+        v.setUint8(o, s & 0xff); v.setUint8(o + 1, (s >> 8) & 0xff); v.setUint8(o + 2, (s >> 16) & 0xff);
+      }
+    }
+  }
+  return out;
+}
+
+/** render(), then toWav(): resolves with the WAV file as an ArrayBuffer. options.bits as for toWav(). */
+async function renderWav(opts = {}) {
+  const { bits, dither, ...rest } = opts;
+  return toWav(await render(rest), { bits, dither });
+}
 
 
-const HushEngine = { create, simple, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, METERS, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+
+const HushEngine = { create, simple, render, renderWav, toWav, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, METERS, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
 if (typeof module !== 'undefined' && module.exports) module.exports = HushEngine;
 global.HushEngine = HushEngine;
 })(typeof window !== 'undefined' ? window : globalThis);

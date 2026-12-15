@@ -1,6 +1,6 @@
 // Renders every style offline in Chromium, Firefox and WebKit with the recorded instruments, and fails
 // if any style is silent, broken (NaN), clipping, out of balance with the others, or can't load its
-// instruments. Run with: node tools/check-browsers.mjs  (needs Playwright with Chromium, Firefox and WebKit)
+// instruments, and checks render() makes a WAV. Run with: node tools/check-browsers.mjs  (needs Playwright with Chromium, Firefox and WebKit)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -37,6 +37,10 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webk
     if (r.peakDb > -0.5) problems.push(`${style}: peaks at ${r.peakDb} dB`);
     for (const [inst, state] of Object.entries(r.samples)) if (state !== 'ready') problems.push(`${style}: ${inst} ${state}`);
   }
+  const ex = await page.evaluate(() => window.exportCheck());
+  if (ex.samples !== 6 * 44100 * 2) problems.push(`export: ${ex.samples} samples, expected ${6 * 44100 * 2}`);
+  if (ex.peak < 30) problems.push('export: silent');
+  if (ex.diff > 4) problems.push(`export: two renders differ by ${ex.diff}`);
   problems.push(...errors);
   console.log(`${name.padEnd(8)} ${problems.length ? 'FAIL' : 'ok'}  RMS ${Math.min(...levels)} … ${Math.max(...levels)} dB`);
   for (const p of problems) console.log(`  - ${p}`);

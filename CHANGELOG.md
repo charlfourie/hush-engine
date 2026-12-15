@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Export to audio.** `render(options)` renders any length of music (up to an hour) offline, faster than real time, and resolves with an `AudioBuffer`; `toWav(buffer, { bits })` encodes it as a 16-bit (dithered), 24-bit or 32-bit float WAV; `renderWav()` does both. Every `create()` option works, plus `seconds`, `sampleRate`, `channels`, `fadeOut` (4 s by default), `setup(engine)`, `timeline: [[seconds, fn]]` for changes at set times, `onProgress` and `preload`. The same seed and options give the same notes as live play, and the recorded instruments are loaded before the first note. In Chromium a minute renders in about eight seconds.
+- **The playground saves WAVs**: 1, 3 or 10 minutes of whatever you've set up, in either view, without stopping what's playing.
+- Both builds export `render`, `renderWav` and `toWav`, with types in `hush.d.ts`.
+
 ## 0.7.0 · 15 December 2026
 
 More expression, and a project of its own: simple mode, colour harmony, themes in slow arcs, time signatures and minified builds.

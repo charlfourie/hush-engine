@@ -17,6 +17,14 @@ window.renderStyle = async (style, secs = 30, quality = 'high', intensity = 0) =
   for (let i = from; i < L.length; i++) { const a = L[i], b = R[i]; if (!Number.isFinite(a) || !Number.isFinite(b)) bad++; sum += (a * a + b * b) / 2; peak = Math.max(peak, Math.abs(a), Math.abs(b)); }
   return { style, rmsDb: +(10 * Math.log10(sum / (L.length - from))).toFixed(1), peakDb: +(20 * Math.log10(peak)).toFixed(1), bad, samples };
 };
+// render() and toWav(): a short WAV, rendered twice, should be the same file and not silent.
+window.exportCheck = async () => {
+  const opts = { seed: 4, seconds: 6, samples: false, places: { p: { root: 'A', style: 'glass', density: 0.6 } } };
+  const a = new Int16Array(await HushEngine.renderWav(opts), 44), b = new Int16Array(await HushEngine.renderWav(opts), 44);
+  let peak = 0, diff = 0;
+  for (let i = 0; i < a.length; i++) { peak = Math.max(peak, Math.abs(a[i])); diff = Math.max(diff, Math.abs(a[i] - b[i])); }
+  return { samples: a.length, peak, diff };
+};
 // Starts the engine live for a few seconds and reports which clock it used.
 window.live = async () => {
   const hush = HushEngine.create({ samples: false });
