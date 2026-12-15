@@ -1,4 +1,4 @@
-/*! Hush Engine 0.6.1 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 0.7.0 · MIT · https://github.com/charlfourie/hush-engine */
 /*
  * Hush Engine: generative ambient music for the browser and games.
  *
@@ -29,7 +29,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.6.1';
+export const VERSION = '0.7.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
