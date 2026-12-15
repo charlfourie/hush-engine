@@ -70,6 +70,7 @@ const NOTE_INDEX = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#
  *   tempo    beats per minute; the echoes follow it       (default 50)
  *   style    the instruments, from STYLES                 (default 'glass')
  *   room     the reverb's space, from ROOMS               (default: the style's, or 'hall')
+ *   harmony  'plain' or 'colour', from HARMONIES          (default: create()'s, or 'plain')
  */
 const PRESETS = {
   hush: {
@@ -235,6 +236,70 @@ const STINGERS = {
   fail:     { deg: () => [4, 3, 1, 0], spacing: 2.5, level: 0.9, octave: -1 },
 };
 
+/*
+ * Harmony. 'plain' is the harmony every version up to 0.6 played: triads and sevenths stacked on a
+ * scale degree, home and back. 'colour' (0.7) plays it the way film and anime scores do:
+ *
+ *   progressions  chained from a bank of well-loved ones, each style with its own favourites, and the
+ *                 music starts away from home (on IV or ii) so it floats before it lands
+ *   colour        when the mood rises, a borrowed chord: ♭VI–♭VII–I, the backdoor iv–♭VII7–I, or
+ *                 IV–V7/vi–vi; the melody, arpeggio, loops and drone borrow its notes while it sounds
+ *   voicing       added sixths, sevenths and ninths in open voicings, the bass on the root or an
+ *                 inversion, whichever keeps it moving least, and the upper voices moving smoothly
+ *   suspensions   now and then a fourth (or a second) in place of the third, which resolves to it
+ *   pedal         the drone can move to the fifth under the dominant, and comes home with the tonic
+ *
+ * Diatonic progressions are written as degrees of the major scale (0 is I) and played in the mode
+ * sounding: in Aeolian, the Royal Road IV–V–iii–vi becomes ♭VI–♭VII–v–i. Colour progressions are
+ * [semitones above home, chord] for major-like and minor-like modes. Pentatonic places take their
+ * chords from the major or minor scale they come from; custom scales keep plain harmony.
+ */
+const HARMONIES = ['plain', 'colour'];
+const PROGRESSIONS = {
+  royal:    { name: 'Royal Road', degrees: [3, 4, 2, 5] },           // IV V iii vi
+  walk:     { name: 'falling walk', degrees: [3, 2, 1, 0] },         // IV iii ii I
+  fifths:   { name: 'falling fifths', degrees: [2, 5, 1, 4, 0] },    // iii vi ii V I
+  cadence:  { name: 'ii–V–I', degrees: [1, 4, 0] },
+  plagal:   { name: 'plagal', degrees: [3, 0] },                     // IV I
+  float:    { name: 'floating', degrees: [1, 3, 4] },                // ii IV V, left open
+  lift:     { name: '♭VI–♭VII–I', colour: { major: [[8, 'maj7'], [10, 'add9'], [0, 'maj9']], minor: [[8, 'maj7'], [10, 'add9'], [0, 'maj9']] } },
+  backdoor: { name: 'backdoor', colour: { major: [[5, 'm7'], [10, '7'], [0, 'maj9']], minor: [[5, 'm7'], [10, '7'], [0, 'm9']] } },
+  twoOfUs:  { name: 'Just the Two of Us', colour: { major: [[5, 'maj7'], [4, '7'], [9, 'm9']], minor: [[8, 'maj7'], [7, '7'], [0, 'm9']] } },
+};
+// Chords for colour progressions, as intervals over their root: third, fifth, seventh, ninth.
+const QUAL = {
+  maj7: { 3: 4, 5: 7, 7: 11, 9: 14 }, maj9: { 3: 4, 5: 7, 7: 11, 9: 14 }, add9: { 3: 4, 5: 7, 9: 14 },
+  7: { 3: 4, 5: 7, 7: 10, 9: 14 }, m7: { 3: 3, 5: 7, 7: 10, 9: 14 }, m9: { 3: 3, 5: 7, 7: 10, 9: 14 },
+};
+// Each style's favourite progressions (weights), its colour chords, and how often it suspends.
+const BANK_DEFAULT = { banks: { royal: 2, walk: 2, fifths: 2, cadence: 1, plagal: 1, float: 1 }, colour: { lift: 2, backdoor: 2, twoOfUs: 1 }, sus: 0.18 };
+const BANKS = {
+  felt:      { banks: { walk: 3, fifths: 2, royal: 2, cadence: 1, float: 1 }, colour: { twoOfUs: 2, backdoor: 2, lift: 1 }, sus: 0.18 },
+  tape:      { banks: { walk: 3, royal: 2, plagal: 1, float: 1 }, colour: { backdoor: 2, lift: 1 }, sus: 0.18 },
+  nocturne:  { banks: { fifths: 3, walk: 3, royal: 1, cadence: 1 }, colour: { twoOfUs: 3, backdoor: 2, lift: 1 }, sus: 0.21 },
+  airports:  { banks: { walk: 2, plagal: 2, float: 1 }, colour: { backdoor: 1, lift: 1 }, sus: 0.15 },
+  choir:     { banks: { plagal: 3, walk: 2, fifths: 2, float: 1 }, colour: { lift: 2, backdoor: 1 }, sus: 0.27 },
+  cathedral: { banks: { plagal: 3, walk: 2, fifths: 2, cadence: 1 }, colour: { lift: 2, backdoor: 1 }, sus: 0.27 },
+  deep:      { banks: { plagal: 2, walk: 2, float: 1 }, colour: { lift: 1, backdoor: 1 }, sus: 0.12 },
+  glass:     { banks: { royal: 3, walk: 2, float: 2, plagal: 1 }, colour: { lift: 3, twoOfUs: 1 }, sus: 0.18 },
+  crystal:   { banks: { royal: 3, float: 2, walk: 1, plagal: 1 }, colour: { lift: 3, twoOfUs: 1 }, sus: 0.21 },
+  vibes:     { banks: { royal: 2, fifths: 2, walk: 2, cadence: 1 }, colour: { twoOfUs: 2, lift: 2 }, sus: 0.15 },
+  harp:      { banks: { royal: 3, walk: 2, fifths: 1, float: 1 }, colour: { lift: 2, twoOfUs: 1 }, sus: 0.18 },
+};
+const ROMAN_NUM = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♯IV', 'V', '♭VI', 'VI', '♭VII', 'VII'];
+// Which mode of the major scale a seven-note scale is (0 Ionian, 1 Dorian … 5 Aeolian), or null.
+function parentOf(scale) {
+  const maj = SCALES.ionian;
+  for (let k = 0; k < 7; k++) if (maj.every((_, i) => pc(maj[(i + k) % 7] - maj[k]) === scale[i])) return k;
+  return null;
+}
+function harmonyOf(v, id) {
+  if (v == null) return null;
+  const h = v === 'color' ? 'colour' : v;
+  if (!HARMONIES.includes(h)) throw new TypeError(`Hush Engine: ${id} has unknown harmony "${v}". Use 'plain' or 'colour'.`);
+  return h;
+}
+
 // Echoes: 'beat' follows the tempo; 'free' runs long tape echoes that never line up with it.
 function echoesOf(v, id) {
   if (v == null) return null;
@@ -313,6 +378,7 @@ function definePlace(id, p) {
     breath: num(who, 'breath', p.breath ?? 0),
     width: num(who, 'width', p.width ?? 1, 0, 2),
     weather: num(who, 'weather', p.weather ?? 0.5),
+    harmony: harmonyOf(p.harmony, who),
   };
 }
 
@@ -417,6 +483,10 @@ function noiseBuffer(ctx, seconds, rnd) {
  *                so that no two are in a simple ratio
  *   unfold       seconds over which the layers come in when the music starts, drone first and melody
  *                later (default 0: everything fades in together over four seconds)
+ *   harmony      'plain' (default, the chords every version to 0.6 played) or 'colour': progressions
+ *                from each style's bank, borrowed chords when the mood rises, open voicings with
+ *                sixths, sevenths and ninths, suspensions that resolve and a pedal that moves to the
+ *                fifth. A place or setMood() can choose its own.
  */
 function create(opts = {}) {
   const seed = (opts.seed >>> 0) || 1;
@@ -425,6 +495,7 @@ function create(opts = {}) {
   if (!Object.keys(P).length) throw new TypeError('Hush Engine: give at least one place.');
   const SETTLE = opts.settle ?? 2.5, MIN_GAP = opts.minGap ?? 4, KEY_STEP = opts.keyStep ?? 3;
   const AUTO = opts.autoUpdate !== false;
+  const HARMONY = harmonyOf(opts.harmony, 'create()') ?? 'plain';
   // Quality: 'low' on devices that report very little memory or very few cores.
   const nav = globalThis.navigator || {};
   const QUALITY = opts.quality === 'low' || opts.quality === 'high' ? opts.quality
@@ -457,6 +528,10 @@ function create(opts = {}) {
   let nextT = 0, padNext = 0, lastPad = -99, droneRoot = 36 + H.root;
   // The composer: meter, phrases, motifs, a simple harmonic rhythm and a form (see compose()).
   let stepNo = 0, phraseNo = -1, plan = [], chordDeg = 0, homeNext = true;
+  // Colour harmony (0.7), on its own random stream: the progression under way, the last voicing,
+  // the notes a borrowed chord brings in (null under a chord in key), and whether the pedal is on the fifth.
+  const HR = mulberry(seed ^ 0x7f6e);
+  let prog = null, lastBass = 0, lastUpper = null, colourTones = null, pedal = 0, chordName = 'I', lastChordAt = 0, lastRoot = 0, lastSus = false, harmonyBegun = false;
   // Intensity: where it is now (eases per step) and where it's heading.
   let intensity = 0, intensityTarget = 0, intensityRamp = 2, quoteNext = null;
   // Ducking: the level the music dips to, and an optional dialogue signal that drives it.
@@ -522,6 +597,7 @@ function create(opts = {}) {
       echoes: o.echoes ?? p.echoes ?? STYLES[o.style ?? p.style].echoes,
       cycle: o.cycle ?? p.cycle, breath: o.breath ?? p.breath,
       width: o.width ?? p.width, weather: o.weather ?? p.weather,
+      harmony: o.harmony ?? p.harmony ?? HARMONY,
     };
   }
   function keyOf(s, o) { return JSON.stringify([s.place, (+s.tint || 0).toFixed(2), s.motion ? 1 : 0, o]); }
@@ -549,7 +625,9 @@ function create(opts = {}) {
     while (droneRoot - r > 6) r += 12;
     droneRoot = clamp(r, 33, 47);
   }
-  const droneNotes = () => tmpl.map((iv) => droneRoot + iv);
+  // the drone holds its voicing over the root, or sits on the fifth below while the pedal has moved
+  // there (colour harmony); under a borrowed chord its notes borrow too
+  const droneNotes = () => (pedal ? [-5, 2, 7] : tmpl).map((iv) => borrow(droneRoot + iv));
   function retune(t, tc) {
     droneNotes().forEach((m, i) => N.drones[i].forEach((o) => o.frequency.setTargetAtTime(mtof(m), t, tc)));
     N.eng.forEach((o, i) => o.frequency.setTargetAtTime(mtof(droneRoot + i * 12), t, tc));
@@ -854,6 +932,8 @@ function create(opts = {}) {
     H = { root: s.root, mode: s.mode, scale: s.scale, modeName: MODE_NAMES[s.mode] || (s.mode === T.mode ? T.modeName : 'custom scale') };
     fitRoot();
     if (!tmpl.every(inScale)) { const v = validTemplates(); tmpl = v[(R() * v.length) | 0]; }
+    // a progression in the old key is left behind; borrowed notes and the pedal go home
+    prog = null; colourTones = null; pedal = 0;
     retune(t, 4);
     // pad notes that no longer belong are released, not left to clash
     for (const v of padVoices) if (v.end > t && !inScale(v.note - H.root)) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.8); v.end = t + 4; }
@@ -914,6 +994,8 @@ function create(opts = {}) {
     return R() < 0.25 * (1 - intensity) ? 0 : away[(R() * away.length) | 0];
   }
   function pad(t) {
+    if (T.harmony === 'colour') { const cs = chordScale(); if (cs) return colourPad(t, cs); }
+    if (colourTones || pedal) { colourTones = null; pedal = 0; retune(t, 8); }
     lastPad = t;
     chordDeg = nextChordDegree();
     const sc = scaleNotes(52, 79);
@@ -934,9 +1016,160 @@ function create(opts = {}) {
     if (T.S.reverse && TR() < T.S.reverse) reverseSwell(t, notes[0] + 12);
   }
 
+  // ---------- colour harmony (0.7) ----------
+  // The seven-note scale chords are built from: the scale itself, or a pentatonic's parent. Null for
+  // custom scales, which keep plain harmony.
+  function chordScale() {
+    if (H.scale.length === 7) { const k = parentOf(H.scale); return k == null ? null : { scale: H.scale, k }; }
+    if (H.mode === 'majpenta') return { scale: SCALES.ionian, k: 0 };
+    if (H.mode === 'minpenta') return { scale: SCALES.aeolian, k: 5 };
+    return null;
+  }
+  // the scale degree a chord root sits on (or just below), for the melody's questions and the arpeggio
+  const degreeOf = (semi) => { let d = 0; H.scale.forEach((x, i) => { if (x <= semi) d = i; }); return d; };
+  // a chord in key: thirds stacked on mode degree d, with the sixth, fourth and second it could add
+  function diatonic(cs, d) {
+    const S = cs.scale, at = (n) => S[(d + n) % 7] + 12 * Math.floor((d + n) / 7) - S[d];
+    return { root: S[d], iv: { 3: at(2), 5: at(4), 7: at(6), 9: at(8), 6: at(5), 4: at(3), 2: at(1) }, colour: false };
+  }
+  // a chord from a colour progression: [semitones above home, chord]; colour if it leaves the key
+  function borrowed([semi, q], cs) {
+    const iv = { ...QUAL[q] };
+    const colour = ![0, iv[3], iv[5], iv[7]].filter((x) => x != null).every((x) => cs.scale.includes(pc(semi + x)));
+    return { root: semi, iv, colour };
+  }
+  // Under a borrowed chord, a note a semitone from one of its new notes moves onto it, so the melody,
+  // arpeggio, loops and drone take on the chord's colour instead of rubbing against it.
+  function borrow(m) {
+    if (!colourTones || colourTones.has(pc(m))) return m;
+    for (const d of [-1, 1]) if (colourTones.has(pc(m + d)) && !inScale(m + d - H.root)) return m + d;
+    return m;
+  }
+  const pickW = (w) => {
+    const ks = Object.keys(w);
+    let r = HR() * ks.reduce((a, k) => a + w[k], 0);
+    for (const k of ks) if ((r -= w[k]) < 0) return k;
+    return ks[ks.length - 1];
+  };
+  function startProg(cs, colour, offTonic) {
+    const B = BANKS[T.style] || BANK_DEFAULT, minor = H.scale.includes(3) && !H.scale.includes(4);
+    const name = pickW(colour ? B.colour : B.banks), P_ = PROGRESSIONS[name];
+    const chords = P_.colour ? P_.colour[minor ? 'minor' : 'major'].map((c) => borrowed(c, cs))
+      : P_.degrees.map((p) => diatonic(cs, (((p - cs.k) % 7) + 7) % 7));
+    // starting away from home: begin at the progression's first chord that isn't the tonic
+    const i = offTonic ? Math.max(0, chords.findIndex((c) => c.root !== 0)) : 0;
+    return { name, chords, i };
+  }
+  function nextColourChord(cs) {
+    // the mood is rising: tension has gone up since the last chord, or is still on its way up
+    const rising = intensityTarget > lastChordAt + 0.1 || intensityTarget > intensity + 0.05;
+    lastChordAt = intensityTarget;
+    const home = () => { prog = null; return diatonic(cs, 0); };
+    if (!harmonyBegun) { harmonyBegun = true; homeNext = false; prog = startProg(cs, false, true); }
+    else if (homeNext) { homeNext = false; return home(); }
+    else if (!prog || prog.i >= prog.chords.length) {
+      prog = null;
+      const r = HR();
+      // after a progression, mostly come home (less often under tension); rest there now and then
+      if (lastRoot !== 0 && r < 0.5 - 0.3 * intensity) return home();
+      if (lastRoot === 0 && r < 0.2 * (1 - intensity)) return home();
+      const colour = HR() < 0.1 + (rising ? 0.5 : 0) + 0.3 * intensity;
+      prog = startProg(cs, colour, lastRoot === 0);
+    }
+    return prog.chords[prog.i++];
+  }
+  // Open voicing: a bass note, then three upper voices at least a minor third and at most an octave
+  // apart, never a semitone (or minor ninth) against each other or the bass, chosen to move as little
+  // as possible from the last chord.
+  function voiceUppers(bass, pcs, lo, hi) {
+    const spots = pcs.map((p) => { const a = []; for (let m = lo; m <= hi; m++) if (pc(m) === p) a.push(m); return a; });
+    let best = null;
+    const tryV = (ns) => {
+      const v = ns.slice().sort((a, b) => a - b), all = [bass, ...v];
+      for (let i = 1; i < v.length; i++) if (v[i] - v[i - 1] < 3 || v[i] - v[i - 1] > 12) return;
+      if (v[0] - bass > 19) return;
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (pc(all[j] - all[i]) === 1) return;
+      const s = (lastUpper ? v.reduce((a, n, i) => a + Math.abs(n - lastUpper[i]), 0) : Math.abs(v[1] - (lo + hi) / 2)) + Math.max(0, v[2] - hi + 2) * 2 + HR() * 2;
+      if (!best || s < best.s) best = { v, s };
+    };
+    for (const a of spots[0]) for (const b of spots[1]) for (const c of spots[2]) tryV([a, b, c]);
+    return best && best.v;
+  }
+  function colourPad(t, cs) {
+    lastPad = t;
+    const ch = nextColourChord(cs), B = BANKS[T.style] || BANK_DEFAULT, kind = T.S.pad, iv = ch.iv;
+    chordDeg = degreeOf(ch.root);
+    const rootPc = pc(H.root + ch.root), landing = ch.root === 0 && !prog;
+    // which tones sound over the bass: sevenths and ninths, sixths and ninths, or a plain triad
+    const ok9 = iv[9] != null && pc(iv[9]) === 2;
+    const ok7 = iv[7] != null && !(ch.root === 0 && iv[3] === 4 && iv[7] === 10); // no dominant seventh on home
+    const choices = [];
+    if (ok7 && ok9) choices.push([['3', '7', '9'], 3]);
+    if (ok9) choices.push([['3', '5', '9'], 2]);
+    if (iv[6] === 9 && ok9) choices.push([['3', '6', '9'], 1.5]);
+    if (ok7) choices.push([['3', '5', '7'], 1.5]);
+    choices.push([['3', '5', '8'], 0.5]);
+    let ups = choices[+pickW(Object.fromEntries(choices.map((c, i) => [i, c[1]])))][0].slice();
+    // a suspension: the fourth (or the second) in place of the third, resolving to it
+    let sus = null;
+    const susRoll = HR();
+    if (!lastSus && susRoll < B.sus * (1 - 0.4 * intensity)) {
+      const s4 = ch.colour ? 5 : iv[4], s2 = ch.colour ? 2 : iv[2];
+      if (s4 === 5) sus = { key: '4', iv: 5 };
+      else if (s2 === 2 && !ups.includes('9')) sus = { key: '2', iv: 2 };
+    }
+    // the bass: the root, or the third or fifth if that moves less; the root when landing home
+    const dark = kind === 'dark', [bLo, bHi] = dark ? [36, 47] : [43, 55], [uLo, uHi] = dark ? [48, 72] : [55, 81];
+    const kinds = landing ? ['root'] : sus ? ['root', '5'] : ['root', '3', '5'];
+    let bass = null;
+    for (const k of kinds) {
+      const off = k === 'root' ? 0 : iv[k];
+      for (let m = bLo; m <= bHi; m++) if (pc(m - rootPc - off) === 0) {
+        const s = Math.abs(m - (lastBass || (bLo + bHi) / 2)) + (k === 'root' ? 0 : k === '3' ? 2.5 : 3.5) + HR() * 1.5;
+        if (!bass || s < bass.s) bass = { m, s, k };
+      }
+    }
+    if (bass.k !== 'root') ups = ups.map((k) => (k === bass.k ? '8' : k));
+    if (sus) ups = ups.map((k) => (k === '3' ? sus.key : k));
+    const ivOf = (k) => (k === '8' ? 0 : k === sus?.key ? sus.iv : iv[k]);
+    let v = voiceUppers(bass.m, ups.map((k) => pc(rootPc + ivOf(k))), Math.max(uLo, bass.m + 5), uHi);
+    if (!v) { ups = sus ? [sus.key, '5', '8'] : ['3', '5', '8']; v = voiceUppers(bass.m, ups.map((k) => pc(rootPc + ivOf(k))), Math.max(uLo, bass.m + 5), uHi + 4); }
+    if (!v) { sus = null; ups = ['3', '5', '8']; v = ups.map((k) => { let m = bass.m + 12; while (pc(m) !== pc(rootPc + ivOf(k))) m++; return m; }).sort((a, b) => a - b); }
+    const notes = [bass.m, ...v];
+    lastBass = bass.m; lastUpper = v;
+    const susNote = sus ? v.find((m) => pc(m) === pc(rootPc + sus.iv)) : null, resNote = sus ? susNote + iv[3] - sus.iv : null;
+    // sound it: a slight strum, the suspension fading into its resolution ten seconds in
+    const dur = 30, lvl = 0.05;
+    for (let k = padVoices.length - 1; k >= 0; k--) if (padVoices[k].end < t) padVoices.splice(k, 1);
+    notes.forEach((m, k) => (m === susNote ? padVoice(t + k * 0.035, m, 14, lvl, kind, { attack: 8, release: 3 }) : padVoice(t + k * 0.035, m, dur, lvl, kind)));
+    if (sus) padVoice(t + 10, resNote, 20, lvl, kind, { attack: 3, release: 10 });
+    // borrowed notes, and the pedal: up to the fifth under the dominant, home with the tonic
+    const wasColour = colourTones, wasPedal = pedal;
+    colourTones = ch.colour ? new Set([0, iv[3], iv[5], iv[7], iv[9]].filter((x) => x != null).map((x) => pc(rootPc + x))) : null;
+    if (ch.root === 0) pedal = 0;
+    else if (!ch.colour && ch.root === 7 && HR() < 0.6) pedal = 1;
+    if (pedal !== wasPedal || colourTones || wasColour) retune(t, 8);
+    // its name, as a Roman numeral over home
+    let name = ROMAN_NUM[ch.root];
+    if (iv[3] === 3) name = name.toLowerCase();
+    if (ups.includes('7')) name += (iv[7] === 11 ? 'maj' : '') + (ups.includes('9') ? '9' : '7');
+    else if (ups.includes('6') && ups.includes('9')) name += '6/9';
+    else if (ups.includes('9')) name += 'add9';
+    if (sus) name += 'sus' + sus.key;
+    if (bass.k === '3') name += '/3'; else if (bass.k === '5') name += '/5';
+    chordName = name; lastRoot = ch.root; lastSus = !!sus;
+    emit('chord', {
+      time: t, notes, duration: dur, degree: chordDeg, name, bass: bass.m, colour: ch.colour,
+      progression: prog ? PROGRESSIONS[prog.name].name : null,
+      ...(sus ? { sus: { note: susNote, resolves: resNote, at: t + 10 } } : {}),
+    });
+    if (T.S.reverse && TR() < T.S.reverse) reverseSwell(t, notes[0] + 12);
+  }
+
   // ---------- instruments ----------
   // A pad voice: an 8 s swell, held, then a 10 s release. The kind sets the timbre.
-  function padVoice(t, m, dur, v, kind) {
+  function padVoice(t, m, dur, v, kind, env) {
+    const att = env ? env.attack : 8, rel = env ? env.release : 10;
     const g = ctx.createGain(), p = ctx.createStereoPanner(), f = ctx.createBiquadFilter(), oscs = [];
     const osc = (type, freq, det, lvl, dest) => {
       const o = ctx.createOscillator(), og = ctx.createGain();
@@ -951,8 +1184,8 @@ function create(opts = {}) {
       p.pan.value = pan;
       const lvl = v * PLAY[name].level * 1.4;
       playSample(rec, name, t, m, lvl, f, dur, (gp) => {
-        gp.setValueAtTime(0, t); gp.linearRampToValueAtTime(lvl, t + 8);
-        gp.setValueAtTime(lvl, t + dur - 10); gp.linearRampToValueAtTime(0, t + dur);
+        gp.setValueAtTime(0, t); gp.linearRampToValueAtTime(lvl, t + att);
+        gp.setValueAtTime(lvl, t + dur - rel); gp.linearRampToValueAtTime(0, t + dur);
       });
       g.gain.value = 1; f.connect(g); g.connect(p); p.connect(N.padBus);
       padVoices.push({ note: m, g, end: t + dur });
@@ -991,8 +1224,8 @@ function create(opts = {}) {
       osc('sawtooth', hz, -7, 1, f); osc('triangle', hz, 7, 1, f);
     }
     p.pan.value = pan;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 8);
-    g.gain.setValueAtTime(v, t + dur - 10); g.gain.linearRampToValueAtTime(0, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att);
+    g.gain.setValueAtTime(v, t + dur - rel); g.gain.linearRampToValueAtTime(0, t + dur);
     f.connect(g); g.connect(p); p.connect(N.padBus);
     oscs.forEach((o) => { o.start(t); o.stop(t + dur + 0.1); });
     oscs[0].onended = () => p.disconnect();
@@ -1067,7 +1300,7 @@ function create(opts = {}) {
   function arp(t) {
     const S = T.S;
     if (!arpAmount() || !mix.pulse) return;
-    const k = stepNo % ARP.length, deg = chordDeg + ARP[k], m = degreeToNote(deg) - 12;
+    const k = stepNo % ARP.length, deg = chordDeg + ARP[k], m = borrow(degreeToNote(deg) - 12);
     const accent = stepNo % 2 === 0 ? 1 : 0.6;
     const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.value = mtof(m); N.wow.connect(o.detune);
@@ -1096,7 +1329,7 @@ function create(opts = {}) {
   // speed), otherwise a soft sung tone that swells in and fades, like the voices on Music for Airports.
   function loopDegree(v) { const L = H.scale.length; return v.tone + v.oct * L; }
   function loopNote(t, v, i) {
-    const S = T.S, m = degreeToNote(loopDegree(v)) - 12, level = 0.03 * v.level;
+    const S = T.S, m = borrow(degreeToNote(loopDegree(v)) - 12), level = 0.03 * v.level;
     const slow = TR() < S.slow; // drawn every time, so the treatments never shift the loops' own choices
     for (let k = voices.length - 1; k >= 0; k--) if (voices[k].end <= t) voices.splice(k, 1);
     while (voices.length >= MAX_VOICES) { const old = voices.shift(); old.out.gain.cancelScheduledValues(t); old.out.gain.setTargetAtTime(0, t, 0.04); stolen++; }
@@ -1321,12 +1554,12 @@ function create(opts = {}) {
     const inPhrase = stepNo % PHRASE;
     if (inPhrase === 0) compose(t);
     // degrees become pitches only when played, so a phrase stays in key through a modulation
-    for (const p of plan) if (p.at === inPhrase) lead(t, degreeToNote(p.deg), p.level);
+    for (const p of plan) if (p.at === inPhrase) lead(t, borrow(degreeToNote(p.deg)), p.level);
     if (!resting) arp(t);
     // a stray note between phrases, on a beat, keeps sparse places from going silent (but not a rest)
     if (!plan.length && !resting && inPhrase % 2 === 0 && R() < T.density * 0.03) {
       const L = H.scale.length;
-      lead(t, degreeToNote(resolve((R() * L * 2) | 0, false)), 0.02 + R() * 0.015);
+      lead(t, borrow(degreeToNote(resolve((R() * L * 2) | 0, false))), 0.02 + R() * 0.015);
     }
     if (T.blips && stepNo % BAR === 4 && R() < 0.15) blip(t);
     stepNo++;
@@ -1550,7 +1783,7 @@ function create(opts = {}) {
     /** Shorthand for setScene({ place }). Keeps any setMood() overrides. */
     setPlace(place) { return api.setScene({ place }); },
     /**
-     * Steer the music directly, over the current place: { key, mode, bright, density, noise, space, tempo }.
+     * Steer the music directly, over the current place: { key, mode, bright, density, noise, space, tempo, harmony, … }.
      * Pass null for a field to hand it back to the place. Key and mode move one note at a time; tempo eases in.
      * options.settle (default 0.6 s) is how long it waits for more changes, e.g. while a slider is being dragged.
      */
@@ -1559,7 +1792,7 @@ function create(opts = {}) {
       const base = pending ? pending.o : over;
       const o = { ...base };
       for (const [k, v] of Object.entries(m || {})) {
-        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width or weather.`);
+        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather or harmony.`);
         if (v == null) { delete o[k]; continue; }
         if (k === 'key') o.key = rootOf(v, 'setMood key');
         else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
@@ -1567,6 +1800,7 @@ function create(opts = {}) {
         else if (k === 'room') o.room = roomOf(v, 'setMood');
         else if (k === 'echoes') o.echoes = echoesOf(v, 'setMood');
         else if (k === 'cycle') o.cycle = cycleOf(v, 'setMood');
+        else if (k === 'harmony') o.harmony = harmonyOf(v, 'setMood');
         else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
         else if (k === 'width') o.width = num('setMood', k, v, 0, 2);
         else o[k] = num('setMood', k, v);
@@ -1673,11 +1907,11 @@ function create(opts = {}) {
       return {
         key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
         samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather },
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony },
         resting, drifts, weather: +weatherV.toFixed(3), width: T.width, unfolding: !!ctx && ctx.currentTime < unfoldEnd,
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,
-        section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg,
+        section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg, chordName, harmony: T.harmony,
         quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
         intensity: +intensity.toFixed(3), duck: duckLevel,
       };
@@ -1729,12 +1963,12 @@ function create(opts = {}) {
  *   h.volume(0.4);
  */
 const SOUNDS = {
-  piano:   { name: 'Piano',   root: 'D', mode: 'dorian',  style: 'felt',    tempo: 54, bright: 0.45, density: 0.28, noise: 0.20 },
-  harp:    { name: 'Harp',    root: 'E', mode: 'dorian',  style: 'harp',    tempo: 54, bright: 0.50, density: 0.28, noise: 0.25 },
-  glass:   { name: 'Glass',   root: 'G', mode: 'lydian',  style: 'glass',   tempo: 50, bright: 0.55, density: 0.24, noise: 0.30 },
-  choir:   { name: 'Choir',   root: 'C', mode: 'ionian',  style: 'choir',   tempo: 44, bright: 0.40, density: 0.20, noise: 0.30 },
-  crystal: { name: 'Crystal', root: 'A', mode: 'lydian',  style: 'crystal', tempo: 42, bright: 0.60, density: 0.18, noise: 0.35 },
-  deep:    { name: 'Deep',    root: 'E', mode: 'aeolian', style: 'deep',    tempo: 40, bright: 0.30, density: 0.20, noise: 0.45 },
+  piano:   { name: 'Piano',   root: 'D', mode: 'dorian',  style: 'felt',    tempo: 54, bright: 0.45, density: 0.28, noise: 0.20, harmony: 'colour' },
+  harp:    { name: 'Harp',    root: 'E', mode: 'dorian',  style: 'harp',    tempo: 54, bright: 0.50, density: 0.28, noise: 0.25, harmony: 'colour' },
+  glass:   { name: 'Glass',   root: 'G', mode: 'lydian',  style: 'glass',   tempo: 50, bright: 0.55, density: 0.24, noise: 0.30, harmony: 'colour' },
+  choir:   { name: 'Choir',   root: 'C', mode: 'ionian',  style: 'choir',   tempo: 44, bright: 0.40, density: 0.20, noise: 0.30, harmony: 'colour' },
+  crystal: { name: 'Crystal', root: 'A', mode: 'lydian',  style: 'crystal', tempo: 42, bright: 0.60, density: 0.18, noise: 0.35, harmony: 'colour' },
+  deep:    { name: 'Deep',    root: 'E', mode: 'aeolian', style: 'deep',    tempo: 40, bright: 0.30, density: 0.20, noise: 0.45, harmony: 'colour' },
 };
 
 function simple(opts = {}) {

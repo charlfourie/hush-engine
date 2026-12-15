@@ -176,6 +176,13 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <span class="label">mode · brightest to darkest</span>
       <div class="chips" id="modes" role="group" aria-label="Mode"></div>
     </div>
+    <div class="row">
+      <span class="label">harmony</span>
+      <div class="chips" id="harmonies" role="group" aria-label="Harmony">
+        <button class="chip" type="button" data-harmony="colour">colour · progressions, 7ths &amp; 9ths</button>
+        <button class="chip" type="button" data-harmony="plain">plain · as in 0.6</button>
+      </div>
+    </div>
 
     <div class="controls">
       <label class="slider"><span class="head"><span class="label">key · around the circle</span><span class="val" id="v-key"></span></span>
@@ -259,7 +266,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     <dl class="theory">
       <div><dt>scales &amp; keys</dt><dd>Every note comes from the current scale, built on a home note. Seven calm modes, from bright Lydian down to dark Aeolian, plus two pentatonics, or your own scale.</dd></div>
       <div><dt>key changes</dt><dd>The engine finds the shortest route around the circle of fifths and along the ladder of modes, so <strong>each step changes one note</strong>. Pad notes that stop fitting fade out instead of clashing, and the arrival is confirmed with the home chord.</dd></div>
-      <div><dt>chords &amp; harmony</dt><dd>Pad chords are stacked thirds on a scale degree. Home (the tonic) is where the music rests; the subdominant, relative and dominant lead away, and mostly return.</dd></div>
+      <div><dt>chords &amp; harmony</dt><dd>In <strong>colour</strong> harmony, chords follow progressions loved in film and anime scores: the Royal Road (IV–V–iii–vi), falling walks and fifths, ii–V–I, each style with its favourites. The music starts away from home, so it floats before it lands. Chords add sixths, sevenths and ninths in open voicings, with the bass on the root or an inversion, whichever moves least. Now and then a fourth stands in for the third and resolves to it, and the drone moves to the fifth under the dominant. When the mood rises, a borrowed chord (♭VI–♭VII–I, the backdoor iv–♭VII7–I, or IV–V7/vi–vi) lifts it, and the melody borrows its notes. <strong>Plain</strong> harmony is the 0.6 sound: stacked thirds on home, the subdominant, relative and dominant.</dd></div>
       <div><dt>melody</dt><dd>Bells play short motifs of three to five notes: mostly steps, sometimes a leap, rising and then falling back. The drone holds the home note underneath.</dd></div>
       <div><dt>rhythm &amp; meter</dt><dd>Bars of four beats, phrases of two bars. Notes sit on the beat grid, and tempo eases in a few percent per beat. The echoes are timed to the beat, and cross-fade when it changes.</dd></div>
       <div><dt>tension &amp; resolution</dt><dd>Phrases come in pairs. A question ends on a tone of the current chord, often away from home; the answer comes home to the tonic chord.</dd></div>
@@ -315,7 +322,8 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   const NAMES = H.NOTE_NAMES;
   const MODES = [['lydian', 'Lydian'], ['ionian', 'major'], ['mixolydian', 'Mixolydian'], ['dorian', 'Dorian'], ['aeolian', 'Aeolian'], ['majpenta', 'major penta'], ['minpenta', 'minor penta']];
   // every place in the playground gets a theme made from its name
-  const PLACES = Object.fromEntries(Object.entries(H.PRESETS.hush).map(([k, v]) => [k, { ...v, motif: true }]));
+  // and plays colour harmony, as simple mode's sounds do
+  const PLACES = Object.fromEntries(Object.entries(H.PRESETS.hush).map(([k, v]) => [k, { ...v, motif: true, harmony: 'colour' }]));
   const ROMAN = ['home', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
   const STYLE_LABELS = { glass: 'glass', felt: 'felt piano', tape: 'tape', choir: 'choir', chime: 'gamelan', deep: 'deep', pulse: 'pulse', kalimba: 'kalimba', harp: 'harp', vibes: 'vibraphone', cathedral: 'cathedral', crystal: 'glass harp', nocturne: 'piano & hums', airports: 'airports' };
   const SAMPLED = (id) => !!(H.STYLES[id].leadSample || H.STYLES[id].padSample);
@@ -457,7 +465,11 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   $('echoes').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { toolkit.echoes = b.dataset.echoes; hush.setMood({ echoes: b.dataset.echoes || null }); toolkitPressed(); }));
   $('cycles').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { toolkit.cycle = +b.dataset.cycle; hush.setMood({ cycle: toolkit.cycle }); toolkitPressed(); }));
   // a place sets the toolkit back to its own character
+  function harmonyPressed(h) { $('harmonies').querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.harmony === h))); }
+  $('harmonies').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { hush.setMood({ harmony: b.dataset.harmony }); harmonyPressed(b.dataset.harmony); status(); }));
+  harmonyPressed(hush.places[ui.place]?.harmony || 'colour');
   function toolkitFor(p) {
+    harmonyPressed(p.harmony || 'plain');
     toolkit.echoes = ''; toolkit.cycle = p.cycle || 0; toolkitPressed();
     const lp = Math.round((p.loops ?? H.STYLES[p.style].loops) * 100); $('loops').value = lp; $('v-loops').textContent = lp + '%';
     $('breath').value = Math.round(p.breath * 100); $('v-breath').textContent = Math.round(p.breath * 100) + '%';
@@ -480,7 +492,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     $('r-tempo').textContent = s.tempo + ' bpm';
     $('r-section').textContent = hush.playing ? s.section : '–';
     $('r-bar').textContent = hush.playing ? s.bar : '–';
-    $('r-chord').textContent = hush.playing ? (ROMAN[s.chord] || s.chord) : '–';
+    $('r-chord').textContent = hush.playing ? (s.harmony === 'colour' ? s.chordName : ROMAN[s.chord] || s.chord) : '–';
     paintWheel();
   }
   setInterval(status, 300);

@@ -1,4 +1,4 @@
-// Type definitions for Hush Engine 0.6
+// Type definitions for Hush Engine 0.7
 
 export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
@@ -6,6 +6,9 @@ export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'p
 export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal' | 'nocturne' | 'airports';
 export type StingerName = 'discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail';
 export type RoomName = 'chamber' | 'hall' | 'cathedral' | 'cave' | 'space';
+/** 'plain': the chords every version to 0.6 played. 'colour': progressions, borrowed chords, open voicings with 6ths, 7ths and 9ths, suspensions and a moving pedal. */
+export type Harmony = 'plain' | 'colour';
+export type ProgressionName = 'royal' | 'walk' | 'fifths' | 'cadence' | 'plagal' | 'float' | 'lift' | 'backdoor' | 'twoOfUs';
 export type InstrumentName = 'piano' | 'kalimba' | 'vibes' | 'bowedvibes' | 'harp' | 'glasses' | 'organ' | 'chimes';
 
 /** A place: its key and character. Numbers are 0–1 unless noted. */
@@ -43,6 +46,8 @@ export interface Place {
   width?: number;
   /** How much the slow weather moves light, reverb and width, 0–1. Default 0.5. */
   weather?: number;
+  /** The harmony ('color' is accepted too). Default: create()'s harmony, or 'plain'. */
+  harmony?: Harmony | 'color';
 }
 
 export interface Scene {
@@ -71,6 +76,7 @@ export interface Mood {
   breath?: number | null;
   width?: number | null;
   weather?: number | null;
+  harmony?: Harmony | 'color' | null;
 }
 
 export interface Options {
@@ -109,6 +115,8 @@ export interface Options {
   loopLengths?: number[];
   /** Seconds over which the layers come in on the first start, drone first. Default 0. */
   unfold?: number;
+  /** 'plain' (default) or 'colour'; a place or setMood() can choose its own. */
+  harmony?: Harmony | 'color';
   samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
 }
 
@@ -120,7 +128,7 @@ export interface State {
   room: RoomName;
   /** Loading state of each sampled instrument asked for so far. */
   samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
-  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number };
+  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony };
   /** The melody is resting for this section. */
   resting: boolean;
   /** How many times the motifs have drifted. */
@@ -138,6 +146,9 @@ export interface State {
   bar: number;
   /** Scale degree of the current pad chord (0 is home). */
   chord: number;
+  /** The current chord as a Roman numeral over home, e.g. 'IVmaj9', '♭VIadd9', 'vi7/3' (colour harmony). */
+  chordName: string;
+  harmony: Harmony;
   quality: 'high' | 'low';
   /** What keeps time: a Web Worker, a page timer, or your own update() calls. */
   clock: 'worker' | 'timer' | 'manual';
@@ -156,7 +167,8 @@ export interface Events {
   swell: { time: number; note: number };
   weather: { time: number; value: number; amount: number };
   drift: { time: number; cycle: number; changed: { letter: string; how: 'note' | 'beat' | 'new' }[] };
-  chord: { time: number; notes: number[]; duration: number; degree: number };
+  /** With colour harmony: the chord's name, its bass, whether it is borrowed from outside the key, the progression it belongs to, and a suspension and the note it resolves to. */
+  chord: { time: number; notes: number[]; duration: number; degree: number; name?: string; bass?: number; colour?: boolean; progression?: string | null; sus?: { note: number; resolves: number; at: number } };
   bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
   room: { time: number; room: RoomName };
   load: { instrument: InstrumentName };
@@ -242,6 +254,8 @@ export const LAYERS: Layer[];
 export const NOTE_NAMES: string[];
 export const TEMPO_RANGE: [number, number];
 export const VERSION: string;
+export const HARMONIES: Harmony[];
+export const PROGRESSIONS: Record<ProgressionName, { name: string; degrees?: number[]; colour?: { major: [number, string][]; minor: [number, string][] } }>;
 
 export type SoundName = 'piano' | 'harp' | 'glass' | 'choir' | 'crystal' | 'deep';
 /** Simple mode's sounds: each a ready-made place with its own instruments, key, tempo and room. */
@@ -274,7 +288,7 @@ export interface Simple {
 export function simple(options?: Omit<Options, 'places' | 'place' | 'volume'> & { sound?: SoundName; mood?: number; volume?: number }): Simple;
 
 declare const HushEngine: {
-  create: typeof create; simple: typeof simple; SOUNDS: typeof SOUNDS; definePlace: typeof definePlace; modulationPath: typeof modulationPath; longestRepeat: typeof longestRepeat;
+  create: typeof create; simple: typeof simple; SOUNDS: typeof SOUNDS; HARMONIES: typeof HARMONIES; PROGRESSIONS: typeof PROGRESSIONS; definePlace: typeof definePlace; modulationPath: typeof modulationPath; longestRepeat: typeof longestRepeat;
   PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; ROOMS: typeof ROOMS; STINGERS: typeof STINGERS; DEFAULT_SAMPLES: string; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
 };
 export default HushEngine;

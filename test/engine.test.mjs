@@ -883,3 +883,154 @@ test('simple mode is in both builds', () => {
   assert.equal(typeof cjs.simple, 'function');
   assert.deepEqual(Object.keys(cjs.SOUNDS), ['piano', 'harp', 'glass', 'choir', 'crystal', 'deep']);
 });
+
+// ---------- 0.7: colour harmony ----------
+const pcOf = (m) => ((m % 12) + 12) % 12;
+function colourRun(o = {}, seconds = 600, mid) {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: o.seed ?? 11, context: ctx, autoUpdate: false, samples: false, harmony: 'colour', ...o });
+  const chords = [], bells = [], drones = [];
+  hush.on('chord', (d) => chords.push(d));
+  hush.on('bell', (d) => bells.push(d));
+  hush.on('drone', (d) => drones.push(d));
+  hush.start();
+  if (mid) { advance(ctx, hush, seconds / 2); mid(hush); advance(ctx, hush, seconds / 2); } else advance(ctx, hush, seconds);
+  return { hush, chords, bells, drones };
+}
+
+test('harmony: plain by default, colour by option, place or mood, and checked', () => {
+  const ctx = new MockAudioContext();
+  const a = create({ seed: 1, context: ctx, autoUpdate: false, samples: false });
+  assert.equal(a.state.harmony, 'plain');
+  const b = create({ seed: 1, context: ctx, autoUpdate: false, samples: false, harmony: 'color' });
+  assert.equal(b.state.harmony, 'colour', "'color' is accepted too");
+  const c = create({ seed: 1, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'C', mode: 'ionian', harmony: 'colour' } } });
+  assert.equal(c.state.harmony, 'colour');
+  a.start(); a.setMood({ harmony: 'colour' }); advance(ctx, a, 2);
+  assert.equal(a.state.target.harmony, 'colour');
+  assert.throws(() => create({ context: ctx, harmony: 'jazz' }), /unknown harmony/);
+  assert.throws(() => definePlace('x', { harmony: 'loud' }), /unknown harmony/);
+  assert.throws(() => a.setMood({ harmony: 'x' }), /unknown harmony/);
+});
+
+test('colour harmony: progressions from the banks, starting away from home, deterministic', () => {
+  const { chords } = colourRun({ place: 'nocturne' });
+  assert.ok(chords.length >= 15, `chords: ${chords.length}`);
+  assert.notEqual(chords[0].degree, 0, 'the first chord is away from home');
+  assert.ok(chords[0].progression, 'and part of a progression');
+  assert.ok(chords.some((c) => c.degree === 0), 'it does come home');
+  assert.ok(new Set(chords.map((c) => c.progression).filter(Boolean)).size >= 2, 'several progressions');
+  assert.ok(chords.every((c) => typeof c.name === 'string' && c.name.length), 'every chord is named');
+  assert.ok(chords.some((c) => /7|9|6/.test(c.name)), 'sevenths, ninths or sixths are added');
+  assert.deepEqual(colourRun({ place: 'nocturne' }).chords.map((c) => c.notes), chords.map((c) => c.notes), 'same seed, same chords');
+});
+
+test('colour harmony: chords in key unless borrowed, in open voicing with a smooth bass', () => {
+  for (const place of ['harbour', 'dawn', 'deepsea', 'chapel', 'river', 'lagoon']) {
+    const { hush, chords } = colourRun({ place }, 900);
+    const p = hush.places[place];
+    let bassMove = 0, upperMove = 0;
+    chords.forEach((c, k) => {
+      assert.equal(c.notes.length, 4, `${place}: a bass and three upper voices`);
+      assert.equal(c.bass, c.notes[0]);
+      if (!c.colour) assert.ok(c.notes.every((m) => p.scale.includes(pcOf(m - p.root))), `${place} ${c.name} in key: ${c.notes}`);
+      for (let i = 2; i < 4; i++) assert.ok(c.notes[i] - c.notes[i - 1] >= 3 && c.notes[i] - c.notes[i - 1] <= 12, `${place} ${c.name} open: ${c.notes}`);
+      assert.ok(c.notes[1] - c.notes[0] >= 5, `${place}: room above the bass ${c.notes}`);
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.notEqual(pcOf(c.notes[j] - c.notes[i]), 1, `${place} ${c.name}: no minor ninths ${c.notes}`);
+      if (k) { bassMove += Math.abs(c.bass - chords[k - 1].bass); upperMove += c.notes.slice(1).reduce((a, n, i) => a + Math.abs(n - chords[k - 1].notes[i + 1]), 0) / 3; }
+    });
+    assert.ok(bassMove / (chords.length - 1) <= 4, `${place}: the bass moves little (${(bassMove / (chords.length - 1)).toFixed(1)} semitones a chord)`);
+    assert.ok(upperMove / (chords.length - 1) <= 4, `${place}: the upper voices move little`);
+    assert.ok(chords.some((c) => /\/[35]$/.test(c.name)), `${place}: some chords are inversions`);
+  }
+});
+
+test('colour harmony: suspensions resolve to the third, ten seconds in', () => {
+  const sus = [];
+  for (const seed of [1, 2, 3, 4]) sus.push(...colourRun({ seed, place: 'chapel' }, 900).chords.filter((c) => c.sus));
+  assert.ok(sus.length >= 3, `suspensions: ${sus.length}`);
+  for (const c of sus) {
+    assert.ok(c.notes.includes(c.sus.note), 'the suspended note is in the chord');
+    assert.ok([1, 2].includes(Math.abs(c.sus.note - c.sus.resolves)), `resolves by step: ${c.sus.note} → ${c.sus.resolves}`);
+    assert.ok(Math.abs(c.sus.at - c.time - 10) < 1e-6);
+    assert.match(c.name, /sus[24]/);
+    assert.ok([0, 2, 4, 5, 7, 9, 11].includes(pcOf(c.sus.resolves)), 'onto a note of C major');
+  }
+});
+
+test('colour harmony: borrowed chords come when the mood rises, and the melody borrows with them', () => {
+  const calm = [], rising = [];
+  for (const seed of [1, 2, 3]) {
+    calm.push(...colourRun({ seed, place: 'chapel' }, 1200).chords);
+    rising.push(...colourRun({ seed, place: 'chapel' }, 1200, (h) => h.setIntensity(0.9, { ramp: 30 })).chords);
+  }
+  const share = (cs) => cs.filter((c) => c.colour).length / cs.length;
+  assert.ok(share(rising) > share(calm) * 1.5 && share(rising) > 0.08, `more colour as the mood rises: ${share(calm).toFixed(2)} → ${share(rising).toFixed(2)}`);
+  assert.ok(rising.some((c) => /♭VI|♭VII|iv/.test(c.name) && c.colour), 'borrowed ♭VI, ♭VII or iv');
+  // every melody note is in C major, or a note of the borrowed chord sounding
+  const { chords, bells } = colourRun({ seed: 2, place: 'chapel' }, 1200, (h) => h.setIntensity(1, { ramp: 5 }));
+  const C = [0, 2, 4, 5, 7, 9, 11];
+  let borrowedNotes = 0;
+  for (const b of bells) {
+    const ch = chords.filter((c) => c.time <= b.time + 1e-9).pop();
+    if (C.includes(pcOf(b.note))) continue;
+    borrowedNotes++;
+    assert.ok(ch && ch.colour, `melody note ${b.note} out of key only under a borrowed chord (${ch && ch.name})`);
+  }
+  assert.ok(chords.some((c) => c.colour), 'colour chords played');
+  assert.ok(borrowedNotes > 0, 'and the melody took some of their notes');
+});
+
+test('colour harmony: the pedal moves to the fifth under the dominant, and home with the tonic', () => {
+  let moved = 0, home = 0;
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const { chords, drones, hush } = colourRun({ seed, place: 'chapel' }, 900);
+    for (const d of drones) {
+      const ch = chords.filter((c) => c.time <= d.time + 1e-9).pop();
+      if (!ch) continue;
+      const fifthBelow = d.notes[1] - d.notes[0] === 7 && pcOf(d.notes[0]) === 7; // G under C major
+      if (fifthBelow) moved++;
+      if (fifthBelow) assert.ok(!(ch.degree === 0 && !ch.progression), 'never on the fifth under a home landing');
+      if (ch.degree === 0 && !ch.progression) home++;
+    }
+    hush.dispose();
+  }
+  assert.ok(moved > 0, 'the pedal moved to the fifth');
+  assert.ok(home > 0);
+});
+
+test('colour harmony: pentatonic places borrow chords from their parent scale; custom scales stay plain', () => {
+  const { chords, bells, hush } = colourRun({ place: 'meadow' }, 600);
+  const A = [9, 11, 1, 2, 4, 6, 8]; // A major
+  for (const c of chords) if (!c.colour) assert.ok(c.notes.every((m) => A.includes(pcOf(m))), `${c.name} in A major: ${c.notes}`);
+  const p = hush.places.meadow;
+  for (const b of bells) {
+    const ch = chords.filter((c) => c.time <= b.time + 1e-9).pop();
+    assert.ok(p.scale.includes(pcOf(b.note - p.root)) || (ch && ch.colour), 'the melody stays pentatonic, but for borrowed notes');
+  }
+  const custom = colourRun({ places: { x: { root: 'C', mode: [0, 2, 3, 7, 8] } } }, 200).chords;
+  assert.ok(custom.length && custom.every((c) => c.name === undefined), 'a custom scale keeps plain harmony');
+});
+
+test('colour harmony never touches plain: the same seed plays the same notes with harmony plain', () => {
+  const plain = run(42).log;
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 42, context: ctx, autoUpdate: false, samples: false, harmony: 'plain' });
+  const log = [];
+  for (const ev of ['bell', 'chord', 'drone', 'change', 'key']) hush.on(ev, (d) => log.push([ev, +d.time.toFixed(3), d.note ?? d.notes ?? d.description ?? d.to]));
+  hush.start(); advance(ctx, hush, 120);
+  assert.deepEqual(log, plain);
+});
+
+test('simple mode plays colour harmony', async () => {
+  const { simple, SOUNDS } = await import('../dist/hush.mjs');
+  assert.ok(Object.values(SOUNDS).every((s) => s.harmony === 'colour'));
+  const ctx = new MockAudioContext();
+  const h = simple({ seed: 3, context: ctx, autoUpdate: false, samples: false });
+  const names = [];
+  h.engine.on('chord', (d) => names.push(d.name));
+  h.play(); advance(ctx, h.engine, 120);
+  assert.equal(h.engine.state.harmony, 'colour');
+  assert.ok(names.length && names.every(Boolean));
+  h.dispose();
+});

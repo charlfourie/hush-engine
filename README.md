@@ -44,7 +44,7 @@ It's small, dependency-free and built to live inside games: give it your audio c
 
 | | |
 |---|---|
-| 🎼 **Composed, not random** | Chords on scale degrees, motifs in question-and-answer phrases, bars and beats, and a rondo form. Tension builds and resolves home. |
+| 🎼 **Composed, not random** | Chord progressions from film and anime scores in open voicings with sixths, sevenths and ninths, motifs in question-and-answer phrases, bars and beats, and a rondo form. Tension builds and resolves home. |
 | 🔑 **Musical transitions** | The shortest one-note-at-a-time route between any two keys and modes. Tempo eases. Echoes cross-fade to the new beat. |
 | 🌫️ **Sound and space** | A slow seeded "weather" that moves light, reverb and stereo width together over minutes, layers that unfold one by one, mid-side width, and a mix kept clean: 80 Hz high-passes, a reverb free of low end, pre-delay in every room. |
 | ⏳ **Hours, not minutes** | Eno-style tape loops whose lengths never line up, motifs that drift after each full form, sections that rest, polymeter and free tape echoes. A built-in check measures how repetitive it gets over simulated hours. |
@@ -118,7 +118,7 @@ music.volume(0.4);                         // 0–1
 | `crystal` | Rubbed wine glasses, endless and soft |
 | `deep` | Low bells, a heavy drone and a lot of space |
 
-Each sound brings its own key, tempo and room, and switching glides there the way every change in Hush does. Options are `sound`, `mood` and `volume` to start with, and anything else is passed to [`create()`](#createoptions) (for example `seed`, `context` or `samples`). With no argument, `sound()`, `mood()` and `volume()` tell you the current value; `toggle()` plays or stops, and `music.engine` is the full engine underneath whenever you need more. The playground opens in this simple view, with a button to show every control.
+Each sound brings its own key, tempo and room, plays [colour harmony](#colour-harmony), and switching glides there the way every change in Hush does. Options are `sound`, `mood` and `volume` to start with, and anything else is passed to [`create()`](#createoptions) (for example `seed`, `context` or `samples`). With no argument, `sound()`, `mood()` and `volume()` tell you the current value; `toggle()` plays or stops, and `music.engine` is the full engine underneath whenever you need more. The playground opens in this simple view, with a button to show every control.
 
 ## Styles
 
@@ -223,12 +223,25 @@ From ambient production practice: slow movement over minutes, a clean low end, a
 
 **Compatibility:** each of these runs on its own random stream. With `drift: 0` and the new fields off, a seed gives exactly the notes 0.4 gave (a test checks it); with the default drift, the music is the same until the first full form has gone by, then it starts to move on.
 
+## Colour harmony
+
+`harmony: 'colour'` (on `create()`, a place, or `setMood()`) plays chords the way film and anime scores do. It is how simple mode and the playground sound. The default is `'plain'`, the harmony every version up to 0.6 played, so a saved seed keeps its notes.
+
+- **Progressions.** Chords are chained from a bank of well-loved progressions: the Royal Road (IV–V–iii–vi), the falling walk (IV–iii–ii–I), falling fifths (iii–vi–ii–V–I), ii–V–I, plagal IV–I and a floating ii–IV–V left open. Each style has its favourites: `nocturne` and `felt` lean on falling fifths and walks, `glass` and `crystal` on the Royal Road, `choir` and `cathedral` on plagal cadences. They are written in major and played in the mode sounding, so in Aeolian the Royal Road becomes ♭VI–♭VII–v–i.
+- **Starting away from home.** The music opens on IV or ii, not the tonic, so it floats before it lands.
+- **Colour chords when the mood rises.** As intensity (or simple mode's mood) goes up, a borrowed progression lifts it: ♭VI–♭VII–I, the backdoor iv–♭VII7–I, or IV–V7/vi–vi (the *Just the Two of Us* turn). In a minor key ♭VI–♭VII–I lands on a major I. While a borrowed chord sounds, the melody, arpeggio, loops and drone take its notes instead of rubbing against it.
+- **Voicing.** Added sixths, sevenths and ninths, in open voicings: a bass note, then three upper voices a third to an octave apart, never a minor ninth against each other. The bass takes the root, third or fifth, whichever moves least, and lands on the root when the music comes home; the upper voices move as little as they can.
+- **Suspensions.** Now and then a fourth (or a second) stands in for the third and resolves to it ten seconds in.
+- **A moving pedal.** Under the dominant the drone can move to the fifth, and it comes home with the tonic.
+
+Pentatonic places take their chords from the major or minor scale they come from; custom scales keep plain harmony. Colour harmony has its own random stream. The `chord` event says what is playing: `{ name: 'IVmaj9', bass, colour, progression: 'Royal Road', sus }`, and `state.chordName` holds the current chord. `PROGRESSIONS` lists the bank.
+
 ## The music theory inside
 
 | | |
 |---|---|
 | **Scales & keys** | Every note comes from the current scale, built on a home note: seven calm modes from bright Lydian to dark Aeolian, two pentatonics, or your own. |
-| **Chords & harmony** | Pad chords are stacked thirds on a scale degree. Home (the tonic) is where the music rests; the subdominant, relative and dominant lead away and mostly return. |
+| **Chords & harmony** | Pad chords are stacked thirds on a scale degree. Home (the tonic) is where the music rests; the subdominant, relative and dominant lead away and mostly return. [Colour harmony](#colour-harmony) chains progressions, borrows chords, adds sixths, sevenths and ninths, suspends and resolves. |
 | **Melody** | Motifs of three to five notes: mostly steps, sometimes a leap, rising then falling back. The drone holds the home note underneath, like a pedal. |
 | **Rhythm & meter** | Bars of four beats, phrases of two bars. Every note lands on the grid. |
 | **Tension & resolution** | Phrases come in pairs: a question ends on a tone of the current chord, often away from home; the answer comes home to the tonic chord. |
@@ -259,10 +272,11 @@ From ambient production practice: slow movement over minutes, a clean low end, a
 | `breath` | 0–1 | 0 | How often a whole section rests |
 | `width` | 0–2 | 1 | Stereo width: 0 mono, 2 very wide |
 | `weather` | 0–1 | 0.5 | How much the slow weather moves light, reverb and width |
+| `harmony` | `'plain'` or `'colour'` | `create()`'s (`'plain'`) | See [Colour harmony](#colour-harmony) |
 
 **The scene** is where the listener is right now: `{ place, tint, motion, near }`. `tint` (−1 to 1) darkens or brightens the place, `motion` brings in a low hum while something travels, `near` brings in faint beacons up close. A new scene must hold for 2.5 seconds before the music follows, so a camera panning across three borders produces one gentle change at the end.
 
-**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, breath, width, weather })` overrides the place, field by field. Pass `null` to hand a field back.
+**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, breath, width, weather, harmony })` overrides the place, field by field. Pass `null` to hand a field back.
 
 ## API
 
@@ -288,6 +302,7 @@ From ambient production practice: slow movement over minutes, a clean low end, a
 | `drift` | 0.3 | How much the motifs move on after each full form; 0 keeps them all session |
 | `loopLengths` | from the seed | 2–8 tape-loop lengths in seconds (1–120 each) |
 | `unfold` | 0 | Seconds over which the layers come in on the first start, drone first |
+| `harmony` | `'plain'` | `'colour'` for [colour harmony](#colour-harmony) in every place that doesn't choose its own |
 | `samples` | the free CDN | Where the recorded instruments live: a URL (host them yourself by copying `samples/`), `false` for synths only, or `{ baseUrl, fetch }` |
 
 ### Methods and properties
@@ -312,7 +327,7 @@ From ambient production practice: slow movement over minutes, a clean low end, a
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, chordName, harmony, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
@@ -333,7 +348,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `swell` | A reversed note swelling into a chord: `{ note }` |
 | `drift` | The motifs moved on: `{ cycle, changed: [{ letter, how }] }` |
 | `weather` | The weather took a step: `{ value, amount }` (value −1 to 1) |
-| `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home |
+| `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home. With colour harmony also `{ name, bass, colour, progression, sus? }`, `sus` being `{ note, resolves, at }` |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
 | `intensity` | Intensity arrived at its target: `{ intensity }` |
