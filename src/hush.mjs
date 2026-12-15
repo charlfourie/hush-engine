@@ -1714,4 +1714,68 @@ export function create(opts = {}) {
   return api;
 }
 
-export default { create, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+/*
+ * Simple mode: a handful of controls over the whole engine, for anyone who just wants
+ * ambient music on a page. Each sound is a ready-made place with its own instruments, key,
+ * tempo and room; switching glides there the way every change does.
+ *
+ *   const h = simple();
+ *   button.onclick = () => h.play();   // from a user gesture
+ *   h.sound('harp');                   // or h.next()
+ *   h.mood(0.6);                       // 0 calm … 1 lively
+ *   h.volume(0.4);
+ */
+export const SOUNDS = {
+  piano:   { name: 'Piano',   root: 'D', mode: 'dorian',  style: 'felt',    tempo: 54, bright: 0.45, density: 0.28, noise: 0.20 },
+  harp:    { name: 'Harp',    root: 'E', mode: 'dorian',  style: 'harp',    tempo: 54, bright: 0.50, density: 0.28, noise: 0.25 },
+  glass:   { name: 'Glass',   root: 'G', mode: 'lydian',  style: 'glass',   tempo: 50, bright: 0.55, density: 0.24, noise: 0.30 },
+  choir:   { name: 'Choir',   root: 'C', mode: 'ionian',  style: 'choir',   tempo: 44, bright: 0.40, density: 0.20, noise: 0.30 },
+  crystal: { name: 'Crystal', root: 'A', mode: 'lydian',  style: 'crystal', tempo: 42, bright: 0.60, density: 0.18, noise: 0.35 },
+  deep:    { name: 'Deep',    root: 'E', mode: 'aeolian', style: 'deep',    tempo: 40, bright: 0.30, density: 0.20, noise: 0.45 },
+};
+
+export function simple(opts = {}) {
+  const { sound: first = 'piano', mood: m0 = 0, volume: v0 = 0.5, ...rest } = opts;
+  const ids = Object.keys(SOUNDS);
+  const check = (id) => {
+    if (!SOUNDS[id]) throw new TypeError(`Hush Engine: unknown sound "${id}". Use one of ${ids.join(', ')}.`);
+    return id;
+  };
+  const places = Object.fromEntries(ids.map((id) => [id, { ...SOUNDS[id] }]));
+  // A sound is picked by hand, so follow it quickly instead of waiting for a camera to settle.
+  const engine = create({ settle: 0.25, minGap: 1, ...rest, places, place: check(first), volume: clamp(+v0 || 0, 0, 1) });
+  let current = first, level = clamp(+v0 || 0, 0, 1), feel = clamp(+m0 || 0, 0, 1);
+  engine.setIntensity(feel, { ramp: 0 });
+  // Fetch a sound's recorded instruments once audio is allowed; until then the engine builds nothing.
+  const load = () => { if (engine.playing) engine.preload(SOUNDS[current].style).catch(() => {}); };
+  const h = {
+    /** Start playing. Call from a user gesture (a click or a key press). */
+    play() { engine.start(); load(); return h; },
+    stop() { engine.stop(); return h; },
+    /** Play if stopped, stop if playing. Returns whether it is now playing. */
+    toggle() { if (engine.playing) h.stop(); else h.play(); return engine.playing; },
+    /** Switch to a sound, gliding there; with no argument, the current sound. */
+    sound(id) {
+      if (id === undefined) return current;
+      current = check(id);
+      engine.setPlace(id);
+      load();
+      return current;
+    },
+    /** The next sound in the list, round to the first again. */
+    next() { return h.sound(ids[(ids.indexOf(current) + 1) % ids.length]); },
+    /** 0 calm to 1 lively, easing there over a couple of seconds; with no argument, the current mood. */
+    mood(v) { if (v === undefined) return feel; feel = engine.setIntensity(v, { ramp: 2 }); return feel; },
+    /** 0–1; with no argument, the current volume. */
+    volume(v) { if (v === undefined) return level; level = clamp(+v || 0, 0, 1); engine.setVolume(level); return level; },
+    /** Every sound's id, in order. */
+    sounds: ids.slice(),
+    get playing() { return engine.playing; },
+    /** The full engine underneath, for anything simple mode leaves out. */
+    engine,
+    dispose() { engine.dispose(); },
+  };
+  return h;
+}
+
+export default { create, simple, SOUNDS, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };

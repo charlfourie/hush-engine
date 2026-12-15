@@ -31,7 +31,14 @@ code, pre { font-family: var(--mono); font-size: 0.875rem; }
 pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.125rem; overflow-x: auto; line-height: 1.55; margin: 0 0 0.75rem; }
 button { font: inherit; }
 .player { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem; display: grid; gap: 1.25rem; }
-.top { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1rem; }
+.top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; }
+.view { white-space: nowrap; }
+@media (max-width: 640px) { .top { grid-template-columns: auto 1fr; } .view { grid-column: 1 / -1; justify-self: start; } }
+/* Simple view: play, a sound, a mood and the volume. Everything else waits behind "every control". */
+.player.is-simple > :not(.top):not(.simple) { display: none; }
+.player:not(.is-simple) > .simple { display: none; }
+.simple { display: grid; gap: 1.25rem; }
+.simple .chip { font-size: 1rem; padding: 0.5rem 1.125rem; }
 .play { width: 3.5rem; height: 3.5rem; border-radius: 50%; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; display: grid; place-items: center; }
 .play:hover, .play[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .play svg { width: 1.25rem; height: 1.25rem; }
@@ -95,7 +102,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     <p><a href="learn.html">Learn how it works: eight short lessons you can play →</a></p>
   </header>
 
-  <section class="player" aria-label="Playground">
+  <section class="player is-simple" id="player" aria-label="Playground">
     <div class="top">
       <button class="play" id="play" type="button" aria-pressed="false" aria-label="Play">
         <svg id="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg>
@@ -104,6 +111,20 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
         <span class="label" id="status">press play · headphones help</span>
         <strong id="desc">D Dorian</strong>
       </div>
+      <button class="chip view" id="view" type="button" aria-controls="simple">every control</button>
+    </div>
+
+    <div class="simple" id="simple">
+      <div class="row">
+        <span class="label">sound</span>
+        <div class="chips" id="sounds" role="group" aria-label="Sound"></div>
+      </div>
+      <label class="slider big"><span class="head"><span class="label">mood</span><span class="val" id="v-s-mood">calm</span></span>
+        <input type="range" id="s-mood" min="0" max="100" value="0">
+        <span class="ends"><span>calm</span><span>lively</span></span></label>
+      <label class="slider"><span class="head"><span class="label">volume</span><span class="val" id="v-s-vol">50%</span></span>
+        <input type="range" id="s-vol" min="0" max="100" value="50">
+        <span class="ends"><span>quiet</span><span>full</span></span></label>
     </div>
 
     <div class="stage">
@@ -300,7 +321,9 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   const SAMPLED = (id) => !!(H.STYLES[id].leadSample || H.STYLES[id].padSample);
   let ui = { place: 'harbour', key: 2, mode: 'dorian', style: 'felt' };
 
-  const hush = H.create({ seed: 0xC0FFEE, places: PLACES, place: 'harbour', volume: 0.5, unfold: 30, samples: new URL('samples/', location.href).href });
+  // simple mode's sounds, as places of their own: 'sound:piano' and so on
+  const SOUND_PLACES = Object.fromEntries(Object.entries(H.SOUNDS).map(([k, v]) => ['sound:' + k, { ...v }]));
+  const hush = H.create({ seed: 0xC0FFEE, places: { ...PLACES, ...SOUND_PLACES }, place: 'sound:piano', settle: 0.5, minGap: 1, volume: 0.5, unfold: 30, samples: new URL('samples/', location.href).href });
 
   // ---------- circle of fifths ----------
   const wheel = $('wheel'), NS = 'http://www.w3.org/2000/svg';
@@ -493,7 +516,38 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     })();
   }
 
-  usePlace('harbour'); label('vol');
+  // ---------- simple view ----------
+  // The same engine as the full view, so switching views never changes what's playing.
+  const soundBox = $('sounds');
+  Object.entries(H.SOUNDS).forEach(([id, p]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.sound = id; b.textContent = p.name.toLowerCase();
+    b.addEventListener('click', () => { usePlace('sound:' + id); soundPressed(); });
+    soundBox.appendChild(b);
+  });
+  function soundPressed() { soundBox.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(ui.place === 'sound:' + b.dataset.sound))); }
+  const MOODS = [[0.15, 'calm'], [0.4, 'gentle'], [0.7, 'stirring'], [1.01, 'lively']];
+  function moodLabel(v) { $('v-s-mood').textContent = MOODS.find(([t]) => v / 100 < t)[1]; }
+  $('s-mood').addEventListener('input', (e) => {
+    const v = +e.target.value; moodLabel(v); hush.setIntensity(v / 100, { ramp: 2 });
+    $('intensity').value = v; $('v-intensity').textContent = v + '%';
+  });
+  $('intensity').addEventListener('input', (e) => { $('s-mood').value = e.target.value; moodLabel(+e.target.value); });
+  $('s-vol').addEventListener('input', (e) => { $('v-s-vol').textContent = e.target.value + '%'; $('vol').value = e.target.value; label('vol'); hush.setVolume(e.target.value / 100); });
+  $('vol').addEventListener('input', (e) => { $('s-vol').value = e.target.value; $('v-s-vol').textContent = e.target.value + '%'; });
+
+  const player = $('player'), viewBtn = $('view');
+  function setView(simpleView) {
+    player.classList.toggle('is-simple', simpleView);
+    viewBtn.textContent = simpleView ? 'every control' : 'simple view';
+    viewBtn.setAttribute('aria-expanded', String(!simpleView));
+    if (simpleView) soundPressed(); else pressed();
+    try { localStorage.setItem('hush-view', simpleView ? 'simple' : 'full'); } catch (e) { /* private mode */ }
+  }
+  viewBtn.addEventListener('click', () => setView(!player.classList.contains('is-simple')));
+  let startSimple = true;
+  try { startSimple = localStorage.getItem('hush-view') !== 'full'; } catch (e) { /* private mode */ }
+
+  usePlace(startSimple ? 'sound:piano' : 'harbour'); label('vol'); setView(startSimple);
 })();
   // the play row gets an edge once it's pinned to the top of a phone screen
   { const top = document.querySelector('.top'), player = document.querySelector('.player');

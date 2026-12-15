@@ -9,6 +9,8 @@
   &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a>
   &nbsp;·&nbsp;
+  <a href="#simple-mode">Simple mode</a>
+  &nbsp;·&nbsp;
   <a href="#styles">Styles</a>
   &nbsp;·&nbsp;
   <a href="#api">API</a>
@@ -87,6 +89,32 @@ No build step? The script build puts `HushEngine` on `window`:
   document.querySelector('button').onclick = () => hush.start();
 </script>
 ```
+
+## Simple mode
+
+Just want calm music on a page? `simple()` is the whole engine behind five controls: play, a sound, the next sound, a mood and a volume.
+
+```js
+import { simple } from 'hush-engine';
+
+const music = simple();
+playButton.onclick = () => music.play();   // from a user gesture
+nextButton.onclick = () => music.next();   // piano → harp → glass → choir → crystal → deep → piano
+music.sound('crystal');                    // or pick one by name
+music.mood(0.6);                           // 0 calm … 1 lively, eased in over a couple of seconds
+music.volume(0.4);                         // 0–1
+```
+
+| Sound | What you hear |
+|---|---|
+| `piano` | Soft felt piano over an organ, in a small room |
+| `harp` | Concert harp over bowed vibraphone, in a hall |
+| `glass` | FM glass bells over warm pads |
+| `choir` | Voices on an open "ah", with a breathy whistle |
+| `crystal` | Rubbed wine glasses, endless and soft |
+| `deep` | Low bells, a heavy drone and a lot of space |
+
+Each sound brings its own key, tempo and room, and switching glides there the way every change in Hush does. Options are `sound`, `mood` and `volume` to start with, and anything else is passed to [`create()`](#createoptions) (for example `seed`, `context` or `samples`). With no argument, `sound()`, `mood()` and `volume()` tell you the current value; `toggle()` plays or stops, and `music.engine` is the full engine underneath whenever you need more. The playground opens in this simple view, with a button to show every control.
 
 ## Styles
 

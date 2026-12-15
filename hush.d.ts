@@ -243,8 +243,38 @@ export const NOTE_NAMES: string[];
 export const TEMPO_RANGE: [number, number];
 export const VERSION: string;
 
+export type SoundName = 'piano' | 'harp' | 'glass' | 'choir' | 'crystal' | 'deep';
+/** Simple mode's sounds: each a ready-made place with its own instruments, key, tempo and room. */
+export const SOUNDS: Record<SoundName, Place>;
+
+/** Simple mode: a few controls over the whole engine. */
+export interface Simple {
+  /** Start playing. Call from a user gesture. */
+  play(): Simple;
+  stop(): Simple;
+  /** Play if stopped, stop if playing. Returns whether it is now playing. */
+  toggle(): boolean;
+  /** Switch to a sound, gliding there. With no argument, the current sound. */
+  sound(name?: SoundName): SoundName;
+  /** The next sound in the list, round to the first again. */
+  next(): SoundName;
+  /** 0 calm to 1 lively, easing there over a couple of seconds. With no argument, the current mood. */
+  mood(value?: number): number;
+  /** 0–1. With no argument, the current volume. */
+  volume(value?: number): number;
+  /** Every sound's name, in order. */
+  readonly sounds: SoundName[];
+  readonly playing: boolean;
+  /** The full engine underneath, for anything simple mode leaves out. */
+  readonly engine: Engine;
+  dispose(): void;
+}
+
+/** Simple mode. Any other option is passed to create(); `places` and `place` are set for you. */
+export function simple(options?: Omit<Options, 'places' | 'place' | 'volume'> & { sound?: SoundName; mood?: number; volume?: number }): Simple;
+
 declare const HushEngine: {
-  create: typeof create; definePlace: typeof definePlace; modulationPath: typeof modulationPath; longestRepeat: typeof longestRepeat;
+  create: typeof create; simple: typeof simple; SOUNDS: typeof SOUNDS; definePlace: typeof definePlace; modulationPath: typeof modulationPath; longestRepeat: typeof longestRepeat;
   PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; ROOMS: typeof ROOMS; STINGERS: typeof STINGERS; DEFAULT_SAMPLES: string; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
 };
 export default HushEngine;
