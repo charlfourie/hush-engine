@@ -59,40 +59,36 @@ It's small, dependency-free and built to live inside games: give it your audio c
 
 ## Quick start
 
-Hush Engine is installed straight from GitHub, pinned to a release tag:
-
-```sh
-npm install github:charlfourie/hush-engine#v0.6.1
-```
-
-```js
-import { create } from 'hush-engine';
-
-const hush = create({
-  seed: 1234,
-  places: {
-    harbour: { name: 'Harbour', root: 'D', mode: 'dorian',  style: 'felt', tempo: 56 },
-    deepsea: { name: 'Deep sea', root: 'E', mode: 'aeolian', style: 'deep', tempo: 40, bright: 0.3 },
-  },
-});
-
-playButton.onclick = () => hush.start();      // browsers only allow audio after a user gesture
-
-// Wherever the player is. Cheap to call every frame.
-hush.setScene({ place: 'deepsea', tint: -0.3, motion: true });
-```
-
-No build step? Import it from jsDelivr, pinned to the same tag:
+Hush Engine is distributed from GitHub, pinned to a release tag. The quickest way in needs no install and no build step: import it from jsDelivr.
 
 ```html
 <script type="module">
-  import { create, PRESETS } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.6.1/src/hush.mjs';
-  const hush = create({ places: PRESETS.hush });
+  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.6.1/src/hush.mjs';
+
+  const hush = create({
+    seed: 1234,
+    places: {
+      harbour: { name: 'Harbour', root: 'D', mode: 'dorian',  style: 'felt', tempo: 56 },
+      deepsea: { name: 'Deep sea', root: 'E', mode: 'aeolian', style: 'deep', tempo: 40, bright: 0.3 },
+    },
+  });
+
+  // Browsers only allow audio after a user gesture.
   document.querySelector('button').onclick = () => hush.start();
+
+  // Wherever the player is. Cheap to call every frame.
+  hush.setScene({ place: 'deepsea', tint: -0.3, motion: true });
 </script>
 ```
 
-For a classic `<script>` tag that puts `HushEngine` on `window`, download `hush.js` from the [latest release](https://github.com/charlfourie/hush-engine/releases/latest) and serve it with your game.
+Other ways to get it, all from GitHub:
+
+- **Download** `hush.mjs` (ES module) or `hush.js` (classic `<script>` tag, puts `HushEngine` on `window`) from the [latest release](https://github.com/charlfourie/hush-engine/releases/latest) and serve it with your game.
+- **In a bundled project** (Vite, webpack, TypeScript), add the GitHub repository as a dependency, pinned to the tag, then `import { create } from 'hush-engine'`. Your package manager fetches it from GitHub and builds it on install:
+
+  ```sh
+  npm install github:charlfourie/hush-engine#v0.6.1
+  ```
 
 ## Simple mode
 
@@ -190,7 +186,7 @@ Notes that never repeat exactly aren't enough. A listener recognises the *shape*
 
 **Tape loops** (`loops` on a place, mood or style). After Eno's "2/1" from *Ambient 1: Music for Airports*, built from loops of about 23.5, 25.9 and 29.9 seconds: a few notes of the home chord, each repeating on its own loop length, chosen from the seed so that no two are in a simple ratio (within 1% of a/b for a, b ≤ 9). Loops of 3, 4 and 6 seconds come back together every 12 seconds; the default lengths take years. They follow every key change, keep turning silently while the layer is off, and have a `mix` level of their own. Give your own with `loopLengths` or `setLoopLengths()`: lengths you give all start together, so you hear whether they come back into line.
 
-**Drift** (`drift`, default 0.3). Once each full form has gone by (A A B A C A: five to fifteen minutes, by tempo), motifs move on a little: a note steps up or down, a note moves to another beat, and now and then a motif is retired for a new one. Leitmotifs never drift. `npm run report:repetition` measures it over three simulated hours:
+**Drift** (`drift`, default 0.3). Once each full form has gone by (A A B A C A: five to fifteen minutes, by tempo), motifs move on a little: a note steps up or down, a note moves to another beat, and now and then a motif is retired for a new one. Leitmotifs never drift. `node tools/repetition.mjs` measures it over three simulated hours:
 
 | place | drift | third-hour phrase shapes already heard in the first half hour | most common shape |
 |---|---|---|---|
@@ -433,11 +429,11 @@ const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV
 ## Development
 
 ```sh
-npm test        # builds dist/ and runs the tests with a stand-in audio context (Node 18+)
-npm run build   # src/hush.mjs → dist/hush.mjs (ES module) and dist/hush.js (script tag / CommonJS)
-npm run test:browsers   # every style in Chromium, Firefox and WebKit (npm i --no-save playwright; npx playwright install)
-npm run report:repetition   # how repetitive it gets over three simulated hours, with and without drift
-npx serve .     # the playground at index.html, the lessons at learn.html
+node build.mjs                      # src/hush.mjs → dist/hush.mjs (ES module) and dist/hush.js (script tag / CommonJS)
+node build.mjs && node --test test/*.test.mjs   # the tests, with a stand-in audio context (Node 18+)
+node tools/check-browsers.mjs       # every style in Chromium, Firefox and WebKit (needs Playwright)
+node tools/repetition.mjs           # how repetitive it gets over three simulated hours, with and without drift
+python3 -m http.server              # the playground at index.html, the lessons at learn.html
 ```
 
 The tests check that every note stays in the scale, every key change moves one note per step, answers resolve home, every style plays its own instruments, recorded instruments load lazily and fall back cleanly, samples change the instruments but never the notes, the same seed gives the same music (and, with drift off, the same notes as 0.4), loops keep their own periods and never sit in a simple ratio, and drift keeps the third hour from being the first again.
