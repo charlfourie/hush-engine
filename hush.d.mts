@@ -6,7 +6,32 @@ export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian'
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
 export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture' | 'loops';
 export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal' | 'nocturne' | 'airports';
-export type StingerName = 'discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail';
+export type StingerName = 'discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail' | 'pickup' | 'levelup' | 'secret';
+/** Cue names: every stinger, and the nouns people reach for first. */
+export type CueName = StingerName | 'discovery' | 'arrival' | 'failure' | 'item' | 'level-up';
+/** When a cue or transition starts: at once, or on the next beat, bar or phrase. */
+export type CueTime = 'now' | 'beat' | 'bar' | 'phrase';
+export interface CueOptions {
+  /** Default 'beat'. */
+  at?: CueTime;
+  /** Play over the chord sounding (default for cues that don't land home) or over home. */
+  over?: 'chord' | 'home';
+  /** Eighth notes between its notes. */
+  spacing?: number;
+  /** 0–2, default 1. */
+  level?: number;
+}
+export interface TransitionOptions {
+  /** Default 'bar'. */
+  at?: CueTime;
+  /** Seconds for the whole key journey (default 3 s a step). */
+  over?: number;
+  /** A cue to play when the new key lands; true for 'arrive'. */
+  cue?: CueName | number[] | true;
+  cueOptions?: CueOptions;
+  /** setMood fields to change on the way; null hands every field back to the place. */
+  mood?: Mood | null;
+}
 export type RoomName = 'chamber' | 'hall' | 'cathedral' | 'cave' | 'space';
 /** 'plain': the chords every version to 0.6 played. 'colour': progressions, borrowed chords, open voicings with 6ths, 7ths and 9ths, suspensions and a moving pedal. */
 export type Harmony = 'plain' | 'colour';
@@ -162,6 +187,8 @@ export interface State {
   unfolding: boolean;
   stepsToGo: number;
   waiting: boolean;
+  /** A transition waiting for its boundary, or travelling through the keys; null otherwise. */
+  transition: { stage: 'waiting'; to: string; at: CueTime } | { stage: 'travelling'; from: string; to: string } | null;
   section: 'A' | 'B' | 'C';
   bar: number;
   /** The time signature the music is in now; a change waits for the next phrase. */
@@ -201,6 +228,8 @@ export interface Events {
   skip: { time: number; steps: number };
   intensity: { time: number; intensity: number };
   stinger: { time: number; name: StingerName | 'custom'; degrees: number[] };
+  cue: { time: number; end: number; name: StingerName | 'custom'; degrees: number[]; notes: number[]; at: CueTime };
+  transition: { stage: 'start' | 'arrive'; time: number; from: string; to: string; steps?: number; at?: CueTime; cue?: number };
   motif: { time: number; place: string; degrees: number[] };
   duck: { time: number; level: number };
   loaderror: { instrument: InstrumentName; error: string };
@@ -225,6 +254,10 @@ export interface Engine {
   readonly intensity: number;
   /** A short cue in key, on the current instrument, from the next beat. Returns the audio time it starts. */
   stinger(name: StingerName | number[], options?: { when?: 'beat' | 'now'; spacing?: number; level?: number }): number | null;
+  /** A cue for a game moment, in key, over the chord sounding, from the next beat. Never changes the music after it. Returns the audio time it starts. */
+  cue(name: CueName | number[], options?: CueOptions): number | null;
+  /** Travel to a place (null: stay) on the next bar, through the keys between over `over` seconds, with a cue when the key lands. */
+  transition(place: string | null, options?: TransitionOptions): Engine;
   /** Play a leitmotif as the next phrase: the current place's own, or the scale degrees given. */
   quote(motif?: number[]): number[];
   /** Dip the music, e.g. under dialogue: duck(0.35), then duck(false). */
@@ -303,7 +336,9 @@ export interface Simple {
   /** Play if stopped, stop if playing. Returns whether it is now playing. */
   toggle(): boolean;
   /** Switch to a sound, gliding there. With no argument, the current sound. */
-  sound(name?: SoundName): SoundName;
+  sound(name?: SoundName, options?: TransitionOptions): SoundName;
+  /** A short cue in key for a game moment, on the next beat. */
+  cue(name: CueName | number[], options?: CueOptions): number | null;
   /** The next sound in the list, round to the first again. */
   next(): SoundName;
   /** 0 calm to 1 lively, easing there over a couple of seconds. With no argument, the current mood. */

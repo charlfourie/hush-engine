@@ -147,7 +147,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
         <input type="range" id="intensity" min="0" max="100" value="0">
         <span class="ends"><span>exploring</span><span>danger</span></span></label>
       <div class="row">
-        <span class="label">game moments · cues land on the next beat, in key</span>
+        <span class="label">game moments · cues land on the next beat, in key, over the chord</span>
         <div class="chips" id="stingers" role="group" aria-label="Stingers"></div>
       </div>
       <div class="row">
@@ -162,6 +162,9 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     <div class="row">
       <span class="label">start from a place</span>
       <div class="chips" id="places" role="group" aria-label="Places"></div>
+      <div class="chips">
+        <button class="chip" id="travel" type="button" aria-pressed="false" title="change place on the next bar, through the keys between over eight seconds, with an arrival cue when the new key lands">travel on the bar, with an arrival cue</button>
+      </div>
     </div>
 
     <div class="row">
@@ -291,7 +294,8 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <div><dt>tension &amp; resolution</dt><dd>Phrases come in pairs. A question ends on a tone of the current chord, often away from home; the answer comes home to the tonic chord.</dd></div>
       <div><dt>repetition &amp; contrast</dt><dd>Each section restates its motif, varied by moving it up or down the scale and leaving notes out. New sections bring new motifs.</dd></div>
       <div><dt>intensity</dt><dd>One control from calm to tense. The melody gets busier and climbs, passing notes fill the gaps, chords stay away from home longer, filters open and an arpeggio rises in from about halfway. The key never changes.</dd></div>
-      <div><dt>game moments</dt><dd>Stingers (discovery, arrival, success, reward, danger, failure) are short phrases in the current key, on the current instrument, starting on the next beat. Cues that land home are confirmed with a soft tonic chord.</dd></div>
+      <div><dt>game moments</dt><dd>Cues (discovery, arrival, success, reward, danger, failure, item, level up, secret) are short phrases in the current key, on the current instrument, starting on the next beat, bar or phrase. They're played over the chord that's sounding, so they sit inside the harmony; cues that land home are confirmed with a soft tonic chord. A cue never changes the music that follows it.</dd></div>
+      <div><dt>transitions</dt><dd>Travelling to a new place can wait for the next bar, walk through the keys between over the time you give it, and play an arrival cue the moment the new key lands, the way a score marks a new scene.</dd></div>
       <div><dt>leitmotifs</dt><dd>A place can own a theme: a few scale degrees that open each A section, or that you call for with quote(). Because it's written in degrees, it follows the key wherever the music goes.</dd></div>
       <div><dt>form</dt><dd>Sections of eight phrases follow a rondo: A A B A C A. A always comes back.</dd></div>
       <div><dt>tape loops</dt><dd>After Eno's <em>Music for Airports</em>: a few notes of the home chord, each on a loop of its own length (15 to 36 seconds), chosen so no two are in a simple ratio. They drift in and out of each other and almost never line up, so they keep making chords nobody wrote. They follow every key change.</dd></div>
@@ -322,7 +326,9 @@ const hush = create({
 });
 startButton.onclick = () =&gt; hush.start();                       // after a user gesture
 hush.setScene({ place: 'deepsea', tint: -0.3, motion: true });   // cheap to call every frame
-hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visuals to the music</code></pre>
+hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visuals to the music
+hush.cue('discovery');                                           // a game moment, in key, on the next beat
+hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene change a score would make</code></pre>
     <p class="note">The same seed and the same calls give the same music, so a saved game sounds the same when it loads. Full API in the <a href="https://github.com/charlfourie/hush-engine#readme">README</a>.</p>
   </section>
 
@@ -403,12 +409,12 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   });
   // ---------- game moments ----------
   $('intensity').addEventListener('input', (e) => { $('v-intensity').textContent = e.target.value + '%'; hush.setIntensity(e.target.value / 100, { ramp: 1.5 }); });
-  const STING_LABELS = { discover: 'discovery', arrive: 'arrival', success: 'success', reward: 'reward', danger: 'danger', fail: 'failure' };
+  const STING_LABELS = { discover: 'discovery', arrive: 'arrival', success: 'success', reward: 'reward', danger: 'danger', fail: 'failure', pickup: 'item', levelup: 'level up', secret: 'secret' };
   Object.keys(H.STINGERS).forEach((id) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = STING_LABELS[id] || id;
     b.addEventListener('click', () => {
       if (!hush.playing) return;
-      hush.stinger(id); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 900);
+      hush.cue(id); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 900);
     });
     $('stingers').appendChild(b);
   });
@@ -448,7 +454,8 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     const p = hush.places[id];
     ui.place = id; ui.key = p.root; ui.mode = p.mode; ui.style = p.style; ui.room = p.room || H.STYLES[p.style].room || 'hall';
     hush.preload(p.style);
-    hush.clearMood(); hush.setScene({ place: id });
+    if ($('travel').getAttribute('aria-pressed') === 'true') hush.transition(id, { at: 'bar', over: 8, cue: 'arrive', mood: null });
+    else { hush.clearMood(); hush.setScene({ place: id }); }
     $('key').value = FIFTHS.indexOf(p.root);
     $('tempo').value = p.tempo; $('bright').value = Math.round(p.bright * 100); $('density').value = Math.round(p.density * 100);
     $('noise').value = Math.round(p.noise * 100); $('space').value = Math.round(p.space * 100);
@@ -465,6 +472,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     input.addEventListener('input', () => { val.textContent = input.value + '%'; hush.setMix({ [k]: input.value / 100 }); });
     mixBox.appendChild(l);
   });
+  $('travel').addEventListener('click', (e) => e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true')));
   ['motion', 'near'].forEach((k) => $(k).addEventListener('click', (e) => {
     const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
     e.currentTarget.setAttribute('aria-pressed', String(on)); hush.setScene({ [k]: on });

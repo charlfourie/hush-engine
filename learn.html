@@ -179,7 +179,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
   <!-- 6 -->
   <section class="lesson" id="game" aria-labelledby="l6">
     <header><span class="label"><span>6</span> · adaptive music</span><h2 id="l6">Music that follows the game</h2></header>
-    <p>Generative music can listen. One control, <strong>intensity</strong>, makes the melody busier and higher, keeps chords away from home longer and opens the filters, without ever changing key. <strong>Stingers</strong> are short cues written as scale degrees, so they're in key wherever the music is, and they wait for the next beat. And it can step back under dialogue.</p>
+    <p>Generative music can listen. One control, <strong>intensity</strong>, makes the melody busier and higher, keeps chords away from home longer and opens the filters, without ever changing key. <strong>Cues</strong> are short phrases written as scale degrees, so they're in key wherever the music is; they're played over the chord sounding and wait for the next beat. And it can step back under dialogue.</p>
     <div class="lab">
       <div class="bar">
         <button class="play" type="button" data-lesson="game" aria-pressed="false" aria-label="Play lesson 6"></button>
@@ -189,7 +189,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <div class="chips"><button class="chip" type="button" id="talk" aria-pressed="false">hold to talk</button></div>
     </div>
     <pre><code>hush.setIntensity(0.8, { ramp: 2 });   // a fight starts
-hush.stinger('discover');               // found something: on the next beat, in key
+hush.cue('discovery');                 // found something: on the next beat, in key, over the chord
 hush.duckFrom(dialogueBus);             // dip under any speech</code></pre>
   </section>
 
@@ -469,10 +469,10 @@ function paintRoute() {
 // ---------- 6. the game ----------
 lesson('game', () => make({ seed: 21, place: 'river' }), (e) => e.setIntensity($('int').value / 100, { ramp: 0.5 }));
 $('int').addEventListener('input', (ev) => { $('int-val').textContent = ev.target.value + '%'; if (lessons.game.engine) lessons.game.engine.setIntensity(ev.target.value / 100, { ramp: 1.5 }); });
-const STING = { discover: 'discovery', arrive: 'arrival', success: 'success', reward: 'reward', danger: 'danger', fail: 'failure' };
+const STING = { discover: 'discovery', arrive: 'arrival', success: 'success', reward: 'reward', danger: 'danger', fail: 'failure', pickup: 'item', levelup: 'level up', secret: 'secret' };
 Object.keys(H.STINGERS).forEach((id) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = STING[id] || id;
-  b.addEventListener('click', () => { if (current !== 'game') start('game'); setTimeout(() => { lessons.game.engine.stinger(id); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 900); }, current === 'game' ? 0 : 1500); });
+  b.addEventListener('click', () => { if (current !== 'game') start('game'); setTimeout(() => { lessons.game.engine.cue(id); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 900); }, current === 'game' ? 0 : 1500); });
   $('sting-chips').appendChild(b);
 });
 const talk = $('talk');

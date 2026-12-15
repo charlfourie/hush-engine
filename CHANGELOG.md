@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+Game hooks: cues that sit inside the harmony, and transitions a score would make.
+
+- **`cue(name, { at, over, spacing, level })`** on the engine and in simple mode: a game moment in the current key, on the current instrument, from the next beat, bar (`at: 'bar'`) or phrase (`at: 'phrase'`), or now. Cues are played over the chord sounding (`over: 'chord'`, the default for cues that don't land home), borrowing a colour chord's notes as the melody does. They're humanised from a random stream of their own, so the music after a cue is exactly what it would have been without it. A `cue` event with `{ time, end, name, degrees, notes, at }`.
+- **Three new cues**: `pickup` (a short sparkle), `levelup` (a climb, confirmed with the home chord) and `secret` (open fifths ending unresolved on the second). Every cue also answers to a noun: `discovery`, `arrival`, `failure`, `item`, `level-up`. The playground's game-moment buttons play cues.
+- **`transition(place, { at, over, cue, cueOptions, mood })`**: change place on the next bar (or beat, phrase, or now), walk through the keys between over `over` seconds, with colour, room and light gliding over the same time, and play a cue when the new key lands. `mood` changes `setMood()` fields on the way (`null` hands them all back). A `transition` event at `start` and `arrive`, and `state.transition`. In simple mode, `sound(id, options)` travels the same way. The playground has a "travel on the bar" switch for its places.
+- `stinger()` is unchanged, and nothing changes for a seed that uses neither: every existing test of the notes still passes.
+
 - **Export to audio.** `render(options)` renders any length of music (up to an hour) offline, faster than real time, and resolves with an `AudioBuffer`; `toWav(buffer, { bits })` encodes it as a 16-bit (dithered), 24-bit or 32-bit float WAV; `renderWav()` does both. Every `create()` option works, plus `seconds`, `sampleRate`, `channels`, `fadeOut` (4 s by default), `setup(engine)`, `timeline: [[seconds, fn]]` for changes at set times, `onProgress` and `preload`. The same seed and options give the same notes as live play, and the recorded instruments are loaded before the first note. In Chromium a minute renders in about eight seconds.
 - **The playground saves WAVs**: 1, 3 or 10 minutes of whatever you've set up, in either view, without stopping what's playing.
 - Both builds export `render`, `renderWav` and `toWav`, with types.
+
 - **Types that are right everywhere.** The types were only right in bundlers: in Node's own module modes, TypeScript told `require('hush-engine')` users to add a `.default` that isn't there, and gave `import` users CommonJS types. Now `import` gets `hush.d.mts`, `require()` gets `hush.d.ts` (written by the build from it, with `export =`), and a `<script>` tag gets a typed `HushEngine` global. [arethetypeswrong](https://arethetypeswrong.github.io) finds no problems in any mode.
 - **The types are checked.** A test fails if any export, engine or simple-mode method, `state` field or event is missing from the types (or declared but gone), and CI type-checks examples of `create()`, `simple()`, places, moods, meters, harmony, themes and events with TypeScript as ESM, CommonJS, a bundler and a script, including lines that must not compile (`meter: 6`, `sound: 'kazoo'`).
 - Fixed: the `samples` option's description had slipped onto `drift`.
