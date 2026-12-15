@@ -57,8 +57,10 @@ It's small, dependency-free and built to live inside games: give it your audio c
 
 ## Quick start
 
+Hush Engine is installed straight from GitHub, pinned to a release tag:
+
 ```sh
-npm install hush-engine
+npm install github:charlfourie/hush-engine#v0.6.1
 ```
 
 ```js
@@ -78,15 +80,17 @@ playButton.onclick = () => hush.start();      // browsers only allow audio after
 hush.setScene({ place: 'deepsea', tint: -0.3, motion: true });
 ```
 
-No build step? The script build puts `HushEngine` on `window`:
+No build step? Import it from jsDelivr, pinned to the same tag:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/hush-engine/dist/hush.js"></script>
-<script>
-  const hush = HushEngine.create({ places: HushEngine.PRESETS.hush });
+<script type="module">
+  import { create, PRESETS } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.6.1/src/hush.mjs';
+  const hush = create({ places: PRESETS.hush });
   document.querySelector('button').onclick = () => hush.start();
 </script>
 ```
+
+For a classic `<script>` tag that puts `HushEngine` on `window`, download `hush.js` from the [latest release](https://github.com/charlfourie/hush-engine/releases/latest) and serve it with your game.
 
 ## Styles
 

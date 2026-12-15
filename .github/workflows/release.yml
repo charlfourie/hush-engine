@@ -1,15 +1,15 @@
 name: Release
 
-# Push a tag like v0.6.1 to test and publish that version to npm.
-# See "Releasing" in CONTRIBUTING.md for the one-time setup.
+# Push a tag like v0.6.1 (or publish a release with a new tag on GitHub) to test
+# that version and attach dist/hush.js and dist/hush.mjs to its GitHub release.
+# Hush Engine is distributed from GitHub only, not npm. See "Releasing" in CONTRIBUTING.md.
 
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write   # create the GitHub release
-  id-token: write   # npm trusted publishing and provenance
+  contents: write   # create the GitHub release and upload the builds
 
 concurrency:
   group: release
@@ -29,20 +29,16 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
 
-  publish:
-    name: Publish to npm
+  release:
+    name: GitHub release
     needs: test
     runs-on: ubuntu-latest
-    environment: npm
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-
-      # Trusted publishing needs npm 11.5.1 or later.
-      - run: npm install -g npm@latest && npm --version
+          node-version: 22
 
       - name: Check the tag matches package.json
         run: |
@@ -59,23 +55,7 @@ jobs:
       - name: Build and test
         run: npm test
 
-      # Only used if trusted publishing isn't set up: an NPM_TOKEN secret
-      # (a granular token that can publish hush-engine without 2FA).
-      - name: Use NPM_TOKEN fallback
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        if: env.NPM_TOKEN != ''
-        run: echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc
-
-      - name: Publish
-        run: |
-          if npm view "hush-engine@${VERSION}" version >/dev/null 2>&1; then
-            echo "hush-engine@${VERSION} is already on npm; skipping publish."
-          else
-            npm publish --provenance --access public --ignore-scripts
-          fi
-
-      - name: Create GitHub release
+      - name: Create the GitHub release and attach the builds
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -84,8 +64,7 @@ jobs:
             on && /^## / { exit }
             on { print }
           ' CHANGELOG.md > notes.md
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            echo "Release ${GITHUB_REF_NAME} already exists."
-          else
+          if ! gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
           fi
+          gh release upload "${GITHUB_REF_NAME}" dist/hush.js dist/hush.mjs --clobber
