@@ -88,6 +88,16 @@ Other ways to get it, all from GitHub:
   npm install github:charlfourie/hush-engine#v0.7.0
   ```
 
+  TypeScript types come with it, so your editor autocompletes `create()`, `simple()`, places, moods, meters, harmony and every event, and flags a typo like `meter: 6` or `sound: 'kazoo'`. They are right for `import`, for `require()` (which returns `HushEngine` itself, no `.default`), for bundlers, and for the `HushEngine` global from a `<script>` tag:
+
+  ```ts
+  import { create, type Place, type Engine } from 'hush-engine';
+
+  const cave: Place = { root: 'C#', mode: 'aeolian', style: 'deep', meter: '3/4', harmony: 'colour' };
+  const music: Engine = create({ places: { cave } });
+  music.on('chord', (e) => console.log(e.name));   // e is typed: 'IVmaj9', '♭VIadd9', …
+  ```
+
 ## Simple mode
 
 Just want calm music on a page? `simple()` is the whole engine behind five controls: play, a sound, the next sound, a mood and a volume.
@@ -476,7 +486,7 @@ const wav = toWav(await ctx.startRendering());
 - **A voice budget.** At most `maxVoices` melody notes ring at once; the oldest is faded in 40 ms to make room.
 - **A light mode** for weak phones (`quality: 'low'`, chosen automatically on devices reporting ≤ 2 GB of memory or ≤ 2 cores): one oscillator per pad and drone voice, lighter synth instruments, one wind band and reverbs capped at 4 s. **Same notes**: quality and samples never change the music, only how it's voiced.
 - **iOS:** the audio session is set to `playback`, so it plays with the ringer switch on silent, and the audio wakes up again after a call or when the tab comes back.
-- **Tested:** 81 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
+- **Tested:** 86 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
 
 ## Development
 
@@ -484,6 +494,7 @@ const wav = toWav(await ctx.startRendering());
 node build.mjs                      # src/hush.mjs → dist/hush.mjs (ES module) and dist/hush.js (script tag / CommonJS)
 npm run build:min                   # also dist/hush.min.mjs and dist/hush.min.js (fetches esbuild with npx; releases do this)
 node build.mjs && node --test test/*.test.mjs   # the tests, with a stand-in audio context (Node 18+)
+npm run test:types                  # type-checks the types in test/types/ as ESM, CommonJS, a bundler and a <script> would (fetches TypeScript with npx)
 node tools/check-browsers.mjs       # every style in Chromium, Firefox and WebKit (needs Playwright)
 node tools/repetition.mjs           # how repetitive it gets over three simulated hours, with and without drift
 python3 -m http.server              # the playground at index.html, the lessons at learn.html

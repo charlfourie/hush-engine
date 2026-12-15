@@ -1,359 +1,359 @@
-// Type definitions for Hush Engine 0.7
+// Type definitions for Hush Engine 0.7.0, for require() and the HushEngine global.
+// Written by build.mjs from hush.d.mts: edit that file instead.
 
-export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
-export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
-export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture' | 'loops';
-export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal' | 'nocturne' | 'airports';
-export type StingerName = 'discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail';
-export type RoomName = 'chamber' | 'hall' | 'cathedral' | 'cave' | 'space';
-/** 'plain': the chords every version to 0.6 played. 'colour': progressions, borrowed chords, open voicings with 6ths, 7ths and 9ths, suspensions and a moving pedal. */
-export type Harmony = 'plain' | 'colour';
-export type ProgressionName = 'royal' | 'walk' | 'fifths' | 'cadence' | 'plagal' | 'float' | 'lift' | 'backdoor' | 'twoOfUs';
-export type InstrumentName = 'piano' | 'kalimba' | 'vibes' | 'bowedvibes' | 'harp' | 'glasses' | 'organ' | 'chimes';
+export = HushEngine;
+export as namespace HushEngine;
 
-/** A place: its key and character. Numbers are 0–1 unless noted. */
-export interface Place {
-  name?: string;
-  /** The key: a note name, or semitones above C (0–11). Default 'D'. */
-  root?: NoteName | number;
-  /** A built-in mode, or your own scale as semitones above the root (must include 0). Default 'dorian'. */
-  mode?: ModeName | number[];
-  /** Muffled (0) to glassy (1). Default 0.45. */
-  bright?: number;
-  /** How busy the melody is. Default 0.25. */
-  density?: number;
-  /** How much wind. Default 0.35. */
-  noise?: number;
-  /** How much reverb. Default 0.85. */
-  space?: number;
-  /** Beats per minute, 30–120. Default 50. */
-  tempo?: number;
-  /** The instruments. Default 'glass'. */
-  style?: StyleName;
-  /** The reverb's space. Default: the style's, or 'hall'. */
-  room?: RoomName;
-  /** A leitmotif: up to 8 scale degrees (0 is home), or true for one made from the place's name. */
-  motif?: number[] | true;
-  /** How much of the tape-loop layer, 0–1. Default: the style's (0, or 1 for 'airports'). */
-  loops?: number;
-  /** 'beat': echoes timed to the tempo; 'free': long tape echoes that drift against it. Default: the style's. */
-  echoes?: 'beat' | 'free';
-  /** Polymeter: the melody cell repeats every this many eighth notes (5–15), against the phrase. 0 is off. */
-  cycle?: number;
-  /** Beats in a bar: 3, 4 or 5 ('3/4', '4/4', '5/4' too). Changes wait for the next phrase. Default: create()'s, or 4. */
-  meter?: Meter | MeterName;
-  /** How often a whole section rests, 0–1. Default 0. */
-  breath?: number;
-  /** Stereo width, 0 (mono) to 2 (very wide). Default 1. */
-  width?: number;
-  /** How much the slow weather moves light, reverb and width, 0–1. Default 0.5. */
-  weather?: number;
-  /** The harmony ('color' is accepted too). Default: create()'s harmony, or 'plain'. */
-  harmony?: Harmony | 'color';
-  /** true for the style's theme (THEMES), stated, fragmented and varied through the form; or your own. Default: create()'s, or false. */
-  theme?: boolean | Theme;
-  /** How far the mood rises and falls on its own in slow arcs, 0–1. Default: create()'s, or 0. */
-  arc?: number;
+declare namespace HushEngine {
+  export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
+  export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
+  export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture' | 'loops';
+  export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal' | 'nocturne' | 'airports';
+  export type StingerName = 'discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail';
+  export type RoomName = 'chamber' | 'hall' | 'cathedral' | 'cave' | 'space';
+  /** 'plain': the chords every version to 0.6 played. 'colour': progressions, borrowed chords, open voicings with 6ths, 7ths and 9ths, suspensions and a moving pedal. */
+  export type Harmony = 'plain' | 'colour';
+  export type ProgressionName = 'royal' | 'walk' | 'fifths' | 'cadence' | 'plagal' | 'float' | 'lift' | 'backdoor' | 'twoOfUs';
+  export type InstrumentName = 'piano' | 'kalimba' | 'vibes' | 'bowedvibes' | 'harp' | 'glasses' | 'organ' | 'chimes';
+
+  /** A place: its key and character. Numbers are 0–1 unless noted. */
+  export interface Place {
+    name?: string;
+    /** The key: a note name, or semitones above C (0–11). Default 'D'. */
+    root?: NoteName | number;
+    /** A built-in mode, or your own scale as semitones above the root (must include 0). Default 'dorian'. */
+    mode?: ModeName | number[];
+    /** Muffled (0) to glassy (1). Default 0.45. */
+    bright?: number;
+    /** How busy the melody is. Default 0.25. */
+    density?: number;
+    /** How much wind. Default 0.35. */
+    noise?: number;
+    /** How much reverb. Default 0.85. */
+    space?: number;
+    /** Beats per minute, 30–120. Default 50. */
+    tempo?: number;
+    /** The instruments. Default 'glass'. */
+    style?: StyleName;
+    /** The reverb's space. Default: the style's, or 'hall'. */
+    room?: RoomName;
+    /** A leitmotif: up to 8 scale degrees (0 is home), or true for one made from the place's name. */
+    motif?: number[] | true;
+    /** How much of the tape-loop layer, 0–1. Default: the style's (0, or 1 for 'airports'). */
+    loops?: number;
+    /** 'beat': echoes timed to the tempo; 'free': long tape echoes that drift against it. Default: the style's. */
+    echoes?: 'beat' | 'free';
+    /** Polymeter: the melody cell repeats every this many eighth notes (5–15), against the phrase. 0 is off. */
+    cycle?: number;
+    /** Beats in a bar: 3, 4 or 5 ('3/4', '4/4', '5/4' too). Changes wait for the next phrase. Default: create()'s, or 4. */
+    meter?: Meter | MeterName;
+    /** How often a whole section rests, 0–1. Default 0. */
+    breath?: number;
+    /** Stereo width, 0 (mono) to 2 (very wide). Default 1. */
+    width?: number;
+    /** How much the slow weather moves light, reverb and width, 0–1. Default 0.5. */
+    weather?: number;
+    /** The harmony ('color' is accepted too). Default: create()'s harmony, or 'plain'. */
+    harmony?: Harmony | 'color';
+    /** true for the style's theme (THEMES), stated, fragmented and varied through the form; or your own. Default: create()'s, or false. */
+    theme?: boolean | Theme;
+    /** How far the mood rises and falls on its own in slow arcs, 0–1. Default: create()'s, or 0. */
+    arc?: number;
+  }
+
+  /** A theme: a head (question) and a tail (answer), each 2–8 [eighth-note position 0–15, scale degree] pairs. */
+  export interface Theme { head: [number, number][]; tail: [number, number][] }
+
+  export interface Scene {
+    place: string;
+    /** -1 (warmer, darker) to 1 (brighter). */
+    tint: number;
+    /** Something is travelling: brings in a low hum. */
+    motion: boolean;
+    /** Up close: brings in faint beacons. */
+    near: boolean;
+  }
+
+  export interface Mood {
+    key?: NoteName | number | null;
+    mode?: ModeName | number[] | null;
+    style?: StyleName | null;
+    room?: RoomName | null;
+    bright?: number | null;
+    density?: number | null;
+    noise?: number | null;
+    space?: number | null;
+    tempo?: number | null;
+    loops?: number | null;
+    echoes?: 'beat' | 'free' | null;
+    cycle?: number | null;
+    meter?: Meter | MeterName | null;
+    breath?: number | null;
+    width?: number | null;
+    weather?: number | null;
+    harmony?: Harmony | 'color' | null;
+    theme?: boolean | Theme | null;
+    arc?: number | null;
+  }
+
+  export interface Options {
+    /** Same seed and same calls give the same music. */
+    seed?: number;
+    places?: Record<string, Place>;
+    /** Starting place id. Default: the first. */
+    place?: string;
+    /** 0–1. Default 0.5. */
+    volume?: number;
+    mix?: Partial<Record<Layer, number>>;
+    /** Play inside your own AudioContext. */
+    context?: BaseAudioContext;
+    /** Connect to your own node, e.g. a music bus. Default: context.destination. */
+    destination?: AudioNode;
+    /** false: call update() from your game loop instead of the built-in timer. Default true. */
+    autoUpdate?: boolean;
+    /** Seconds a new scene must hold before the music follows. Default 2.5. */
+    settle?: number;
+    /** Minimum seconds between scene changes. Default 4. */
+    minGap?: number;
+    /** Seconds between the one-note steps of a key or mode change. Default 3. */
+    keyStep?: number;
+    /** 'low' for lighter instruments and fewer voices on weak devices; 'auto' (default) picks from the device. */
+    quality?: 'high' | 'low' | 'auto';
+    /** Most melody notes ringing at once; the oldest fades to make room. Default 16 (6 on 'low'). */
+    maxVoices?: number;
+    /** false: use a page timer instead of a tiny Web Worker as the clock. Default true. */
+    worker?: boolean;
+    /** false: leave the page's audio session alone. By default iOS 16.4+ is set to 'playback'. */
+    audioSession?: boolean;
+    /** How much the motifs move on after each full form, 0–1. Default 0.3; 0 keeps them all session. */
+    drift?: number;
+    /** 2–8 tape-loop lengths in seconds (1–120 each). Default: chosen from the seed, no two in a simple ratio. */
+    loopLengths?: number[];
+    /** Seconds over which the layers come in on the first start, drone first. Default 0. */
+    unfold?: number;
+    /** 'plain' (default) or 'colour'; a place or setMood() can choose its own. */
+    harmony?: Harmony | 'color';
+    /** Themes for every place that doesn't choose: true for each style's own, or one of yours. Default false. */
+    theme?: boolean | Theme;
+    /** Slow arcs of mood for every place that doesn't choose, 0–1. Default 0. */
+    arc?: number;
+    /** Beats in a bar for every place that doesn't choose: 3, 4 (default) or 5. */
+    meter?: Meter | MeterName;
+    /** Where the sampled instruments live (default DEFAULT_SAMPLES), false for synth only, or your own loader. */
+    samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
+  }
+
+  export interface State {
+    key: string;
+    mode: string;
+    tempo: number;
+    style: StyleName;
+    room: RoomName;
+    /** Loading state of each sampled instrument asked for so far. */
+    samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
+    target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter };
+    /** The melody is resting for this section. */
+    resting: boolean;
+    /** How many times the motifs have drifted. */
+    drifts: number;
+    /** The echoes sounding now. */
+    echoes: 'beat' | 'free';
+    /** Where the weather's walk is, -1 to 1. */
+    weather: number;
+    width: number;
+    /** The layers are still coming in. */
+    unfolding: boolean;
+    stepsToGo: number;
+    waiting: boolean;
+    section: 'A' | 'B' | 'C';
+    bar: number;
+    /** The time signature the music is in now; a change waits for the next phrase. */
+    meter: MeterName;
+    /** Scale degree of the current pad chord (0 is home). */
+    chord: number;
+    /** The current chord as a Roman numeral over home, e.g. 'IVmaj9', '♭VIadd9', 'vi7/3' (colour harmony). */
+    chordName: string;
+    harmony: Harmony;
+    /** Where the mood's slow arc is, and how much it adds to the intensity. */
+    arc: { stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; value: number };
+    quality: 'high' | 'low';
+    /** What keeps time: a Web Worker, a page timer, or your own update() calls. */
+    clock: 'worker' | 'timer' | 'manual';
+    intensity: number;
+    /** The level the music is ducked to (1 is not ducked). */
+    duck: number;
+  }
+
+  export interface Events {
+    change: { description: string; target: string; scene: Scene; from: string; steps: number; time: number };
+    key: { time: number; from: string; to: string; remaining: number };
+    tempo: { time: number; tempo: number };
+    section: { time: number; section: 'A' | 'B' | 'C'; phrase: number; rest: boolean };
+    phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean; theme?: 'statement' | 'varied' | 'sequence' | 'inverted' | 'augmented' };
+    meter: { time: number; meter: MeterName; beats: Meter };
+    arc: { time: number; stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; level: number; seconds?: number };
+    loop: { time: number; voice: number; note: number; period: number; slow: boolean };
+    swell: { time: number; note: number };
+    weather: { time: number; value: number; amount: number };
+    drift: { time: number; cycle: number; changed: { letter: string; how: 'note' | 'beat' | 'new' }[] };
+    /** With colour harmony: the chord's name, its bass, whether it is borrowed from outside the key, the progression it belongs to, and a suspension and the note it resolves to. */
+    chord: { time: number; notes: number[]; duration: number; degree: number; name?: string; bass?: number; colour?: boolean; progression?: string | null; sus?: { note: number; resolves: number; at: number } };
+    bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
+    room: { time: number; room: RoomName };
+    load: { instrument: InstrumentName };
+    skip: { time: number; steps: number };
+    intensity: { time: number; intensity: number };
+    stinger: { time: number; name: StingerName | 'custom'; degrees: number[] };
+    motif: { time: number; place: string; degrees: number[] };
+    duck: { time: number; level: number };
+    loaderror: { instrument: InstrumentName; error: string };
+    pulse: { time: number; note: number };
+    drone: { time: number; notes: number[] };
+    blip: { time: number };
+    start: { time: number };
+    stop: { time: number };
+  }
+
+  export interface Loop { period: number; degree: number; pan: number; plays: number; next: number }
+
+  export interface Engine {
+    /** How much the motifs move on after each full form, 0–1, from the next form. */
+    setDrift(value: number): number;
+    readonly drift: number;
+    /** Retime the tape loops: 2–8 lengths in seconds, or null for lengths from the seed. Given lengths start together. */
+    setLoopLengths(lengths: number[] | null): Loop[];
+    readonly loops: Loop[];
+    /** Tension from 0 (calm) to 1 (full), easing there over `ramp` seconds (default 2). */
+    setIntensity(value: number, options?: { ramp?: number }): number;
+    readonly intensity: number;
+    /** A short cue in key, on the current instrument, from the next beat. Returns the audio time it starts. */
+    stinger(name: StingerName | number[], options?: { when?: 'beat' | 'now'; spacing?: number; level?: number }): number | null;
+    /** Play a leitmotif as the next phrase: the current place's own, or the scale degrees given. */
+    quote(motif?: number[]): number[];
+    /** Dip the music, e.g. under dialogue: duck(0.35), then duck(false). */
+    duck(level?: number | boolean, options?: { attack?: number; release?: number }): void;
+    /** Duck automatically while a node (e.g. a dialogue bus) carries sound; duckFrom(null) stops. */
+    duckFrom(node: AudioNode | null, options?: { threshold?: number; level?: number; attack?: number; release?: number; hold?: number }): void;
+    /** Load the sampled instruments for some styles (default: the current one). Resolves with their loading states. */
+    preload(styles?: StyleName | StyleName[]): Promise<State['samples']>;
+    /** Fade in, or unfold layer by layer over `unfold` seconds. Call from a user gesture. */
+    start(options?: { unfold?: number }): void;
+    stop(): void;
+    /** Schedule ahead. update(seconds) schedules that far in one go (e.g. a whole offline render). */
+    update(seconds?: number): void;
+    setScene(scene: Partial<Scene>): boolean;
+    setPlace(place: string): boolean;
+    setMood(mood: Mood, options?: { settle?: number }): boolean;
+    clearMood(): boolean;
+    addPlace(id: string, place: Place): Engine;
+    setVolume(volume: number): void;
+    setMix(levels: Partial<Record<Layer, number>>): void;
+    on<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): () => void;
+    off<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): void;
+    analyser(): AnalyserNode | null;
+    describe(): string;
+    dispose(): void;
+    readonly state: State;
+    readonly stats: { voices: number; maxVoices: number; stolen: number; skipped: number; padVoices: number; listeners: number; scheduledAhead: number; lastTick: number };
+    readonly output: AudioNode | null;
+    readonly context: BaseAudioContext | null;
+    readonly playing: boolean;
+    readonly scene: Scene;
+    readonly mood: Mood;
+    readonly pending: Scene | null;
+    readonly places: Record<string, Required<Omit<Place, 'mode' | 'root'>> & { id: string; root: number; scale: number[]; mode: string; modeName: string }>;
+    readonly mix: Record<Layer, number>;
+  }
+
+  export interface PathStep { root: number; mode: string; scale: number[] }
+
+  export function create(options?: Options): Engine;
+  export function definePlace(id: string, place: Place): Required<Omit<Place, 'mode' | 'root'>> & { id: string; root: number; scale: number[]; mode: string; modeName: string };
+  export function modulationPath(from: PathStep, to: PathStep): PathStep[];
+  /** The longest run that occurs twice in a sequence, and where: length 0 if nothing repeats. */
+  export function longestRepeat(seq: ArrayLike<unknown> | Iterable<unknown>): { length: number; first: number; second: number };
+  export const PRESETS: {
+    hush: Record<string, Place>;
+    /** @deprecated Moved to `examples/charted-dark.mjs`; leaves `PRESETS` in 0.8. */
+    chartedDark: Record<string, Place>;
+  };
+  export const SCALES: Record<ModeName, number[]>;
+  export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'hum' | 'dark'; leadSample?: InstrumentName; padSample?: InstrumentName; loopSample?: InstrumentName; loops: number; echoes: 'beat' | 'free'; reverse: number; slow: number; room?: RoomName; gain: number; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
+  export const STYLES: Record<StyleName, Style>;
+  export const ROOMS: Record<RoomName, { secs: number; damp: number; pre: number; early: number }>;
+  export const DEFAULT_SAMPLES: string;
+  export const STINGERS: Record<StingerName, { deg(L: number): number[]; spacing: number; level: number; home?: boolean; octave?: number }>;
+  export const LAYERS: Layer[];
+  export const NOTE_NAMES: string[];
+  export const TEMPO_RANGE: [number, number];
+  export const VERSION: string;
+  export const HARMONIES: Harmony[];
+  export type Meter = 3 | 4 | 5;
+  export type MeterName = '3/4' | '4/4' | '5/4';
+  export const METERS: Meter[];
+  export const THEMES: Partial<Record<StyleName, Theme>>;
+  export const PROGRESSIONS: Record<ProgressionName, { name: string; degrees?: number[]; colour?: { major: [number, string][]; minor: [number, string][] } }>;
+
+  export type SoundName = 'piano' | 'harp' | 'glass' | 'choir' | 'crystal' | 'deep';
+  /** Simple mode's sounds: each a ready-made place with its own instruments, key, tempo and room. */
+  export const SOUNDS: Record<SoundName, Place>;
+
+  /** Simple mode: a few controls over the whole engine. */
+  export interface Simple {
+    /** Start playing. Call from a user gesture. */
+    play(): Simple;
+    stop(): Simple;
+    /** Play if stopped, stop if playing. Returns whether it is now playing. */
+    toggle(): boolean;
+    /** Switch to a sound, gliding there. With no argument, the current sound. */
+    sound(name?: SoundName): SoundName;
+    /** The next sound in the list, round to the first again. */
+    next(): SoundName;
+    /** 0 calm to 1 lively, easing there over a couple of seconds. With no argument, the current mood. */
+    mood(value?: number): number;
+    /** 0–1. With no argument, the current volume. */
+    volume(value?: number): number;
+    /** Every sound's name, in order. */
+    readonly sounds: SoundName[];
+    readonly playing: boolean;
+    /** The full engine underneath, for anything simple mode leaves out. */
+    readonly engine: Engine;
+    dispose(): void;
+  }
+
+  /** Simple mode. Any other option is passed to create(); `places` and `place` are set for you. */
+  export function simple(options?: Omit<Options, 'places' | 'place' | 'volume'> & { sound?: SoundName; mood?: number; volume?: number }): Simple;
+
+  export interface RenderOptions extends Omit<Options, 'context' | 'autoUpdate' | 'worker' | 'audioSession' | 'destination'> {
+    /** Length in seconds (default 60, at most 3600). Ignored when you pass your own context. */
+    seconds?: number;
+    /** Default 44100. */
+    sampleRate?: number;
+    /** 1 or 2 (default 2). */
+    channels?: 1 | 2;
+    /** Seconds of fade at the end (default 4, or a quarter of a short render). */
+    fadeOut?: number;
+    /** Called before the music starts: setScene(), setMood(), setIntensity(), setMix()… */
+    setup?: (engine: Engine) => void;
+    /** Calls made at those times into the render, e.g. [[30, (h) => h.setScene({ place: 'cave' })]]. */
+    timeline?: [number, (engine: Engine) => void][];
+    /** Called about once a second of music with the fraction done, 0–1. */
+    onProgress?: (fraction: number) => void;
+    /** Styles whose recorded instruments to load first (default: the starting style). */
+    preload?: StyleName | StyleName[];
+    /** Your own OfflineAudioContext; its length sets the length. */
+    context?: OfflineAudioContext;
+  }
+  export interface WavOptions {
+    /** 16 (default, with seeded dither), 24, or 32 (float). */
+    bits?: 16 | 24 | 32;
+    /** false to turn off the 16-bit dither. */
+    dither?: boolean;
+  }
+  /** Render the music offline, faster than real time. Same seed and options, same notes. */
+  export function render(options?: RenderOptions): Promise<AudioBuffer>;
+  /** Encode an AudioBuffer as a WAV file. */
+  export function toWav(buffer: Pick<AudioBuffer, 'sampleRate' | 'numberOfChannels' | 'length' | 'getChannelData'>, options?: WavOptions): ArrayBuffer;
+  /** render(), then toWav(). */
+  export function renderWav(options?: RenderOptions & WavOptions): Promise<ArrayBuffer>;
 }
-
-/** A theme: a head (question) and a tail (answer), each 2–8 [eighth-note position 0–15, scale degree] pairs. */
-export interface Theme { head: [number, number][]; tail: [number, number][] }
-
-export interface Scene {
-  place: string;
-  /** -1 (warmer, darker) to 1 (brighter). */
-  tint: number;
-  /** Something is travelling: brings in a low hum. */
-  motion: boolean;
-  /** Up close: brings in faint beacons. */
-  near: boolean;
-}
-
-export interface Mood {
-  key?: NoteName | number | null;
-  mode?: ModeName | number[] | null;
-  style?: StyleName | null;
-  room?: RoomName | null;
-  bright?: number | null;
-  density?: number | null;
-  noise?: number | null;
-  space?: number | null;
-  tempo?: number | null;
-  loops?: number | null;
-  echoes?: 'beat' | 'free' | null;
-  cycle?: number | null;
-  meter?: Meter | MeterName | null;
-  breath?: number | null;
-  width?: number | null;
-  weather?: number | null;
-  harmony?: Harmony | 'color' | null;
-  theme?: boolean | Theme | null;
-  arc?: number | null;
-}
-
-export interface Options {
-  /** Same seed and same calls give the same music. */
-  seed?: number;
-  places?: Record<string, Place>;
-  /** Starting place id. Default: the first. */
-  place?: string;
-  /** 0–1. Default 0.5. */
-  volume?: number;
-  mix?: Partial<Record<Layer, number>>;
-  /** Play inside your own AudioContext. */
-  context?: BaseAudioContext;
-  /** Connect to your own node, e.g. a music bus. Default: context.destination. */
-  destination?: AudioNode;
-  /** false: call update() from your game loop instead of the built-in timer. Default true. */
-  autoUpdate?: boolean;
-  /** Seconds a new scene must hold before the music follows. Default 2.5. */
-  settle?: number;
-  /** Minimum seconds between scene changes. Default 4. */
-  minGap?: number;
-  /** Seconds between the one-note steps of a key or mode change. Default 3. */
-  keyStep?: number;
-  /** 'low' for lighter instruments and fewer voices on weak devices; 'auto' (default) picks from the device. */
-  quality?: 'high' | 'low' | 'auto';
-  /** Most melody notes ringing at once; the oldest fades to make room. Default 16 (6 on 'low'). */
-  maxVoices?: number;
-  /** false: use a page timer instead of a tiny Web Worker as the clock. Default true. */
-  worker?: boolean;
-  /** false: leave the page's audio session alone. By default iOS 16.4+ is set to 'playback'. */
-  audioSession?: boolean;
-  /** Where the sampled instruments live (default DEFAULT_SAMPLES), false for synth only, or your own loader. */
-  /** How much the motifs move on after each full form, 0–1. Default 0.3; 0 keeps them all session. */
-  drift?: number;
-  /** 2–8 tape-loop lengths in seconds (1–120 each). Default: chosen from the seed, no two in a simple ratio. */
-  loopLengths?: number[];
-  /** Seconds over which the layers come in on the first start, drone first. Default 0. */
-  unfold?: number;
-  /** 'plain' (default) or 'colour'; a place or setMood() can choose its own. */
-  harmony?: Harmony | 'color';
-  /** Themes for every place that doesn't choose: true for each style's own, or one of yours. Default false. */
-  theme?: boolean | Theme;
-  /** Slow arcs of mood for every place that doesn't choose, 0–1. Default 0. */
-  arc?: number;
-  /** Beats in a bar for every place that doesn't choose: 3, 4 (default) or 5. */
-  meter?: Meter | MeterName;
-  samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
-}
-
-export interface State {
-  key: string;
-  mode: string;
-  tempo: number;
-  style: StyleName;
-  room: RoomName;
-  /** Loading state of each sampled instrument asked for so far. */
-  samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
-  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter };
-  /** The melody is resting for this section. */
-  resting: boolean;
-  /** How many times the motifs have drifted. */
-  drifts: number;
-  /** The echoes sounding now. */
-  echoes: 'beat' | 'free';
-  /** Where the weather's walk is, -1 to 1. */
-  weather: number;
-  width: number;
-  /** The layers are still coming in. */
-  unfolding: boolean;
-  stepsToGo: number;
-  waiting: boolean;
-  section: 'A' | 'B' | 'C';
-  bar: number;
-  /** The time signature the music is in now; a change waits for the next phrase. */
-  meter: MeterName;
-  /** Scale degree of the current pad chord (0 is home). */
-  chord: number;
-  /** The current chord as a Roman numeral over home, e.g. 'IVmaj9', '♭VIadd9', 'vi7/3' (colour harmony). */
-  chordName: string;
-  harmony: Harmony;
-  /** Where the mood's slow arc is, and how much it adds to the intensity. */
-  arc: { stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; value: number };
-  quality: 'high' | 'low';
-  /** What keeps time: a Web Worker, a page timer, or your own update() calls. */
-  clock: 'worker' | 'timer' | 'manual';
-  intensity: number;
-  /** The level the music is ducked to (1 is not ducked). */
-  duck: number;
-}
-
-export interface Events {
-  change: { description: string; target: string; scene: Scene; from: string; steps: number; time: number };
-  key: { time: number; from: string; to: string; remaining: number };
-  tempo: { time: number; tempo: number };
-  section: { time: number; section: 'A' | 'B' | 'C'; phrase: number; rest: boolean };
-  phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean; theme?: 'statement' | 'varied' | 'sequence' | 'inverted' | 'augmented' };
-  meter: { time: number; meter: MeterName; beats: Meter };
-  arc: { time: number; stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; level: number; seconds?: number };
-  loop: { time: number; voice: number; note: number; period: number; slow: boolean };
-  swell: { time: number; note: number };
-  weather: { time: number; value: number; amount: number };
-  drift: { time: number; cycle: number; changed: { letter: string; how: 'note' | 'beat' | 'new' }[] };
-  /** With colour harmony: the chord's name, its bass, whether it is borrowed from outside the key, the progression it belongs to, and a suspension and the note it resolves to. */
-  chord: { time: number; notes: number[]; duration: number; degree: number; name?: string; bass?: number; colour?: boolean; progression?: string | null; sus?: { note: number; resolves: number; at: number } };
-  bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
-  room: { time: number; room: RoomName };
-  load: { instrument: InstrumentName };
-  skip: { time: number; steps: number };
-  intensity: { time: number; intensity: number };
-  stinger: { time: number; name: StingerName | 'custom'; degrees: number[] };
-  motif: { time: number; place: string; degrees: number[] };
-  duck: { time: number; level: number };
-  loaderror: { instrument: InstrumentName; error: string };
-  pulse: { time: number; note: number };
-  drone: { time: number; notes: number[] };
-  blip: { time: number };
-  start: { time: number };
-  stop: { time: number };
-}
-
-export interface Loop { period: number; degree: number; pan: number; plays: number; next: number }
-
-export interface Engine {
-  /** How much the motifs move on after each full form, 0–1, from the next form. */
-  setDrift(value: number): number;
-  readonly drift: number;
-  /** Retime the tape loops: 2–8 lengths in seconds, or null for lengths from the seed. Given lengths start together. */
-  setLoopLengths(lengths: number[] | null): Loop[];
-  readonly loops: Loop[];
-  /** Tension from 0 (calm) to 1 (full), easing there over `ramp` seconds (default 2). */
-  setIntensity(value: number, options?: { ramp?: number }): number;
-  readonly intensity: number;
-  /** A short cue in key, on the current instrument, from the next beat. Returns the audio time it starts. */
-  stinger(name: StingerName | number[], options?: { when?: 'beat' | 'now'; spacing?: number; level?: number }): number | null;
-  /** Play a leitmotif as the next phrase: the current place's own, or the scale degrees given. */
-  quote(motif?: number[]): number[];
-  /** Dip the music, e.g. under dialogue: duck(0.35), then duck(false). */
-  duck(level?: number | boolean, options?: { attack?: number; release?: number }): void;
-  /** Duck automatically while a node (e.g. a dialogue bus) carries sound; duckFrom(null) stops. */
-  duckFrom(node: AudioNode | null, options?: { threshold?: number; level?: number; attack?: number; release?: number; hold?: number }): void;
-  /** Load the sampled instruments for some styles (default: the current one). Resolves with their loading states. */
-  preload(styles?: StyleName | StyleName[]): Promise<State['samples']>;
-  /** Fade in, or unfold layer by layer over `unfold` seconds. Call from a user gesture. */
-  start(options?: { unfold?: number }): void;
-  stop(): void;
-  /** Schedule ahead. update(seconds) schedules that far in one go (e.g. a whole offline render). */
-  update(seconds?: number): void;
-  setScene(scene: Partial<Scene>): boolean;
-  setPlace(place: string): boolean;
-  setMood(mood: Mood, options?: { settle?: number }): boolean;
-  clearMood(): boolean;
-  addPlace(id: string, place: Place): Engine;
-  setVolume(volume: number): void;
-  setMix(levels: Partial<Record<Layer, number>>): void;
-  on<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): () => void;
-  off<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): void;
-  analyser(): AnalyserNode | null;
-  describe(): string;
-  dispose(): void;
-  readonly state: State;
-  readonly stats: { voices: number; maxVoices: number; stolen: number; skipped: number; padVoices: number; listeners: number; scheduledAhead: number; lastTick: number };
-  readonly output: AudioNode | null;
-  readonly context: BaseAudioContext | null;
-  readonly playing: boolean;
-  readonly scene: Scene;
-  readonly mood: Mood;
-  readonly pending: Scene | null;
-  readonly places: Record<string, Required<Omit<Place, 'mode' | 'root'>> & { id: string; root: number; scale: number[]; mode: string; modeName: string }>;
-  readonly mix: Record<Layer, number>;
-}
-
-export interface PathStep { root: number; mode: string; scale: number[] }
-
-export function create(options?: Options): Engine;
-export function definePlace(id: string, place: Place): Required<Omit<Place, 'mode' | 'root'>> & { id: string; root: number; scale: number[]; mode: string; modeName: string };
-export function modulationPath(from: PathStep, to: PathStep): PathStep[];
-/** The longest run that occurs twice in a sequence, and where: length 0 if nothing repeats. */
-export function longestRepeat(seq: ArrayLike<unknown> | Iterable<unknown>): { length: number; first: number; second: number };
-export const PRESETS: {
-  hush: Record<string, Place>;
-  /** @deprecated Moved to `examples/charted-dark.mjs`; leaves `PRESETS` in 0.8. */
-  chartedDark: Record<string, Place>;
-};
-export const SCALES: Record<ModeName, number[]>;
-export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'hum' | 'dark'; leadSample?: InstrumentName; padSample?: InstrumentName; loopSample?: InstrumentName; loops: number; echoes: 'beat' | 'free'; reverse: number; slow: number; room?: RoomName; gain: number; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
-export const STYLES: Record<StyleName, Style>;
-export const ROOMS: Record<RoomName, { secs: number; damp: number; pre: number; early: number }>;
-export const DEFAULT_SAMPLES: string;
-export const STINGERS: Record<StingerName, { deg(L: number): number[]; spacing: number; level: number; home?: boolean; octave?: number }>;
-export const LAYERS: Layer[];
-export const NOTE_NAMES: string[];
-export const TEMPO_RANGE: [number, number];
-export const VERSION: string;
-export const HARMONIES: Harmony[];
-export type Meter = 3 | 4 | 5;
-export type MeterName = '3/4' | '4/4' | '5/4';
-export const METERS: Meter[];
-export const THEMES: Partial<Record<StyleName, Theme>>;
-export const PROGRESSIONS: Record<ProgressionName, { name: string; degrees?: number[]; colour?: { major: [number, string][]; minor: [number, string][] } }>;
-
-export type SoundName = 'piano' | 'harp' | 'glass' | 'choir' | 'crystal' | 'deep';
-/** Simple mode's sounds: each a ready-made place with its own instruments, key, tempo and room. */
-export const SOUNDS: Record<SoundName, Place>;
-
-/** Simple mode: a few controls over the whole engine. */
-export interface Simple {
-  /** Start playing. Call from a user gesture. */
-  play(): Simple;
-  stop(): Simple;
-  /** Play if stopped, stop if playing. Returns whether it is now playing. */
-  toggle(): boolean;
-  /** Switch to a sound, gliding there. With no argument, the current sound. */
-  sound(name?: SoundName): SoundName;
-  /** The next sound in the list, round to the first again. */
-  next(): SoundName;
-  /** 0 calm to 1 lively, easing there over a couple of seconds. With no argument, the current mood. */
-  mood(value?: number): number;
-  /** 0–1. With no argument, the current volume. */
-  volume(value?: number): number;
-  /** Every sound's name, in order. */
-  readonly sounds: SoundName[];
-  readonly playing: boolean;
-  /** The full engine underneath, for anything simple mode leaves out. */
-  readonly engine: Engine;
-  dispose(): void;
-}
-
-/** Simple mode. Any other option is passed to create(); `places` and `place` are set for you. */
-export function simple(options?: Omit<Options, 'places' | 'place' | 'volume'> & { sound?: SoundName; mood?: number; volume?: number }): Simple;
-
-export interface RenderOptions extends Omit<Options, 'context' | 'autoUpdate' | 'worker' | 'audioSession' | 'destination'> {
-  /** Length in seconds (default 60, at most 3600). Ignored when you pass your own context. */
-  seconds?: number;
-  /** Default 44100. */
-  sampleRate?: number;
-  /** 1 or 2 (default 2). */
-  channels?: 1 | 2;
-  /** Seconds of fade at the end (default 4, or a quarter of a short render). */
-  fadeOut?: number;
-  /** Called before the music starts: setScene(), setMood(), setIntensity(), setMix()… */
-  setup?: (engine: Engine) => void;
-  /** Calls made at those times into the render, e.g. [[30, (h) => h.setScene({ place: 'cave' })]]. */
-  timeline?: [number, (engine: Engine) => void][];
-  /** Called about once a second of music with the fraction done, 0–1. */
-  onProgress?: (fraction: number) => void;
-  /** Styles whose recorded instruments to load first (default: the starting style). */
-  preload?: StyleName | StyleName[];
-  /** Your own OfflineAudioContext; its length sets the length. */
-  context?: OfflineAudioContext;
-}
-export interface WavOptions {
-  /** 16 (default, with seeded dither), 24, or 32 (float). */
-  bits?: 16 | 24 | 32;
-  /** false to turn off the 16-bit dither. */
-  dither?: boolean;
-}
-/** Render the music offline, faster than real time. Same seed and options, same notes. */
-export function render(options?: RenderOptions): Promise<AudioBuffer>;
-/** Encode an AudioBuffer as a WAV file. */
-export function toWav(buffer: Pick<AudioBuffer, 'sampleRate' | 'numberOfChannels' | 'length' | 'getChannelData'>, options?: WavOptions): ArrayBuffer;
-/** render(), then toWav(). */
-export function renderWav(options?: RenderOptions & WavOptions): Promise<ArrayBuffer>;
-
-declare const HushEngine: {
-  create: typeof create; simple: typeof simple; render: typeof render; renderWav: typeof renderWav; toWav: typeof toWav; SOUNDS: typeof SOUNDS; HARMONIES: typeof HARMONIES; METERS: typeof METERS; THEMES: typeof THEMES; PROGRESSIONS: typeof PROGRESSIONS; definePlace: typeof definePlace; modulationPath: typeof modulationPath; longestRepeat: typeof longestRepeat;
-  PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; ROOMS: typeof ROOMS; STINGERS: typeof STINGERS; DEFAULT_SAMPLES: string; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
-};
-export default HushEngine;

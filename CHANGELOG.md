@@ -4,7 +4,10 @@
 
 - **Export to audio.** `render(options)` renders any length of music (up to an hour) offline, faster than real time, and resolves with an `AudioBuffer`; `toWav(buffer, { bits })` encodes it as a 16-bit (dithered), 24-bit or 32-bit float WAV; `renderWav()` does both. Every `create()` option works, plus `seconds`, `sampleRate`, `channels`, `fadeOut` (4 s by default), `setup(engine)`, `timeline: [[seconds, fn]]` for changes at set times, `onProgress` and `preload`. The same seed and options give the same notes as live play, and the recorded instruments are loaded before the first note. In Chromium a minute renders in about eight seconds.
 - **The playground saves WAVs**: 1, 3 or 10 minutes of whatever you've set up, in either view, without stopping what's playing.
-- Both builds export `render`, `renderWav` and `toWav`, with types in `hush.d.ts`.
+- Both builds export `render`, `renderWav` and `toWav`, with types.
+- **Types that are right everywhere.** The types were only right in bundlers: in Node's own module modes, TypeScript told `require('hush-engine')` users to add a `.default` that isn't there, and gave `import` users CommonJS types. Now `import` gets `hush.d.mts`, `require()` gets `hush.d.ts` (written by the build from it, with `export =`), and a `<script>` tag gets a typed `HushEngine` global. [arethetypeswrong](https://arethetypeswrong.github.io) finds no problems in any mode.
+- **The types are checked.** A test fails if any export, engine or simple-mode method, `state` field or event is missing from the types (or declared but gone), and CI type-checks examples of `create()`, `simple()`, places, moods, meters, harmony, themes and events with TypeScript as ESM, CommonJS, a bundler and a script, including lines that must not compile (`meter: 6`, `sound: 'kazoo'`).
+- Fixed: the `samples` option's description had slipped onto `drift`.
 
 ## 0.7.0 · 15 December 2026
 
