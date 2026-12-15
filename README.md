@@ -38,8 +38,6 @@ It's small, dependency-free and built to live inside games: give it your audio c
 
 **Free forever.** Hush Engine is MIT-licensed and will never be paid, freemium or "pro". Its recorded instruments are public domain (CC0). Music you make with it is yours: use it in anything, commercial or not, with no royalties and no credit required.
 
-> It started as the soundtrack for [The Charted Dark](https://charl.space/games/), a slow space-trading game, where each faction's space has its own key and crossing a border should feel like a change in light, not a new track.
-
 ## Why it's different
 
 | | |
@@ -55,7 +53,7 @@ It's small, dependency-free and built to live inside games: give it your audio c
 | 🎮 **Made for games** | Your own `AudioContext` and mixer, your own game loop, scene changes that wait for the camera to settle, events on the audio clock. |
 | 🌱 **Deterministic** | The same seed and the same calls give the same music, so a saved game sounds the same when it loads. |
 | 🛡️ **Built to keep running** | A Web Worker clock that keeps time in background tabs, recovery from stalls without a burst of notes, a voice budget, a light mode for weak phones, iOS silent-switch handling, and every style checked in Chromium, Firefox and WebKit on every change. |
-| 🪶 **Small** | One file, no dependencies, about 60 KB unminified. Instruments load on demand. TypeScript types included. |
+| 🪶 **Small** | One file, no dependencies, about 24 KB gzipped (62 KB minified). Instruments load on demand. TypeScript types included. |
 
 ## Quick start
 
@@ -83,7 +81,7 @@ Hush Engine is distributed from GitHub, pinned to a release tag. The quickest wa
 
 Other ways to get it, all from GitHub:
 
-- **Download** `hush.mjs` (ES module) or `hush.js` (classic `<script>` tag, puts `HushEngine` on `window`) from the [latest release](https://github.com/charlfourie/hush-engine/releases/latest) and serve it with your game.
+- **Download** `hush.mjs` (ES module) or `hush.js` (classic `<script>` tag, puts `HushEngine` on `window`) from the [latest release](https://github.com/charlfourie/hush-engine/releases/latest) and serve it with your game. Each has a minified twin, `hush.min.mjs` and `hush.min.js`, attached to the same release.
 - **In a bundled project** (Vite, webpack, TypeScript), add the GitHub repository as a dependency, pinned to the tag, then `import { create } from 'hush-engine'`. Your package manager fetches it from GitHub and builds it on install:
 
   ```sh
@@ -375,7 +373,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `skip` | The page stalled and missed steps were skipped rather than crammed in: `{ steps }` |
 | `start` · `stop` | |
 
-Also exported: `definePlace`, `modulationPath`, `longestRepeat` (the longest run that occurs twice in any sequence), `PRESETS` (`hush`, `chartedDark`), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
+Also exported: `definePlace`, `modulationPath`, `longestRepeat` (the longest run that occurs twice in any sequence), `PRESETS` (`hush`; `chartedDark` is deprecated and now lives in [`examples/charted-dark.mjs`](examples/charted-dark.mjs)), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
 
 ## Recipes
 
@@ -392,7 +390,8 @@ function frame() { hush.update(); /* … */ requestAnimationFrame(frame); }
 <summary><strong>Regions on a map</strong></summary>
 
 ```js
-const hush = create({ places: PRESETS.chartedDark });
+import { places } from './charted-dark.mjs';   // examples/charted-dark.mjs: one key per faction
+const hush = create({ places });
 setInterval(() => hush.setScene({ place: regionAt(camera), near: camera.zoom > 8, motion: ship.moving }), 500);
 ```
 </details>
@@ -446,12 +445,13 @@ const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV
 - **A voice budget.** At most `maxVoices` melody notes ring at once; the oldest is faded in 40 ms to make room.
 - **A light mode** for weak phones (`quality: 'low'`, chosen automatically on devices reporting ≤ 2 GB of memory or ≤ 2 cores): one oscillator per pad and drone voice, lighter synth instruments, one wind band and reverbs capped at 4 s. **Same notes**: quality and samples never change the music, only how it's voiced.
 - **iOS:** the audio session is set to `playback`, so it plays with the ringer switch on silent, and the audio wakes up again after a call or when the tab comes back.
-- **Tested:** 47 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
+- **Tested:** 68 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
 
 ## Development
 
 ```sh
 node build.mjs                      # src/hush.mjs → dist/hush.mjs (ES module) and dist/hush.js (script tag / CommonJS)
+npm run build:min                   # also dist/hush.min.mjs and dist/hush.min.js (fetches esbuild with npx; releases do this)
 node build.mjs && node --test test/*.test.mjs   # the tests, with a stand-in audio context (Node 18+)
 node tools/check-browsers.mjs       # every style in Chromium, Firefox and WebKit (needs Playwright)
 node tools/repetition.mjs           # how repetitive it gets over three simulated hours, with and without drift
@@ -467,3 +467,5 @@ Where it's going: [ROADMAP.md](ROADMAP.md). Want to help: [CONTRIBUTING.md](CONT
 ## Licence
 
 The engine is MIT © [Charl Fourie](https://charl.space), and free forever. The recorded instruments in `samples/` come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios, released under CC0 (public domain): thank you. Music made with Hush Engine belongs to whoever makes it.
+
+Hush Engine started as the soundtrack for [The Charted Dark](https://charl.space/games/), a slow space-trading game where each faction's space has its own key and crossing a border should feel like a change in light, not a new track. Its regions are in [`examples/charted-dark.mjs`](examples/charted-dark.mjs).

@@ -259,7 +259,11 @@ export function definePlace(id: string, place: Place): Required<Omit<Place, 'mod
 export function modulationPath(from: PathStep, to: PathStep): PathStep[];
 /** The longest run that occurs twice in a sequence, and where: length 0 if nothing repeats. */
 export function longestRepeat(seq: ArrayLike<unknown> | Iterable<unknown>): { length: number; first: number; second: number };
-export const PRESETS: Record<'hush' | 'chartedDark', Record<string, Place>>;
+export const PRESETS: {
+  hush: Record<string, Place>;
+  /** @deprecated Moved to `examples/charted-dark.mjs`; leaves `PRESETS` in 0.8. */
+  chartedDark: Record<string, Place>;
+};
 export const SCALES: Record<ModeName, number[]>;
 export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'hum' | 'dark'; leadSample?: InstrumentName; padSample?: InstrumentName; loopSample?: InstrumentName; loops: number; echoes: 'beat' | 'free'; reverse: number; slow: number; room?: RoomName; gain: number; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
 export const STYLES: Record<StyleName, Style>;

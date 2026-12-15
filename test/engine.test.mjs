@@ -1127,3 +1127,11 @@ test('simple mode plays its style themes in slow arcs', async () => {
   const { SOUNDS } = await import('../dist/hush.mjs');
   assert.ok(Object.values(SOUNDS).every((s) => s.theme === true && s.arc > 0));
 });
+
+test('the Charted Dark regions live in examples/, and the deprecated preset still matches them', async () => {
+  const { places } = await import('../examples/charted-dark.mjs');
+  assert.deepEqual(places, PRESETS.chartedDark);
+  const hush = create({ seed: 3, context: new MockAudioContext(), autoUpdate: false, samples: false, places });
+  assert.deepEqual(Object.keys(hush.places), Object.keys(places));
+  hush.dispose();
+});

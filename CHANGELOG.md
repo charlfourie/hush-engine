@@ -24,6 +24,9 @@ Simple mode, colour harmony, and themes in slow arcs.
 - **The playground opens in a simple view**: play, the six sounds, one mood dial and volume. The "every control" button brings back the full playground.
 - Nothing else changes: `create()` (harmony `'plain'` by default) plays exactly the notes 0.6.1 played.
 
+- **Its own project.** The Charted Dark's regions move to [`examples/charted-dark.mjs`](examples/charted-dark.mjs); `PRESETS.chartedDark` still works but is deprecated and leaves in 0.8. The game is now a credit at the end of the README rather than part of the pitch.
+- **Minified builds**: `npm run build:min` makes `dist/hush.min.js` and `dist/hush.min.mjs` (about 24 KB gzipped), and every release attaches them.
+
 ## 0.6.1 · 8 December 2026
 
 Piano and hums.
