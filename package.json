@@ -1,5 +1,6 @@
 {
   "name": "hush-engine",
+  "private": true,
   "version": "0.6.1",
   "description": "Generative ambient music for the browser and games. Never loops, never wears thin, always in key; real recorded instruments, free forever.",
   "keywords": [
@@ -40,7 +41,7 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node build.mjs && node --test test/*.test.mjs",
-    "prepublishOnly": "npm test",
+    "prepare": "node build.mjs",
     "test:browsers": "node tools/check-browsers.mjs",
     "report:repetition": "node build.mjs && node tools/repetition.mjs"
   }
