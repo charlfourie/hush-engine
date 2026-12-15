@@ -406,7 +406,32 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `skip` | The page stalled and missed steps were skipped rather than crammed in: `{ steps }` |
 | `start` · `stop` | |
 
-Also exported: `definePlace`, `modulationPath`, `longestRepeat` (the longest run that occurs twice in any sequence), `PRESETS` (`hush`; `chartedDark` is deprecated and now lives in [`examples/charted-dark.mjs`](examples/charted-dark.mjs)), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
+Also exported: `render`, `renderWav` and `toWav` ([export](#export-to-audio-render-renderwav-towav)), `definePlace`, `modulationPath`, `longestRepeat` (the longest run that occurs twice in any sequence), `PRESETS` (`hush`; `chartedDark` is deprecated and now lives in [`examples/charted-dark.mjs`](examples/charted-dark.mjs)), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
+
+### Export to audio: `render()`, `renderWav()`, `toWav()`
+
+Render minutes of music offline, faster than real time, and save it as a WAV: for a trailer, a video, or an engine that can't run Web Audio. The same seed and options give the same notes every time. The playground has buttons for it (1, 3 or 10 minutes of whatever you've set up).
+
+```js
+import { renderWav } from 'hush-engine';
+
+const wav = await renderWav({
+  seed: 7, seconds: 180,                                     // any create() option works too
+  places: { shore: { root: 'F', style: 'tape' }, cave: { root: 'D', mode: 'aeolian', style: 'deep' } },
+  setup: (h) => h.setIntensity(0.3, { ramp: 0 }),           // before the music starts
+  timeline: [[90, (h) => h.setScene({ place: 'cave' })]],   // changes at set times
+  onProgress: (f) => bar.value = f,
+});
+const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+```
+
+| | |
+|---|---|
+| `render(options)` | Resolves with an `AudioBuffer`. Takes every `create()` option, plus `seconds` (60, up to 3600), `sampleRate` (44100), `channels` (2), `fadeOut` (4 s), `setup(engine)`, `timeline: [[seconds, fn]]`, `onProgress(fraction)`, `preload` (styles to load first; default the starting one) and `context` (your own `OfflineAudioContext`). Quality is `'high'` unless you say otherwise. |
+| `toWav(buffer, { bits, dither })` | Encodes an `AudioBuffer` as a WAV `ArrayBuffer`: `bits` 16 (default, with a seeded dither so the file is the same every time), 24 or 32 (float). |
+| `renderWav(options)` | `render()`, then `toWav()`, in one call. |
+
+The recorded instruments are loaded before the first note, so they play from the start. Rendering needs a browser; Firefox can't pause an offline render, so there the whole render is scheduled at once and `timeline` can only use time 0 (it throws otherwise). Memory: a render holds the whole piece as 32-bit floats, about 21 MB a stereo minute, and a 16-bit WAV is half that.
 
 ## Recipes
 
@@ -458,7 +483,9 @@ const hush = create({ samples: '/assets/hush-samples/' });
 </details>
 
 <details>
-<summary><strong>Render to audio, offline</strong></summary>
+<summary><strong>Render to audio by hand, with your own OfflineAudioContext</strong></summary>
+
+`render()` does this for you; here it is spelled out, for when you want the graph yourself (to add your own effects after `hush.output`, say).
 
 ```js
 const secs = 120, ctx = new OfflineAudioContext(2, 44100 * secs, 44100);
@@ -467,7 +494,7 @@ await hush.preload();                         // so the recorded piano plays fro
 hush.start();
 if (ctx.suspend) for (let t = 0.25; t < secs; t += 0.25) ctx.suspend(t).then(() => { hush.update(); ctx.resume(); });
 else hush.update(secs);                      // Firefox can't suspend an offline render: schedule it all at once
-const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV for a trailer
+const wav = toWav(await ctx.startRendering());
 ```
 </details>
 
@@ -478,7 +505,7 @@ const buffer = await ctx.startRendering();   // an AudioBuffer: encode it to WAV
 - **A voice budget.** At most `maxVoices` melody notes ring at once; the oldest is faded in 40 ms to make room.
 - **A light mode** for weak phones (`quality: 'low'`, chosen automatically on devices reporting ≤ 2 GB of memory or ≤ 2 cores): one oscillator per pad and drone voice, lighter synth instruments, one wind band and reverbs capped at 4 s. **Same notes**: quality and samples never change the music, only how it's voiced.
 - **iOS:** the audio session is set to `playback`, so it plays with the ringer switch on silent, and the audio wakes up again after a call or when the tab comes back.
-- **Tested:** 73 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
+- **Tested:** 92 unit tests, including a simulated 12-hour session (nothing grows, nothing drifts), and every style rendered with the recorded instruments in **Chromium, Firefox and WebKit** on every push. A 30-minute real render through place changes holds its level within a few dB with no glitches.
 
 ## Development
 

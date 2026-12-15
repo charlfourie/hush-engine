@@ -12,3 +12,4 @@ void n;
 HushEngine.default;
 // @ts-expect-error 7/8 is not a meter
 HushEngine.create({ meter: '7/8' });
+void HushEngine.renderWav({ seconds: 30 }).then((wav: ArrayBuffer) => void wav);

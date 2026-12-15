@@ -35,7 +35,9 @@ button { font: inherit; }
 .view { white-space: nowrap; }
 @media (max-width: 640px) { .top { grid-template-columns: auto 1fr; } .view { grid-column: 1 / -1; justify-self: start; } }
 /* Simple view: play, a sound, a mood and the volume. Everything else waits behind "every control". */
-.player.is-simple > :not(.top):not(.simple) { display: none; }
+.player.is-simple > :not(.top):not(.simple):not(.export) { display: none; }
+.export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.export .chip:disabled { opacity: 0.5; cursor: progress; }
 .player:not(.is-simple) > .simple { display: none; }
 .simple { display: grid; gap: 1.25rem; }
 .simple .chip { font-size: 1rem; padding: 0.5rem 1.125rem; }
@@ -270,6 +272,15 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       </div>
     </details>
     <p class="note">Changes wait half a second for you to stop dragging, then move off. A key or mode change walks one note at a time, about every three seconds, and the circle shows the route.</p>
+    <div class="export" role="group" aria-label="Save as WAV">
+      <span class="label">save as wav</span>
+      <div class="chips" id="exports">
+        <button class="chip" type="button" data-minutes="1">1 min</button>
+        <button class="chip" type="button" data-minutes="3">3 min</button>
+        <button class="chip" type="button" data-minutes="10">10 min</button>
+      </div>
+      <span class="label" id="export-status" aria-live="polite">the sound you've set up, rendered faster than real time</span>
+    </div>
   </section>
 
   <section aria-labelledby="theory-h">
@@ -568,6 +579,36 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
   $('intensity').addEventListener('input', (e) => { $('s-mood').value = e.target.value; moodLabel(+e.target.value); });
   $('s-vol').addEventListener('input', (e) => { $('v-s-vol').textContent = e.target.value + '%'; $('vol').value = e.target.value; label('vol'); hush.setVolume(e.target.value / 100); });
   $('vol').addEventListener('input', (e) => { $('s-vol').value = e.target.value; $('v-s-vol').textContent = e.target.value + '%'; });
+
+  // ---------- export ----------
+  // Renders what's set up now (place, mood, mix, intensity, volume) from the start, offline, and saves
+  // a WAV. Same seed and settings, same notes. Needs no play button and doesn't stop what's playing.
+  const exportBtns = [...document.querySelectorAll('#exports .chip')], exportStatus = $('export-status');
+  exportBtns.forEach((b) => b.addEventListener('click', async () => {
+    const minutes = +b.dataset.minutes, scene = hush.pending || hush.scene, mood = hush.mood, mix = hush.mix;
+    const intensity = hush.state.intensity, style = hush.state.target.style;
+    exportBtns.forEach((x) => { x.disabled = true; });
+    exportStatus.textContent = 'rendering ' + minutes + ' min · 0%';
+    try {
+      const wav = await H.renderWav({
+        seed: 0xC0FFEE, seconds: minutes * 60, places: { ...PLACES, ...SOUND_PLACES }, place: scene.place,
+        volume: $('vol').value / 100, drift: $('drift').value / 100, mix, preload: style,
+        samples: new URL('samples/', location.href).href,
+        setup: (e) => { e.setScene(scene); if (Object.keys(mood).length) e.setMood(mood); e.setIntensity(intensity, { ramp: 0 }); },
+        onProgress: (f) => { exportStatus.textContent = 'rendering ' + minutes + ' min · ' + Math.round(f * 100) + '%'; },
+      });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      a.download = 'hush-' + hush.describe().toLowerCase().replace(/[^a-z0-9♯♭]+/g, '-').replace(/^-|-$/g, '') + '-' + minutes + 'min.wav';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      exportStatus.textContent = 'saved ' + a.download + ' · ' + (wav.byteLength / 1048576).toFixed(0) + ' MB';
+    } catch (e) {
+      exportStatus.textContent = 'could not render: ' + (e && e.message || e);
+    } finally {
+      exportBtns.forEach((x) => { x.disabled = false; });
+    }
+  }));
 
   const player = $('player'), viewBtn = $('view');
   function setView(simpleView) {

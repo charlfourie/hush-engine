@@ -67,3 +67,34 @@ export function mockFetch(instruments = { piano: [48, 60, 72], organ: [48, 60, 7
   fn.calls = calls;
   return fn;
 }
+
+// A stand-in for OfflineAudioContext: suspend(t) pauses at t, and startRendering() walks through
+// the pauses in order, then hands back a buffer filled with `fill` (so fades can be measured).
+// canSuspend: false behaves like Firefox, which can't suspend an offline render.
+export class MockOfflineAudioContext extends MockAudioContext {
+  constructor(channels, length, sampleRate, { canSuspend = true, fill = 0.5 } = {}) {
+    super({ sampleRate });
+    this.numberOfChannels = channels; this.length = length; this.fill = fill; this.pauses = [];
+    this.state = 'suspended';
+    if (!canSuspend) this.suspend = undefined;
+  }
+  suspend(t) {
+    if (t >= this.length / this.sampleRate) return Promise.reject(new Error('suspend after the end'));
+    if (this.pauses.some((p) => p.t === t)) return Promise.reject(new Error('two suspends at once'));
+    return new Promise((resolve) => this.pauses.push({ t, resolve }));
+  }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  async startRendering() {
+    this.state = 'running';
+    for (const p of this.pauses.sort((a, b) => a.t - b.t)) {
+      this.currentTime = p.t; this.state = 'suspended';
+      p.resolve(); await null; await null;
+      if (this.state !== 'running') throw new Error(`not resumed at ${p.t}`);
+    }
+    this.currentTime = this.length / this.sampleRate;
+    const b = this.createBuffer(this.numberOfChannels, this.length);
+    b.sampleRate = this.sampleRate;
+    for (let c = 0; c < this.numberOfChannels; c++) b.getChannelData(c).fill(this.fill);
+    return b;
+  }
+}

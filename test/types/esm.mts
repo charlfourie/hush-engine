@@ -80,3 +80,14 @@ h.setMood({ style: 'polka' });
 h.on('explode', () => {});
 // @ts-expect-error tempo is a number
 h.setMood({ tempo: 'fast' });
+
+// export to audio
+import { render, renderWav, toWav } from 'hush-engine';
+import type { RenderOptions } from 'hush-engine';
+const ro: RenderOptions = { seed: 3, seconds: 90, places: { cave }, setup: (e) => e.setIntensity(0.4), timeline: [[30, (e) => e.setScene({ place: 'cave' })]], onProgress: (f) => void f, preload: ['deep'] };
+void render(ro).then((buf: AudioBuffer) => { const wav: ArrayBuffer = toWav(buf, { bits: 24 }); void wav; });
+void renderWav({ ...ro, bits: 16, dither: false }).then((wav: ArrayBuffer) => void wav);
+// @ts-expect-error 8-bit WAVs aren't offered
+toWav(new AudioBuffer({ length: 1, sampleRate: 44100 }), { bits: 8 });
+// @ts-expect-error a render drives itself
+render({ autoUpdate: true });

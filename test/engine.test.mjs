@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { create, definePlace, modulationPath, PRESETS, SCALES, METERS, STYLES, ROOMS, STINGERS, LAYERS, VERSION } from '../dist/hush.mjs';
-import { MockAudioContext, advance, mockFetch } from './mock-audio.mjs';
+import { create, render, renderWav, toWav, definePlace, modulationPath, PRESETS, SCALES, METERS, STYLES, ROOMS, STINGERS, LAYERS, VERSION } from '../dist/hush.mjs';
+import { MockAudioContext, MockOfflineAudioContext, advance, mockFetch } from './mock-audio.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -1378,4 +1378,122 @@ test('simple mode: cues, and sounds that travel', async () => {
   assert.equal(h.engine.state.key, 'E');
   assert.equal(cues[cues.length - 1].name, 'arrive');
   h.dispose();
+});
+
+// ---------- export: offline render to WAV ----------
+function offlineRender(o = {}, ctxOpts = {}) {
+  const secs = o.seconds ?? 30, sr = 4000;
+  const ctx = new MockOfflineAudioContext(2, secs * sr, sr, ctxOpts);
+  const notes = [];
+  return render({ seed: 3, samples: false, context: ctx, ...o, setup: (h) => { listen(h, notes); o.setup?.(h); } })
+    .then((buffer) => ({ buffer, notes, ctx }));
+}
+// the notes as they are scheduled: melody, chords, drone, tape loops
+const listen = (h, out) => { for (const ev of ['bell', 'chord', 'drone', 'loop', 'phrase']) h.on(ev, (d) => out.push([ev, +d.time.toFixed(3), d.note ?? d.notes ?? d.section])); };
+const BUSY = { p: { root: 'D', mode: 'dorian', density: 0.8, style: 'glass', loops: 1 } };
+
+test('render: plays the same notes as a live engine with the same seed', async () => {
+  const { notes } = await offlineRender({ seconds: 60, places: BUSY });
+  const ctx = new MockAudioContext(), live = [];
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, places: BUSY });
+  listen(hush, live); hush.start(); advance(ctx, hush, 60);
+  assert.ok(notes.filter((e) => e[0] === 'bell').length > 10, 'some melody');
+  // compare what both scheduled inside the minute
+  const inside = (l) => l.filter((e) => e[1] < 59);
+  assert.deepEqual(inside(notes), inside(live));
+  const again = await offlineRender({ seconds: 60, places: BUSY });
+  assert.deepEqual(again.notes, notes);
+});
+
+test('render: fades out at the end, and reports progress', async () => {
+  const progress = [];
+  const { buffer } = await offlineRender({ seconds: 20, fadeOut: 4, onProgress: (f) => progress.push(f) });
+  const L = buffer.getChannelData(0), sr = 4000;
+  assert.equal(L[sr * 10], 0.5);
+  assert.equal(L[sr * 16 - 1], 0.5);
+  assert.ok(Math.abs(L[sr * 18] - 0.25) < 0.01, 'half way down the fade');
+  assert.ok(L[L.length - 1] < 0.001);
+  assert.ok(progress.length >= 15 && progress.every((p, i) => i === 0 || p > progress[i - 1]));
+  assert.equal(progress.at(-1), 1);
+});
+
+test('render: setup and timeline steer the music, and the engine is released', async () => {
+  const changes = [];
+  let engine;
+  await offlineRender({
+    seconds: 40,
+    setup: (h) => { engine = h; h.on('change', (d) => changes.push([+d.time.toFixed(2), d.scene.place])); },
+    timeline: [[10, (h) => h.setScene({ place: 'deepsea' })]],
+  });
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0][1], 'deepsea');
+  assert.ok(changes[0][0] >= 10 + 2.5 && changes[0][0] < 14, 'after it settles');
+  assert.equal(engine.playing, false);
+  assert.throws(() => engine.start(), /disposed/);
+});
+
+test('render: without suspend (Firefox) it schedules everything up front, and timelines are refused', async () => {
+  const { notes } = await offlineRender({ seconds: 30, places: BUSY }, { canSuspend: false });
+  assert.ok(notes.filter((e) => e[0] === 'bell').length > 5);
+  assert.ok(Math.max(...notes.map((e) => e[1])) > 25, 'notes all the way through');
+  await assert.rejects(offlineRender({ seconds: 30, timeline: [[5, () => {}]] }, { canSuspend: false }), /can't pause/);
+});
+
+test('render: options are checked', async () => {
+  await assert.rejects(render({ samples: false }), /OfflineAudioContext/);
+  await assert.rejects(render({ context: new MockAudioContext(), samples: false }), /OfflineAudioContext/);
+  await assert.rejects(offlineRender({ timeline: [[5]] }), /timeline/);
+  await assert.rejects(offlineRender({ channels: 3 }), /channels/);
+});
+
+test('toWav: 16-bit, 24-bit and float files with correct headers and samples', () => {
+  const sr = 8000, len = 100, data = [new Float32Array(len), new Float32Array(len)];
+  data[0][0] = 1; data[0][1] = -1; data[0][2] = 0.5; data[0][3] = 2; data[0][4] = NaN; data[1][0] = -0.25;
+  const buf = { sampleRate: sr, numberOfChannels: 2, length: len, getChannelData: (c) => data[c] };
+  for (const bits of [16, 24, 32]) {
+    const wav = toWav(buf, { bits, dither: false }), v = new DataView(wav), b = bits / 8;
+    const tag = (o) => String.fromCharCode(...new Uint8Array(wav, o, 4));
+    assert.equal(tag(0), 'RIFF'); assert.equal(tag(8), 'WAVE'); assert.equal(tag(12), 'fmt '); assert.equal(tag(36), 'data');
+    assert.equal(wav.byteLength, 44 + len * 2 * b);
+    assert.equal(v.getUint32(4, true), wav.byteLength - 8);
+    assert.equal(v.getUint16(20, true), bits === 32 ? 3 : 1);
+    assert.equal(v.getUint16(22, true), 2);
+    assert.equal(v.getUint32(24, true), sr);
+    assert.equal(v.getUint32(28, true), sr * 2 * b);
+    assert.equal(v.getUint16(32, true), 2 * b);
+    assert.equal(v.getUint16(34, true), bits);
+    assert.equal(v.getUint32(40, true), len * 2 * b);
+    const at = (frame, c) => {
+      const o = 44 + (frame * 2 + c) * b;
+      if (bits === 16) return v.getInt16(o, true) / 32767;
+      if (bits === 32) return v.getFloat32(o, true);
+      return (((v.getUint8(o + 2) << 24) | (v.getUint8(o + 1) << 16) | (v.getUint8(o) << 8)) >> 8) / 8388607;
+    };
+    assert.ok(Math.abs(at(0, 0) - 1) < 1e-4);
+    assert.ok(Math.abs(at(1, 0) + 1) < 1e-4);
+    assert.ok(Math.abs(at(2, 0) - 0.5) < 1e-4);
+    assert.equal(at(4, 0), 0, 'NaN becomes silence');
+    assert.ok(Math.abs(at(0, 1) + 0.25) < 1e-4, 'channels interleave');
+    if (bits === 32) assert.equal(at(3, 0), 2, 'float keeps overs'); else assert.ok(Math.abs(at(3, 0) - 1) < 1e-4, 'clipped');
+  }
+  // dither: tiny, and the same every time
+  const a = new Uint8Array(toWav(buf)), b2 = new Uint8Array(toWav(buf));
+  assert.deepEqual(a, b2);
+  const quiet = new DataView(a.buffer).getInt16(44 + (50 * 2) * 2, true);
+  assert.ok(Math.abs(quiet) <= 1);
+  assert.throws(() => toWav(buf, { bits: 8 }), /bits/);
+  assert.throws(() => toWav({}), /AudioBuffer/);
+});
+
+test('renderWav: renders and encodes in one call', async () => {
+  const sr = 4000, ctx = new MockOfflineAudioContext(1, sr * 10, sr);
+  const wav = await renderWav({ seed: 2, samples: false, context: ctx, bits: 24 });
+  const v = new DataView(wav);
+  assert.equal(v.getUint16(22, true), 1);
+  assert.equal(v.getUint16(34, true), 24);
+  assert.equal(wav.byteLength, 44 + sr * 10 * 3);
+});
+
+test('render: a throw in a timeline call rejects the render instead of leaving it paused', async () => {
+  await assert.rejects(offlineRender({ seconds: 20, timeline: [[5, () => { throw new Error('oops'); }]] }), /oops/);
 });

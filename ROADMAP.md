@@ -73,7 +73,8 @@ From ambient production practice: movement over minutes, not seconds, a clean lo
 
 ## 0.8: tools
 
-- [ ] **Stems and WAV export.** A helper that renders separate layers to WAV files, for trailers and for engines that can't run Web Audio.
+- [x] **WAV export.** `render()`, `renderWav()` and `toWav()`, and buttons in the playground, for trailers and for engines that can't run Web Audio.
+- [ ] **Stems.** The same render, one WAV per layer.
 - [ ] **Hush Studio.** The playground grows into a free tool for designing places and styles by ear and exporting them as JSON.
 - [ ] **More recorded instruments**: strings and voices, as permissively licensed recordings become available.
 - [ ] **Field recordings**: public-domain rain, water, wind and room tone, blended under the synths, one per place.

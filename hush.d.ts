@@ -358,4 +358,37 @@ declare namespace HushEngine {
 
   /** Simple mode. Any other option is passed to create(); `places` and `place` are set for you. */
   export function simple(options?: Omit<Options, 'places' | 'place' | 'volume'> & { sound?: SoundName; mood?: number; volume?: number }): Simple;
+
+  export interface RenderOptions extends Omit<Options, 'context' | 'autoUpdate' | 'worker' | 'audioSession' | 'destination'> {
+    /** Length in seconds (default 60, at most 3600). Ignored when you pass your own context. */
+    seconds?: number;
+    /** Default 44100. */
+    sampleRate?: number;
+    /** 1 or 2 (default 2). */
+    channels?: 1 | 2;
+    /** Seconds of fade at the end (default 4, or a quarter of a short render). */
+    fadeOut?: number;
+    /** Called before the music starts: setScene(), setMood(), setIntensity(), setMix()… */
+    setup?: (engine: Engine) => void;
+    /** Calls made at those times into the render, e.g. [[30, (h) => h.setScene({ place: 'cave' })]]. */
+    timeline?: [number, (engine: Engine) => void][];
+    /** Called about once a second of music with the fraction done, 0–1. */
+    onProgress?: (fraction: number) => void;
+    /** Styles whose recorded instruments to load first (default: the starting style). */
+    preload?: StyleName | StyleName[];
+    /** Your own OfflineAudioContext; its length sets the length. */
+    context?: OfflineAudioContext;
+  }
+  export interface WavOptions {
+    /** 16 (default, with seeded dither), 24, or 32 (float). */
+    bits?: 16 | 24 | 32;
+    /** false to turn off the 16-bit dither. */
+    dither?: boolean;
+  }
+  /** Render the music offline, faster than real time. Same seed and options, same notes. */
+  export function render(options?: RenderOptions): Promise<AudioBuffer>;
+  /** Encode an AudioBuffer as a WAV file. */
+  export function toWav(buffer: Pick<AudioBuffer, 'sampleRate' | 'numberOfChannels' | 'length' | 'getChannelData'>, options?: WavOptions): ArrayBuffer;
+  /** render(), then toWav(). */
+  export function renderWav(options?: RenderOptions & WavOptions): Promise<ArrayBuffer>;
 }
