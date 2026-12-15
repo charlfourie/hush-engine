@@ -2,7 +2,7 @@ name: Release
 
 # Push a tag like v0.6.1 (or publish a release with a new tag on GitHub) to test
 # that version and attach dist/hush.js and dist/hush.mjs to its GitHub release.
-# Hush Engine is distributed from GitHub only, not npm. See "Releasing" in CONTRIBUTING.md.
+# Hush Engine is distributed from GitHub only. See "Releasing" in CONTRIBUTING.md.
 
 on:
   push:

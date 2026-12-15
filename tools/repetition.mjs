@@ -7,7 +7,7 @@
 //   shapes     how many different phrase shapes were heard
 //   longest    the longest run of melody notes heard twice, exactly
 //
-// Run with: npm run report:repetition  [-- hours=3 seeds=1,42,777 places=harbour,dawn]
+// Run with: node tools/repetition.mjs  [hours=3 seeds=1,42,777 places=harbour,dawn]
 import { create, longestRepeat, PRESETS } from '../dist/hush.mjs';
 import { MockAudioContext, advance } from '../test/mock-audio.mjs';
 

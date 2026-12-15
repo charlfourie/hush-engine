@@ -1,6 +1,6 @@
 // Renders every style offline in Chromium, Firefox and WebKit with the recorded instruments, and fails
 // if any style is silent, broken (NaN), clipping, out of balance with the others, or can't load its
-// instruments. Run with: npm run test:browsers  (needs: npx playwright install chromium firefox webkit)
+// instruments. Run with: node tools/check-browsers.mjs  (needs Playwright with Chromium, Firefox and WebKit)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';

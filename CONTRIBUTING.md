@@ -13,19 +13,19 @@ Thanks for wanting to help. Hush Engine is small on purpose, so a few ground rul
 ## Working on it
 
 ```sh
-npm test    # builds dist/ and runs the tests with a stand-in audio context
+node build.mjs && node --test test/*.test.mjs   # builds dist/ and runs the tests with a stand-in audio context
 ```
 
-Open `index.html` through a static server (`npx serve .`) to listen. Change `src/hush.mjs`, never `dist/` by hand.
+Open `index.html` through a static server (`python3 -m http.server`) to listen. Change `src/hush.mjs`, never `dist/` by hand.
 
 - Add a test for anything musical you change: notes in scale, steps of one note, spacing, determinism.
 - Keep the README's API tables and `hush.d.ts` in step with the code.
 - Add a line to `CHANGELOG.md`.
-- For anything that changes the melody over time, run `npm run report:repetition` before and after.
+- For anything that changes the melody over time, run `node tools/repetition.mjs` before and after.
 
 ## Releasing
 
-Hush Engine is distributed from GitHub, not npm (`package.json` is marked `private` so it can't be published by accident). A release is a version tag.
+Hush Engine is distributed from GitHub only (`package.json` is marked `private` so it can't be published to a registry by accident). A release is a version tag.
 
 1. Bump `version` in `package.json` and add a `## x.y.z · date` section to `CHANGELOG.md`. Merge that to `main`.
 2. Tag `main` as `vx.y.z`: either draft a new release on GitHub with a new tag on `main` and publish it, or
@@ -37,7 +37,7 @@ Hush Engine is distributed from GitHub, not npm (`package.json` is marked `priva
 
 3. `.github/workflows/release.yml` runs the tests on Node 18, 20 and 22, checks the tag matches `package.json` and the changelog, creates the GitHub release from the changelog section if there isn't one yet, and attaches `dist/hush.js` and `dist/hush.mjs` to it. Re-running it is safe.
 
-Once tagged, the version can be installed with `npm install github:charlfourie/hush-engine#vx.y.z` (the `prepare` script builds `dist/`) and loaded from `https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@vx.y.z/src/hush.mjs`.
+Once tagged, the version can be loaded from `https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@vx.y.z/src/hush.mjs`, downloaded from the release, or added to a bundled project as `github:charlfourie/hush-engine#vx.y.z` (the `prepare` script builds `dist/`).
 
 ## Reporting a problem
 
