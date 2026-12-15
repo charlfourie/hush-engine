@@ -47,7 +47,7 @@ Releases are published to npm by `.github/workflows/release.yml` when a version 
 - Workflow filename: `release.yml`
 - Environment: `npm`
 
-Then, on the same page, it's worth setting **Publishing access** to require 2FA and disallow tokens, so only this workflow (or you, with 2FA) can publish.
+Then, on the same page, it's worth setting **Publishing access** to require 2FA and disallow tokens, so only this workflow (or you, with 2FA) can publish. That also turns off the token fallback below.
 
 **Token fallback.** If trusted publishing isn't set up, create a granular access token on npmjs.com with read and write access to `hush-engine` and **Bypass 2FA** ticked, and add it as a repository secret named `NPM_TOKEN`. The workflow uses it only when the secret exists.
 
