@@ -25,14 +25,21 @@
   "types": "./hush.d.ts",
   "exports": {
     ".": {
-      "types": "./hush.d.ts",
-      "import": "./dist/hush.mjs",
-      "require": "./dist/hush.js"
-    }
+      "import": {
+        "types": "./hush.d.mts",
+        "default": "./dist/hush.mjs"
+      },
+      "require": {
+        "types": "./hush.d.ts",
+        "default": "./dist/hush.js"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "hush.d.ts",
+    "hush.d.mts",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"
@@ -42,6 +49,7 @@
     "build": "node build.mjs",
     "build:min": "node build.mjs && npx --yes esbuild@0.28.2 dist/hush.js --minify --legal-comments=inline --outfile=dist/hush.min.js && npx --yes esbuild@0.28.2 dist/hush.mjs --minify --format=esm --legal-comments=inline --outfile=dist/hush.min.mjs",
     "test": "node build.mjs && node --test test/*.test.mjs",
+    "test:types": "node build.mjs && npx --yes -p typescript@5.9.3 tsc -p test/types && npx --yes -p typescript@5.9.3 tsc -p test/types/tsconfig.bundler.json",
     "prepare": "node build.mjs",
     "test:browsers": "node tools/check-browsers.mjs",
     "report:repetition": "node build.mjs && node tools/repetition.mjs"
