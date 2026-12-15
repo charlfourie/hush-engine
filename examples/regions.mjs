@@ -1,9 +1,9 @@
-// Regions on a map: the places from The Charted Dark, the slow space-trading game Hush Engine
-// was first written for. Each faction's space has its own key, so crossing a border is a change
+// Regions on a map: each region of a world has its own key, so crossing a border is a change
 // in light, not a new track. Copy this as a starting point for your own world.
+// (These five places were PRESETS.chartedDark before 0.8.0.)
 //
 //   import { create } from 'hush-engine';
-//   import { places } from './charted-dark.mjs';
+//   import { places } from './regions.mjs';
 //   const hush = create({ places });
 //   setInterval(() => hush.setScene({ place: regionAt(camera), near: camera.zoom > 8, motion: ship.moving }), 500);
 

@@ -90,14 +90,6 @@ export const PRESETS = {
     terminal: { name: 'Terminal',  root: 'F', mode: 'ionian',   bright: 0.45, density: 0.12, noise: 0.15, style: 'airports', tempo: 40, breath: 0.3 },
     tidepool: { name: 'Tide pool', root: 'D', mode: 'majpenta', bright: 0.50, density: 0.32, noise: 0.25, style: 'kalimba', tempo: 58, cycle: 7 },
   },
-  // Deprecated: moved to examples/charted-dark.mjs, and leaves PRESETS in 0.8.
-  chartedDark: {
-    deep:      { name: 'Deep dark',          root: 'G', mode: 'lydian',   bright: 0.50, density: 0.18, noise: 0.55 },
-    halvard:   { name: 'Halvard Collective', root: 'D', mode: 'dorian',   bright: 0.45, density: 0.30, noise: 0.30 },
-    kell:      { name: 'Kell Compact',       root: 'A', mode: 'majpenta', bright: 0.55, density: 0.28, noise: 0.25 },
-    blacktide: { name: 'Black Tide',         root: 'E', mode: 'aeolian',  bright: 0.30, density: 0.20, noise: 0.45 },
-    unclaimed: { name: 'Unclaimed space',    root: 'B', mode: 'minpenta', bright: 0.40, density: 0.20, noise: 0.40 },
-  },
 };
 
 export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'pulse', 'texture', 'loops'];

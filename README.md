@@ -162,7 +162,7 @@ They come from the [Versilian Community Sample Library](https://github.com/sgoss
 
 ```js
 hush.setIntensity(0.8);            // combat: busier, higher, more tension, an arpeggio rises in
-hush.cue('discovery');             // a new system charted: a rising cue on the next beat, in key
+hush.cue('discovery');             // something found: a rising cue on the next beat, in key
 hush.transition('station', { at: 'bar', over: 8, cue: 'arrival' }); // a new scene, the way a score marks one
 hush.quote();                      // the place's own theme as the next phrase
 hush.duckFrom(game.dialogueBus);   // dip under dialogue automatically
@@ -406,7 +406,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `skip` | The page stalled and missed steps were skipped rather than crammed in: `{ steps }` |
 | `start` · `stop` | |
 
-Also exported: `render`, `renderWav` and `toWav` ([export](#export-to-audio-render-renderwav-towav)), `definePlace`, `modulationPath`, `longestRepeat` (the longest run that occurs twice in any sequence), `PRESETS` (`hush`; `chartedDark` is deprecated and now lives in [`examples/charted-dark.mjs`](examples/charted-dark.mjs)), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
+Also exported: `render`, `renderWav` and `toWav` ([export](#export-to-audio-render-renderwav-towav)), `definePlace`, `modulationPath`, `longestRepeat` (the longest run that occurs twice in any sequence), `PRESETS` (`hush`, seven places, one per style), `STYLES`, `ROOMS`, `STINGERS`, `DEFAULT_SAMPLES`, `SCALES`, `LAYERS`, `NOTE_NAMES`, `TEMPO_RANGE`, `VERSION`.
 
 ### Export to audio: `render()`, `renderWav()`, `toWav()`
 
@@ -448,7 +448,7 @@ function frame() { hush.update(); /* … */ requestAnimationFrame(frame); }
 <summary><strong>Regions on a map</strong></summary>
 
 ```js
-import { places } from './charted-dark.mjs';   // examples/charted-dark.mjs: one key per faction
+import { places } from './regions.mjs';   // examples/regions.mjs: one key per region
 const hush = create({ places });
 setInterval(() => hush.setScene({ place: regionAt(camera), near: camera.zoom > 8, motion: ship.moving }), 500);
 ```
@@ -529,4 +529,4 @@ Where it's going: [ROADMAP.md](ROADMAP.md). Want to help: [CONTRIBUTING.md](CONT
 
 The engine is MIT © [Charl Fourie](https://charl.space), and free forever. The recorded instruments in `samples/` come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios, released under CC0 (public domain): thank you. Music made with Hush Engine belongs to whoever makes it.
 
-Hush Engine started as the soundtrack for [The Charted Dark](https://charl.space/games/), a slow space-trading game where each faction's space has its own key and crossing a border should feel like a change in light, not a new track. Its regions are in [`examples/charted-dark.mjs`](examples/charted-dark.mjs).
+Hush Engine started as the soundtrack for [The Charted Dark](https://charl.space/games/), a slow space-trading game where each faction's space has its own key and crossing a border should feel like a change in light, not a new track.

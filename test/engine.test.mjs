@@ -1128,9 +1128,9 @@ test('simple mode plays its style themes in slow arcs', async () => {
   assert.ok(Object.values(SOUNDS).every((s) => s.theme === true && s.arc > 0));
 });
 
-test('the Charted Dark regions live in examples/, and the deprecated preset still matches them', async () => {
-  const { places } = await import('../examples/charted-dark.mjs');
-  assert.deepEqual(places, PRESETS.chartedDark);
+test('PRESETS holds only the engine\'s own places, and the regions example still plays', async () => {
+  assert.deepEqual(Object.keys(PRESETS), ['hush']);
+  const { places } = await import('../examples/regions.mjs');
   const hush = create({ seed: 3, context: new MockAudioContext(), autoUpdate: false, samples: false, places });
   assert.deepEqual(Object.keys(hush.places), Object.keys(places));
   hush.dispose();
