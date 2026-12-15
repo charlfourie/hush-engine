@@ -28,7 +28,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

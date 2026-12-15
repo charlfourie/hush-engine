@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 · 15 December 2026
 
-Game hooks: cues that sit inside the harmony, and transitions a score would make.
+Game hooks and tools: cues that sit inside the harmony, transitions a score would make, export to WAV, and types that are right everywhere.
 
 - **`cue(name, { at, over, spacing, level })`** on the engine and in simple mode: a game moment in the current key, on the current instrument, from the next beat, bar (`at: 'bar'`) or phrase (`at: 'phrase'`), or now. Cues are played over the chord sounding (`over: 'chord'`, the default for cues that don't land home), borrowing a colour chord's notes as the melody does. They're humanised from a random stream of their own, so the music after a cue is exactly what it would have been without it. A `cue` event with `{ time, end, name, degrees, notes, at }`.
 - **Three new cues**: `pickup` (a short sparkle), `levelup` (a climb, confirmed with the home chord) and `secret` (open fifths ending unresolved on the second). Every cue also answers to a noun: `discovery`, `arrival`, `failure`, `item`, `level-up`. The playground's game-moment buttons play cues.

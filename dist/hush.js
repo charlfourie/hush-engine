@@ -1,4 +1,4 @@
-/*! Hush Engine 0.7.0 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 0.8.0 · MIT · https://github.com/charlfourie/hush-engine */
 (function (global) {
 'use strict';
 /*
@@ -31,7 +31,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
