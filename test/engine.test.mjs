@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { create, definePlace, modulationPath, PRESETS, SCALES, STYLES, ROOMS, STINGERS, LAYERS, VERSION } from '../dist/hush.mjs';
+import { create, definePlace, modulationPath, PRESETS, SCALES, METERS, STYLES, ROOMS, STINGERS, LAYERS, VERSION } from '../dist/hush.mjs';
 import { MockAudioContext, advance, mockFetch } from './mock-audio.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1134,4 +1134,86 @@ test('the Charted Dark regions live in examples/, and the deprecated preset stil
   const hush = create({ seed: 3, context: new MockAudioContext(), autoUpdate: false, samples: false, places });
   assert.deepEqual(Object.keys(hush.places), Object.keys(places));
   hush.dispose();
+});
+
+function meterRun(meter, seconds = 600, setup) {
+  const ctx = new MockAudioContext();
+  const tempo = 60, step = 30 / tempo;
+  const hush = create({ seed: 21, context: ctx, autoUpdate: false, samples: false, meter, places: { p: { root: 'D', mode: 'dorian', density: 0.9, tempo } } });
+  const phrases = [], bells = [], meters = [];
+  hush.on('phrase', (d) => phrases.push(d));
+  hush.on('bell', (d) => bells.push(d));
+  hush.on('meter', (d) => meters.push(d));
+  hush.start();
+  if (setup) setup(hush, ctx);
+  advance(ctx, hush, seconds);
+  return { hush, ctx, phrases, bells, meters, step };
+}
+
+test('meter: 4/4 by default, 3 and 5 by option, place or mood, and checked', () => {
+  assert.deepEqual(METERS, [3, 4, 5]);
+  const { hush } = meterRun(undefined, 5);
+  assert.equal(hush.state.meter, '4/4');
+  assert.equal(hush.state.target.meter, 4);
+  assert.equal(definePlace('x', { meter: '3/4' }).meter, 3);
+  assert.equal(definePlace('x', { meter: 5 }).meter, 5);
+  assert.equal(definePlace('x', {}).meter, null);
+  assert.throws(() => definePlace('x', { meter: 6 }), /meter/);
+  assert.throws(() => definePlace('x', { meter: '6/8' }), /meter/);
+  assert.throws(() => create({ meter: 7, context: new MockAudioContext(), autoUpdate: false }), /meter/);
+  assert.throws(() => hush.setMood({ meter: 2 }), /meter/);
+  const placed = create({ samples: false, context: new MockAudioContext(), autoUpdate: false, places: { w: { meter: 3 } } });
+  assert.equal(placed.state.target.meter, 3);
+});
+
+test('meter: a phrase is two bars of 3 or 5 beats, with every note inside its phrase and in key', () => {
+  for (const meter of [3, 5]) {
+    const { hush, phrases, bells, step } = meterRun(meter);
+    const len = 4 * meter;
+    assert.equal(hush.state.meter, `${meter}/4`);
+    for (let k = 1; k < phrases.length; k++) assert.ok(Math.abs(phrases[k].time - phrases[k - 1].time - len * step) < 1e-6, `${meter}/4: phrases ${len} eighths apart`);
+    let checked = 0;
+    for (let k = 0; k < phrases.length - 1; k++) {
+      if (!phrases[k].played) continue;
+      const inside = bells.filter((b) => b.time >= phrases[k].time - 0.05 && b.time < phrases[k + 1].time - 0.05);
+      for (const b of inside) assert.ok(Math.round((b.time - phrases[k].time) / step) < len);
+      checked += inside.length;
+    }
+    assert.ok(checked > 30, `${meter}/4 played ${checked} notes`);
+    assert.ok(bells.every((b) => SCALES.dorian.includes(((b.note - 2) % 12 + 12) % 12)), `${meter}/4 stays in key`);
+    // phrases open on the downbeat: most played phrases have a note there
+    const onOne = phrases.slice(0, -1).filter((p, k) => p.played && bells.some((b) => Math.abs(b.time - p.time) < 0.05)).length;
+    assert.ok(onOne > phrases.filter((p) => p.played).length / 2, `${meter}/4: phrases start on the one`);
+  }
+});
+
+test('meter: a change waits for the next phrase, so no bar is cut short', () => {
+  const { meters, phrases, hush } = meterRun(4, 120, (h, ctx) => { advance(ctx, h, 23); h.setMood({ meter: 3 }, { settle: 0 }); });
+  assert.equal(meters.length, 1);
+  assert.equal(meters[0].meter, '3/4');
+  assert.ok(phrases.some((p) => Math.abs(p.time - meters[0].time) < 1e-9), 'the new meter starts with a phrase');
+  assert.equal(hush.state.meter, '3/4');
+});
+
+test('meter: after a stall, phrases stay on the bar line', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 5, context: ctx, autoUpdate: false, samples: false, meter: 5, places: { p: { tempo: 60 } } });
+  const phrases = [];
+  hush.on('phrase', (d) => phrases.push(d.time));
+  hush.start(); advance(ctx, hush, 30);
+  ctx.currentTime += 17.3; // the page froze
+  advance(ctx, hush, 60);
+  const first = phrases[0];
+  assert.ok(phrases.length > 4);
+  for (const t of phrases) { const n = (t - first) / (20 * 0.5); assert.ok(Math.abs(n - Math.round(n)) < 1e-6, `phrase at ${t} is off the 5/4 grid`); }
+});
+
+test('meter never changes the notes in 4/4', () => {
+  const a = run(42, 200).log;
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 42, context: ctx, autoUpdate: false, samples: false, meter: '4/4' });
+  const log = [];
+  for (const ev of ['bell', 'chord', 'drone', 'change', 'key']) hush.on(ev, (d) => log.push([ev, +d.time.toFixed(3), d.note ?? d.notes ?? d.description ?? d.to]));
+  hush.start(); advance(ctx, hush, 200);
+  assert.deepEqual(log, a);
 });

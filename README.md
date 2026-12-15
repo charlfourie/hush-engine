@@ -197,7 +197,9 @@ Notes that never repeat exactly aren't enough. A listener recognises the *shape*
 
 **Breath** (`breath`, 0–1, default 0). At the top of a section, sometimes the melody rests for the whole section and the pads fall back, while the drone, wind and loops carry on. Never the opening section, never twice running.
 
-**Polymeter** (`cycle`, 5–15 or 0). The opening notes of each phrase become a short cell that repeats every `cycle` eighth notes, counted from the start of the piece, so against the 16-step phrase it lands somewhere new each time round.
+**Polymeter** (`cycle`, 5–15 or 0). The opening notes of each phrase become a short cell that repeats every `cycle` eighth notes, counted from the start of the piece, so against the phrase it lands somewhere new each time round.
+
+<a id="time-signatures"></a>**Time signatures** (`meter`: 3, 4 or 5 beats in a bar, default 4). A phrase is always two bars, so in 3/4 it is 12 eighth notes and in 5/4 it is 20. The composer writes its phrase as it always does, then fits it to the bar. In 3/4 (a slow waltz) the fourth beat folds onto the third. In 5/4, counted 3 + 2 as in *Take Five*, the second half of the bar moves onto the accent on beat four. Polymeter, stingers, echoes and the arpeggio keep to the same beat. A change of meter, from a place or `setMood({ meter })`, waits for the next phrase, so no bar is ever cut short. In 4/4 the notes are exactly what they were before.
 
 **Free echoes** (`echoes: 'free'`). Long tape echoes, about 3 to 9 seconds, darker and with more feedback, timed to nothing, as in *Discreet Music*. They cross-fade in from the beat-timed echoes and back.
 
@@ -280,6 +282,7 @@ Simple mode and the playground play both. With `theme` and `arc` off, a seed pla
 | `loops` | 0–1 | the style's (0, or 1 for `airports`) | How much of the tape-loop layer |
 | `echoes` | `'beat'` or `'free'` | the style's (`'beat'`) | Echoes timed to the tempo, or long free tape echoes |
 | `cycle` | 0, or 5–15 | 0 | Polymeter: the melody cell's length in eighth notes |
+| `meter` | 3, 4 or 5 (or `'3/4'`, `'4/4'`, `'5/4'`) | `create()`'s (4) | Beats in a bar. See [Time signatures](#time-signatures) |
 | `breath` | 0–1 | 0 | How often a whole section rests |
 | `width` | 0–2 | 1 | Stereo width: 0 mono, 2 very wide |
 | `weather` | 0–1 | 0.5 | How much the slow weather moves light, reverb and width |
@@ -289,7 +292,7 @@ Simple mode and the playground play both. With `theme` and `arc` off, a seed pla
 
 **The scene** is where the listener is right now: `{ place, tint, motion, near }`. `tint` (−1 to 1) darkens or brightens the place, `motion` brings in a low hum while something travels, `near` brings in faint beacons up close. A new scene must hold for 2.5 seconds before the music follows, so a camera panning across three borders produces one gentle change at the end.
 
-**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, breath, width, weather, harmony, theme, arc })` overrides the place, field by field. Pass `null` to hand a field back.
+**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, meter, breath, width, weather, harmony, theme, arc })` overrides the place, field by field. Pass `null` to hand a field back.
 
 ## API
 
@@ -359,6 +362,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `room` | The room changed: `{ room }` |
 | `load` · `loaderror` | An instrument's samples arrived · couldn't load: `{ instrument }` · `{ instrument, error }` |
 | `section` · `phrase` | `{ section, phrase, rest }` · `{ section, phrase, answer, played, degrees, rest?, theme? }` |
+| `meter` | A new time signature began, with a new phrase: `{ meter, beats }` (`meter` like `'3/4'`) |
 | `arc` | The mood's slow arc moved on: `{ stage, level, seconds }` (stage `calm`, `building`, `peak`, `release`, or `off`) |
 | `loop` | A tape-loop note: `{ voice, note, period, slow }` |
 | `swell` | A reversed note swelling into a chord: `{ note }` |

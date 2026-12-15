@@ -351,7 +351,15 @@ function echoesOf(v, id) {
   if (v !== 'beat' && v !== 'free') throw new TypeError(`Hush Engine: ${id} has unknown echoes "${v}". Use 'beat' or 'free'.`);
   return v;
 }
-// Polymeter: the melody's cell repeats every `cycle` eighth notes, against the 16 of a phrase. 0 is off.
+// Time signature: beats in a bar, 3, 4 or 5 (or '3/4', '4/4', '5/4'). A phrase is two bars.
+export const METERS = [3, 4, 5];
+function meterOf(v, id) {
+  if (v == null) return null;
+  const m = typeof v === 'string' && /^[345]\/4$/.test(v) ? +v[0] : v;
+  if (!METERS.includes(m)) throw new TypeError(`Hush Engine: ${id} has unknown meter "${v}". Use 3, 4 or 5 (or '3/4', '4/4', '5/4').`);
+  return m;
+}
+// Polymeter: the melody's cell repeats every `cycle` eighth notes, against the steps of a phrase. 0 is off.
 function cycleOf(v, id) {
   if (v == null || v === 0 || v === false) return 0;
   if (!Number.isInteger(v) || v < 5 || v > 15) throw new TypeError(`Hush Engine: ${id}.cycle must be 0 (off) or a whole number of eighth notes from 5 to 15.`);
@@ -420,6 +428,7 @@ export function definePlace(id, p) {
     loops: p.loops == null ? null : num(who, 'loops', p.loops),
     echoes: echoesOf(p.echoes, who),
     cycle: cycleOf(p.cycle, who),
+    meter: meterOf(p.meter, who),
     breath: num(who, 'breath', p.breath ?? 0),
     width: num(who, 'width', p.width ?? 1, 0, 2),
     weather: num(who, 'weather', p.weather ?? 0.5),
@@ -538,6 +547,8 @@ function noiseBuffer(ctx, seconds, rnd) {
  *                through the form; or your own { head, tail }. Default false. A place or setMood() too.
  *   arc          0–1 (default 0): how far the mood rises and falls on its own, in slow arcs of a few
  *                minutes (calm, building, peak, release), on top of setIntensity(). A place or setMood() too.
+ *   meter        beats in a bar: 3 (a waltz), 4 (default) or 5 (counted 3 + 2). The change waits for the
+ *                next phrase, so a bar is never cut short. A place or setMood() too.
  */
 export function create(opts = {}) {
   const seed = (opts.seed >>> 0) || 1;
@@ -547,6 +558,7 @@ export function create(opts = {}) {
   const SETTLE = opts.settle ?? 2.5, MIN_GAP = opts.minGap ?? 4, KEY_STEP = opts.keyStep ?? 3;
   const AUTO = opts.autoUpdate !== false;
   const HARMONY = harmonyOf(opts.harmony, 'create()') ?? 'plain';
+  const METER = meterOf(opts.meter, 'create()') ?? 4;
   const THEME = themeOf(opts.theme, 'create()') ?? false, ARC = opts.arc == null ? 0 : num('create()', 'arc', opts.arc);
   // Quality: 'low' on devices that report very little memory or very few cores.
   const nav = globalThis.navigator || {};
@@ -580,6 +592,8 @@ export function create(opts = {}) {
   let nextT = 0, padNext = 0, lastPad = -99, droneRoot = 36 + H.root;
   // The composer: meter, phrases, motifs, a simple harmonic rhythm and a form (see compose()).
   let stepNo = 0, phraseNo = -1, plan = [], chordDeg = 0, homeNext = true;
+  // where we are in the phrase, which phrase by position, and the meter it is in (set at its start)
+  let inPh = 0, phPos = 0, meter = 4;
   // Colour harmony (0.7), on its own random stream: the progression under way, the last voicing,
   // the notes a borrowed chord brings in (null under a chord in key), and whether the pedal is on the fifth.
   const HR = mulberry(seed ^ 0x7f6e);
@@ -648,6 +662,7 @@ export function create(opts = {}) {
       loops: o.loops ?? p.loops ?? STYLES[o.style ?? p.style].loops,
       echoes: o.echoes ?? p.echoes ?? STYLES[o.style ?? p.style].echoes,
       cycle: o.cycle ?? p.cycle, breath: o.breath ?? p.breath,
+      meter: o.meter ?? p.meter ?? METER,
       width: o.width ?? p.width, weather: o.weather ?? p.weather,
       harmony: o.harmony ?? p.harmony ?? HARMONY,
       theme: o.theme ?? p.theme ?? THEME, arc: o.arc ?? p.arc ?? ARC,
@@ -1481,7 +1496,22 @@ export function create(opts = {}) {
   // ---------- the composer ----------
   // Meter: a bar is 8 steps (four beats of eighths); a phrase is two bars. Phrases come in
   // question-and-answer pairs, eight phrases make a section, and sections follow a form.
+  // The composer always writes on this 4/4 grid; in 3/4 and 5/4 the phrase is fitted to the bar
+  // afterwards (see fitMeter), so the random choices, and so the notes in 4/4, never change.
   const BAR = 8, PHRASE = 16, SECTION = 8;
+  // Where each eighth note of a 4/4 bar lands in a bar of 3 or 5. In 3/4 the fourth beat folds onto
+  // the third; in 5/4, counted 3 + 2, the second half of the bar moves onto the accent on beat four.
+  const METER_MAP = { 3: [0, 1, 2, 3, 4, 5, 4, 5], 5: [0, 1, 2, 3, 6, 7, 8, 9] };
+  function fitMeter(ps) {
+    const map = METER_MAP[meter];
+    if (!map) return ps;
+    const seen = new Set(), out = [];
+    for (const p of ps) {
+      const at = Math.floor(p.at / BAR) * 2 * meter + map[p.at % BAR];
+      if (!seen.has(at)) { seen.add(at); out.push({ ...p, at }); }
+    }
+    return out;
+  }
   const FORM = ['A', 'A', 'B', 'A', 'C', 'A'];
   const sectionOf = (p) => FORM[Math.floor(p / SECTION) % FORM.length];
 
@@ -1591,7 +1621,7 @@ export function create(opts = {}) {
     const c = T.cycle, most = Math.max(2, Math.floor(c / 3)), cell = [];
     for (const p of base) { const pos = p.at % c; if (cell.length < most && !cell.some((x) => x.pos === pos)) cell.push({ ...p, pos }); }
     const out = [];
-    for (let k = 0; k < PHRASE; k++) { const pos = (stepNo + k) % c; for (const x of cell) if (x.pos === pos) out.push({ at: k, deg: x.deg, level: x.level }); }
+    for (let k = 0; k < 4 * meter; k++) { const pos = (stepNo + k) % c; for (const x of cell) if (x.pos === pos) out.push({ at: k, deg: x.deg, level: x.level }); }
     if (out.length) { const last = out[out.length - 1]; last.deg = resolve(last.deg, answer); }
     return out;
   }
@@ -1616,7 +1646,7 @@ export function create(opts = {}) {
     const motif = quoteNext || (own && letter === 'A' && phraseNo % SECTION === 0 && !resting ? own : null);
     if (motif) {
       quoteNext = null;
-      plan = motifPlan(motif);
+      plan = fitMeter(motifPlan(motif));
       emit('motif', { time: t, place: scene.place, degrees: motif.slice() });
       emit('phrase', { time: t, section: letter, phrase: phraseNo, answer, played: true, degrees: plan.map((p) => p.deg), motif: true });
       return;
@@ -1650,6 +1680,7 @@ export function create(opts = {}) {
         plan.push({ at, deg: d, level: (0.028 + R() * 0.02) * arc * sec * (1 + 0.3 * intensity) });
       });
       plan.sort((a, b) => a.at - b.at);
+      plan = fitMeter(plan);
       if (T.cycle) plan = polymeter(plan, answer);
     }
     // a resting section still makes its choices (so what follows is unchanged), then lets them go
@@ -1670,8 +1701,12 @@ export function create(opts = {}) {
     if (t >= padNext) { pad(t); padNext = t + (18 + R() * 10) * (1 - 0.4 * intensity); }
     if (t >= droneNext) droneMove(t);
     if (t >= revoiceNext) revoice(t);
-    const inPhrase = stepNo % PHRASE;
-    if (inPhrase === 0) compose(t);
+    const inPhrase = inPh;
+    if (inPhrase === 0) {
+      // a new meter starts with a new phrase, never in the middle of a bar
+      if (T.meter !== meter) { meter = T.meter; emit('meter', { time: t, meter: `${meter}/4`, beats: meter }); }
+      compose(t);
+    }
     // degrees become pitches only when played, so a phrase stays in key through a modulation
     for (const p of plan) if (p.at === inPhrase) lead(t, borrow(degreeToNote(p.deg)), p.level);
     if (!resting) arp(t);
@@ -1680,8 +1715,9 @@ export function create(opts = {}) {
       const L = H.scale.length;
       lead(t, borrow(degreeToNote(resolve((R() * L * 2) | 0, false))), 0.02 + R() * 0.015);
     }
-    if (T.blips && stepNo % BAR === 4 && R() < 0.15) blip(t);
+    if (T.blips && inPh % (2 * meter) === 4 && R() < 0.15) blip(t);
     stepNo++;
+    if (++inPh >= 4 * meter) { inPh = 0; phPos++; }
   }
 
   function tick(horizon) {
@@ -1693,11 +1729,12 @@ export function create(opts = {}) {
     // If the page stalled (a long frame, a breakpoint, a sleeping laptop) and steps were missed, skip
     // them instead of playing them all at once. The bar count moves on, so the meter stays in place.
     if (nextT < now - 0.1) {
-      const missed = Math.ceil((now + 0.05 - nextT) / stepLen), before = Math.floor(stepNo / PHRASE);
+      const missed = Math.ceil((now + 0.05 - nextT) / stepLen), before = phPos, len = 4 * meter;
       stepNo += missed; nextT += missed * stepLen; skipped += missed;
-      const after = Math.floor(stepNo / PHRASE);
+      phPos += Math.floor((inPh + missed) / len); inPh = (inPh + missed) % len;
+      const after = phPos;
       // phraseNo counts composed phrases: the phrase we landed in stays silent unless it starts right now
-      if (after !== before) { phraseNo = stepNo % PHRASE === 0 ? after - 1 : after; plan = []; }
+      if (after !== before) { phraseNo = inPh === 0 ? after - 1 : after; plan = []; }
       emit('skip', { time: now, steps: missed });
     }
     // Hidden tabs get fewer timer calls, so schedule further ahead while hidden.
@@ -1911,7 +1948,7 @@ export function create(opts = {}) {
       const base = pending ? pending.o : over;
       const o = { ...base };
       for (const [k, v] of Object.entries(m || {})) {
-        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme or arc.`);
+        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme, arc or meter.`);
         if (v == null) { delete o[k]; continue; }
         if (k === 'key') o.key = rootOf(v, 'setMood key');
         else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
@@ -1919,6 +1956,7 @@ export function create(opts = {}) {
         else if (k === 'room') o.room = roomOf(v, 'setMood');
         else if (k === 'echoes') o.echoes = echoesOf(v, 'setMood');
         else if (k === 'cycle') o.cycle = cycleOf(v, 'setMood');
+        else if (k === 'meter') o.meter = meterOf(v, 'setMood');
         else if (k === 'harmony') o.harmony = harmonyOf(v, 'setMood');
         else if (k === 'theme') o.theme = themeOf(v, 'setMood');
         else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
@@ -2027,11 +2065,11 @@ export function create(opts = {}) {
       return {
         key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
         samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc },
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc, meter: T.meter },
         resting, drifts, weather: +weatherV.toFixed(3), width: T.width, unfolding: !!ctx && ctx.currentTime < unfoldEnd,
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,
-        section: sectionOf(Math.max(0, phraseNo)), bar: Math.floor(stepNo / BAR) + 1, chord: chordDeg, chordName, harmony: T.harmony,
+        section: sectionOf(Math.max(0, phraseNo)), bar: 2 * phPos + Math.floor(inPh / (2 * meter)) + 1, meter: `${meter}/4`, chord: chordDeg, chordName, harmony: T.harmony,
         arc: { stage: arcSeg ? arcSeg.stage : 'off', value: +arcV.toFixed(3) },
         quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
         intensity: +intensity.toFixed(3), duck: duckLevel,
@@ -2136,4 +2174,4 @@ export function simple(opts = {}) {
   return h;
 }
 
-export default { create, simple, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+export default { create, simple, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, METERS, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
