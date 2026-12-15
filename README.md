@@ -114,7 +114,7 @@ music.volume(0.4);                         // 0–1
 | `crystal` | Rubbed wine glasses, endless and soft |
 | `deep` | Low bells, a heavy drone and a lot of space |
 
-Each sound brings its own key, tempo and room, plays [colour harmony](#colour-harmony), and switching glides there the way every change in Hush does. Options are `sound`, `mood` and `volume` to start with, and anything else is passed to [`create()`](#createoptions) (for example `seed`, `context` or `samples`). With no argument, `sound()`, `mood()` and `volume()` tell you the current value; `toggle()` plays or stops, and `music.engine` is the full engine underneath whenever you need more. The playground opens in this simple view, with a button to show every control.
+Each sound brings its own key, tempo and room, plays [colour harmony](#colour-harmony) and its style's [theme in slow arcs](#themes-and-arcs), and switching glides there the way every change in Hush does. Options are `sound`, `mood` and `volume` to start with, and anything else is passed to [`create()`](#createoptions) (for example `seed`, `context` or `samples`). With no argument, `sound()`, `mood()` and `volume()` tell you the current value; `toggle()` plays or stops, and `music.engine` is the full engine underneath whenever you need more. The playground opens in this simple view, with a button to show every control.
 
 ## Styles
 
@@ -232,6 +232,23 @@ From ambient production practice: slow movement over minutes, a clean low end, a
 
 Pentatonic places take their chords from the major or minor scale they come from; custom scales keep plain harmony. Colour harmony has its own random stream. The `chord` event says what is playing: `{ name: 'IVmaj9', bass, colour, progression: 'Royal Road', sus }`, and `state.chordName` holds the current chord. `PROGRESSIONS` lists the bank.
 
+## Themes and arcs
+
+After Joe Hisaishi's way of scoring the Studio Ghibli films: write the themes first, as an "image album", then break them into fragments that are rearranged into the music, and let the music follow a scene's feeling rather than each thing that happens in it.
+
+**Themes** (`theme: true` on `create()`, a place or `setMood()`). Each style has a short theme of its own in `THEMES`: a head (the question) and a tail (the answer). Styles without one get a theme made from their name, and you can give your own as `{ head, tail }`, each 2–8 `[eighth-note position 0–15, scale degree]` pairs.
+
+- **A sections** open with the theme itself, then vary it: a fragment repeated as a sequence a step higher or lower, or the whole phrase with a note moved.
+- **B sections** develop a fragment of the head, in sequences and upside down.
+- **C sections** augment it: the fragment at half speed and lower, as if remembered.
+- **It develops.** Each time the whole form has gone by, more of the theme is varied and it comes back a little changed, so it keeps its identity without wearing thin.
+
+The `phrase` event says what was done to the theme: `theme: 'statement' | 'varied' | 'sequence' | 'inverted' | 'augmented'`. A place's leitmotif (`motif`) still takes the first phrase of an A section.
+
+**Arcs** (`arc`, 0–1, on `create()`, a place or `setMood()`). The mood rises and falls on its own in slow arcs: calm for one to three minutes, building over two to four, a peak, then a release. It adds to whatever `setIntensity()` (or simple mode's mood) asks for, so the melody climbs and fills, chords stay away from home and colour harmony reaches for its borrowed chords as an arc builds. The `arc` event marks each stage; `state.arc` is `{ stage, value }`. `0` (the default) holds still.
+
+Simple mode and the playground play both. With `theme` and `arc` off, a seed plays exactly the notes it did before.
+
 ## The music theory inside
 
 | | |
@@ -269,10 +286,12 @@ Pentatonic places take their chords from the major or minor scale they come from
 | `width` | 0–2 | 1 | Stereo width: 0 mono, 2 very wide |
 | `weather` | 0–1 | 0.5 | How much the slow weather moves light, reverb and width |
 | `harmony` | `'plain'` or `'colour'` | `create()`'s (`'plain'`) | See [Colour harmony](#colour-harmony) |
+| `theme` | `true`, `false` or `{ head, tail }` | `create()`'s (`false`) | See [Themes and arcs](#themes-and-arcs) |
+| `arc` | 0–1 | `create()`'s (0) | How far the mood rises and falls on its own |
 
 **The scene** is where the listener is right now: `{ place, tint, motion, near }`. `tint` (−1 to 1) darkens or brightens the place, `motion` brings in a low hum while something travels, `near` brings in faint beacons up close. A new scene must hold for 2.5 seconds before the music follows, so a camera panning across three borders produces one gentle change at the end.
 
-**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, breath, width, weather, harmony })` overrides the place, field by field. Pass `null` to hand a field back.
+**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, breath, width, weather, harmony, theme, arc })` overrides the place, field by field. Pass `null` to hand a field back.
 
 ## API
 
@@ -299,6 +318,8 @@ Pentatonic places take their chords from the major or minor scale they come from
 | `loopLengths` | from the seed | 2–8 tape-loop lengths in seconds (1–120 each) |
 | `unfold` | 0 | Seconds over which the layers come in on the first start, drone first |
 | `harmony` | `'plain'` | `'colour'` for [colour harmony](#colour-harmony) in every place that doesn't choose its own |
+| `theme` | `false` | `true` for each style's [theme](#themes-and-arcs), or your own `{ head, tail }` |
+| `arc` | 0 | How far the mood moves in [slow arcs](#themes-and-arcs), 0–1 |
 | `samples` | the free CDN | Where the recorded instruments live: a URL (host them yourself by copying `samples/`), `false` for synths only, or `{ baseUrl, fetch }` |
 
 ### Methods and properties
@@ -323,7 +344,7 @@ Pentatonic places take their chords from the major or minor scale they come from
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, chordName, harmony, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
@@ -339,7 +360,8 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `tempo` | The tempo arrived: `{ tempo }` |
 | `room` | The room changed: `{ room }` |
 | `load` · `loaderror` | An instrument's samples arrived · couldn't load: `{ instrument }` · `{ instrument, error }` |
-| `section` · `phrase` | `{ section, phrase, rest }` · `{ section, phrase, answer, played, degrees, rest? }` |
+| `section` · `phrase` | `{ section, phrase, rest }` · `{ section, phrase, answer, played, degrees, rest?, theme? }` |
+| `arc` | The mood's slow arc moved on: `{ stage, level, seconds }` (stage `calm`, `building`, `peak`, `release`, or `off`) |
 | `loop` | A tape-loop note: `{ voice, note, period, slow }` |
 | `swell` | A reversed note swelling into a chord: `{ note }` |
 | `drift` | The motifs moved on: `{ cycle, changed: [{ letter, how }] }` |

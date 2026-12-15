@@ -322,8 +322,8 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   const NAMES = H.NOTE_NAMES;
   const MODES = [['lydian', 'Lydian'], ['ionian', 'major'], ['mixolydian', 'Mixolydian'], ['dorian', 'Dorian'], ['aeolian', 'Aeolian'], ['majpenta', 'major penta'], ['minpenta', 'minor penta']];
   // every place in the playground gets a theme made from its name
-  // and plays colour harmony, as simple mode's sounds do
-  const PLACES = Object.fromEntries(Object.entries(H.PRESETS.hush).map(([k, v]) => [k, { ...v, motif: true, harmony: 'colour' }]));
+  // and plays colour harmony and its style's theme, as simple mode's sounds do
+  const PLACES = Object.fromEntries(Object.entries(H.PRESETS.hush).map(([k, v]) => [k, { ...v, motif: true, harmony: 'colour', theme: true }]));
   const ROMAN = ['home', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
   const STYLE_LABELS = { glass: 'glass', felt: 'felt piano', tape: 'tape', choir: 'choir', chime: 'gamelan', deep: 'deep', pulse: 'pulse', kalimba: 'kalimba', harp: 'harp', vibes: 'vibraphone', cathedral: 'cathedral', crystal: 'glass harp', nocturne: 'piano & hums', airports: 'airports' };
   const SAMPLED = (id) => !!(H.STYLES[id].leadSample || H.STYLES[id].padSample);
@@ -487,6 +487,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     else if (s.waiting) { st.textContent = 'listening for you to finish…'; st.className = 'label moving'; }
     else if (s.stepsToGo) { st.textContent = 'moving to ' + s.target.key + ' ' + s.target.mode + ' · ' + s.stepsToGo + ' step' + (s.stepsToGo === 1 ? '' : 's') + ' to go'; st.className = 'label moving'; }
     else if (s.tempo !== s.target.tempo) { st.textContent = 'easing to ' + s.target.tempo + ' bpm'; st.className = 'label moving'; }
+    else if (s.arc.value > 0.02) { st.textContent = 'mood ' + ({ building: 'building', peak: 'at its height', release: 'releasing', calm: 'settling' })[s.arc.stage]; st.className = 'label moving'; }
     else if (Math.abs(hush.intensity - $('intensity').value / 100) > 0.01) { st.textContent = 'tension ' + (hush.intensity < $('intensity').value / 100 ? 'rising' : 'easing'); st.className = 'label moving'; }
     else { st.textContent = 'now playing'; st.className = 'label'; }
     $('r-tempo').textContent = s.tempo + ' bpm';
