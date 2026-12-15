@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Game hooks: cues that sit inside the harmony, and transitions a score would make.
+
+- **`cue(name, { at, over, spacing, level })`** on the engine and in simple mode: a game moment in the current key, on the current instrument, from the next beat, bar (`at: 'bar'`) or phrase (`at: 'phrase'`), or now. Cues are played over the chord sounding (`over: 'chord'`, the default for cues that don't land home), borrowing a colour chord's notes as the melody does. They're humanised from a random stream of their own, so the music after a cue is exactly what it would have been without it. A `cue` event with `{ time, end, name, degrees, notes, at }`.
+- **Three new cues**: `pickup` (a short sparkle), `levelup` (a climb, confirmed with the home chord) and `secret` (open fifths ending unresolved on the second). Every cue also answers to a noun: `discovery`, `arrival`, `failure`, `item`, `level-up`. The playground's game-moment buttons play cues.
+- **`transition(place, { at, over, cue, cueOptions, mood })`**: change place on the next bar (or beat, phrase, or now), walk through the keys between over `over` seconds, with colour, room and light gliding over the same time, and play a cue when the new key lands. `mood` changes `setMood()` fields on the way (`null` hands them all back). A `transition` event at `start` and `arrive`, and `state.transition`. In simple mode, `sound(id, options)` travels the same way. The playground has a "travel on the bar" switch for its places.
+- `stinger()` is unchanged, and nothing changes for a seed that uses neither: every existing test of the notes still passes.
+
 ## 0.7.0 · 15 December 2026
 
 More expression, and a project of its own: simple mode, colour harmony, themes in slow arcs, time signatures and minified builds.

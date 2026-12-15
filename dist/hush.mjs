@@ -224,8 +224,10 @@ function motifOf(v, id, who) {
 }
 
 /**
- * Stingers: short cues in the current key, on the current instrument, starting on the next beat.
+ * Stingers, or cues: short phrases in the current key, on the current instrument, starting on the next beat.
  * deg(L) gives scale degrees (L = notes in the scale, so L is the octave); spacing is in eighth notes.
+ * Cues marked home land on the tonic and are confirmed with a soft home chord; the others are
+ * played over the chord sounding when you call cue() (stinger() plays every one over home).
  */
 export const STINGERS = {
   discover: { deg: (L) => [0, 2, 4, L], spacing: 1, level: 1.1 },
@@ -234,7 +236,14 @@ export const STINGERS = {
   reward:   { deg: (L) => [L, L + 2, L + 4, 2 * L], spacing: 0.5, level: 1 },
   danger:   { deg: () => [0, -1, 0, -2, -3], spacing: 1, level: 1.1, octave: -1 },
   fail:     { deg: () => [4, 3, 1, 0], spacing: 2.5, level: 0.9, octave: -1 },
+  // 0.8
+  pickup:   { deg: (L) => [L, L + 4, 2 * L, 2 * L], spacing: 0.5, level: 0.8 },
+  levelup:  { deg: (L) => [0, 1, 2, 3, 4, L], spacing: 0.5, level: 1.1, home: true },
+  secret:   { deg: (L) => [4, L + 1, L + 4, 2 * L + 1], spacing: 1.5, level: 0.9 },
 };
+// The names people reach for first, as nouns.
+const CUE_ALIASES = { discovery: 'discover', arrival: 'arrive', failure: 'fail', item: 'pickup', 'level-up': 'levelup' };
+const CUE_TIMES = ['now', 'beat', 'bar', 'phrase'];
 
 /*
  * Harmony. 'plain' is the harmony every version up to 0.6 played: triads and sevenths stacked on a
@@ -607,6 +616,11 @@ export function create(opts = {}) {
   // composer's own stream chooses: the same seed gives the same chords and phrase decisions as 0.4.
   const LR = mulberry(seed ^ 0x100f), DR = mulberry(seed ^ 0x2d1f), TR = mulberry(seed ^ 0x3e2a), BR = mulberry(seed ^ 0x4b3b), ER = mulberry(seed ^ 0x5c4c);
   let drift = clamp(opts.drift ?? 0.3, 0, 1), drifts = 0, resting = false, lastRest = -99;
+  // Game hooks (0.8): cue() humanises its notes from a stream of its own, so the music after a cue
+  // is the music there would have been without it. A transition waits for its boundary in `trans`,
+  // then travels with key steps `keyGap` apart and plays its cue when the new key lands.
+  const CR = mulberry(seed ^ 0x8f7e);
+  let trans = null, travel = null, keyGap = KEY_STEP;
   // Weather: one slow seeded random walk, -1 to 1, that moves light, reverb and width together over
   // minutes, so a place breathes even when nothing happens in the game. Its own stream again.
   const WR = mulberry(seed ^ 0x6e5d);
@@ -981,15 +995,30 @@ export function create(opts = {}) {
     N.side.gain.setTargetAtTime(sideLevel(), t, tc);
     N.engBus.gain.setTargetAtTime(layerLevel('motion'), t, 4);
   }
-  function commit() {
+  // `tr` is a transition starting at time t (see transition()); without one, the change starts now.
+  function commit(t = ctx ? ctx.currentTime : 0, tr = null) {
     const from = { ...scene };
     scene = pending.s; over = pending.o; sceneKey = pending.key; pending = null;
     const placeChanged = from.place !== scene.place;
     T = target(scene, over);
     route = modulationPath(H, T);
-    if (N) { applyColour(ctx.currentTime, placeChanged ? 6 : 9); lastApply = ctx.currentTime; keyNext = Math.min(keyNext, ctx.currentTime); }
+    keyGap = tr && tr.over != null && route.length ? tr.over / route.length : KEY_STEP;
+    travel = null;
+    if (N) { applyColour(t, tr && tr.over != null ? Math.max(0.3, tr.over / 3) : placeChanged ? 6 : 9); lastApply = t; keyNext = Math.min(keyNext, t); }
     else if (route.length) { H = { ...route[route.length - 1], modeName: T.modeName }; route = []; droneRoot = 36 + H.root; }
-    emit('change', { description: api.describe(), target: describeKey(T), scene: { ...scene }, from: from.place, steps: route.length, time: ctx ? ctx.currentTime : 0 });
+    emit('change', { description: api.describe(), target: describeKey(T), scene: { ...scene }, from: from.place, steps: route.length, time: t });
+    if (tr) {
+      travel = { from: from.place, to: scene.place, cue: tr.cue, cueOpts: tr.cueOpts };
+      emit('transition', { stage: 'start', time: t, from: from.place, to: scene.place, steps: route.length, at: tr.at });
+      if (!route.length) arrive(t);
+    }
+  }
+  // A transition lands: the new key has arrived (or there was none to travel to).
+  function arrive(t) {
+    const tv = travel;
+    travel = null;
+    const cueAt = tv.cue && N && running ? playCue(tv.cue, { at: 'beat', ...tv.cueOpts }, t) : null;
+    emit('transition', { stage: 'arrive', time: t, from: tv.from, to: tv.to, ...(cueAt != null ? { cue: cueAt } : {}) });
   }
   const describeKey = (k) => NOTE_NAMES[k.root] + ' ' + (k.modeName || MODE_NAMES[k.mode] || 'custom scale');
 
@@ -1008,8 +1037,9 @@ export function create(opts = {}) {
     // mark the arrival, and big moves, with a fresh chord in the new key (the loops follow on their own)
     if (!route.length || t - lastPad > 8) padNext = Math.min(padNext, t);
     if (!route.length) homeNext = true; // arriving in a new key: confirm it with the home chord
-    keyNext = t + KEY_STEP;
+    keyNext = t + keyGap;
     emit('key', { time: t, from: describeKey(prev), to: describeKey(H), remaining: route.length });
+    if (!route.length && travel) arrive(t);
   }
 
   // Tempo eases towards the target by at most 4% a step, then the echoes are retimed by cross-fade.
@@ -1301,12 +1331,12 @@ export function create(opts = {}) {
   }
 
   // The melody instrument for the current style.
-  function lead(t, m, level) {
+  function lead(t, m, level, rnd = R) {
     const S = T.S;
     level *= S.leadLevel;
-    const f = mtof(m), out = ctx.createGain(), p = ctx.createStereoPanner(), pan = R() * 1.6 - 0.8, oscs = [];
+    const f = mtof(m), out = ctx.createGain(), p = ctx.createStereoPanner(), pan = rnd() * 1.6 - 0.8, oscs = [];
     // a player is never exactly on the grid: up to 12 ms either way, and a little variation in touch
-    const nudge = (R() - 0.5) * 0.024, touch = 0.85 + R() * 0.3;
+    const nudge = (rnd() - 0.5) * 0.024, touch = 0.85 + rnd() * 0.3;
     t = Math.max(ctx.currentTime, t + nudge); level *= touch;
     // voice budget: if too many notes are still ringing, fade the oldest out quickly
     for (let k = voices.length - 1; k >= 0; k--) if (voices[k].end <= t) voices.splice(k, 1);
@@ -1689,6 +1719,8 @@ export function create(opts = {}) {
   }
 
   function step(t) {
+    // a transition waiting for its boundary starts on it, before anything else in the step
+    if (trans && (trans.at === 'phrase' ? inPh === 0 : inPh % (trans.at === 'bar' ? 2 * meter : 2) === 0)) startTransition(t);
     tempoStep(t);
     arcStep(t);
     const want = feel();
@@ -1791,15 +1823,34 @@ export function create(opts = {}) {
   }
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onVisible);
 
-  // ---------- stingers ----------
-  // The next beat at or after `from`, on the composer's own grid.
-  function nextBeat(from) {
+  // ---------- stingers and cues ----------
+  // The first step at or after `from` that starts a run of `unit` steps on the composer's own grid:
+  // 2 is the next beat, 2 × meter the next bar, 4 × meter the next phrase.
+  function nextOn(from, unit) {
     const n = Math.max(0, Math.floor((nextT - from) / stepLen));
     let j = stepNo - n, tj = nextT - n * stepLen;
     if (tj < from) { j++; tj += stepLen; }
-    if (j % 2) tj += stepLen;
+    const pos = (((inPh + j - stepNo) % unit) + unit) % unit;
+    if (pos) tj += (unit - pos) * stepLen;
     return tj;
   }
+  function cueOf(name, o, who) {
+    if (Array.isArray(name)) {
+      if (!name.length || name.length > 16) throw new TypeError(`Hush Engine: a ${who} is 1–16 whole scale degrees (0 is home).`);
+      return { deg: () => name, spacing: o.spacing ?? 1, level: 1, custom: true };
+    }
+    const def = STINGERS[name] || STINGERS[CUE_ALIASES[name]];
+    if (!def) throw new TypeError(`Hush Engine: unknown ${who} "${name}". Use one of ${Object.keys(STINGERS).join(', ')}, or an array of scale degrees.`);
+    return def;
+  }
+  function checkCueOptions(o, who) {
+    for (const k of Object.keys(o)) if (!['at', 'when', 'spacing', 'level', 'over'].includes(k)) throw new TypeError(`Hush Engine: ${who} has no option "${k}". Use at, spacing, level or over.`);
+    if (o.at != null && !CUE_TIMES.includes(o.at)) throw new TypeError(`Hush Engine: ${who} at must be one of ${CUE_TIMES.join(', ')}.`);
+    if (o.over != null && o.over !== 'chord' && o.over !== 'home') throw new TypeError(`Hush Engine: ${who} over must be 'chord' or 'home'.`);
+    if (o.spacing != null) num(who, 'spacing', o.spacing, 0.25, 8);
+    if (o.level != null) num(who, 'level', o.level, 0, 2);
+  }
+  // stinger() (0.4): over home, from the next beat (or now), humanised from the composer's stream.
   function playStinger(name, o = {}) {
     alive();
     if (!N || !running) return null;
@@ -1808,13 +1859,42 @@ export function create(opts = {}) {
     if (!def) throw new TypeError(`Hush Engine: unknown stinger "${name}". Use one of ${Object.keys(STINGERS).join(', ')}, or an array of scale degrees.`);
     const degs = def.deg(L);
     if (!degs.every((d) => Number.isInteger(d))) throw new TypeError('Hush Engine: a stinger is whole scale degrees (0 is home).');
-    const now = ctx.currentTime, t0 = o.when === 'now' ? now + 0.02 : nextBeat(now + 0.03);
+    const now = ctx.currentTime, t0 = o.when === 'now' ? now + 0.02 : nextOn(now + 0.03, 2);
     const gap = (o.spacing ?? def.spacing) * stepLen, lvl = 0.05 * def.level * (o.level ?? 1), oct = (def.octave || 0) * L;
     degs.forEach((d, k) => lead(t0 + k * gap, degreeToNote(d + oct), lvl * (k === degs.length - 1 ? 1.15 : 1)));
     // cues that land home are confirmed with a soft tonic chord under the last note
     if (def.home) [0, 2, 4].forEach((d) => lead(t0 + (degs.length - 1) * gap, degreeToNote(d - L), lvl * 0.45));
     emit('stinger', { time: t0, name: Array.isArray(name) ? 'custom' : name, degrees: degs.slice() });
     return t0;
+  }
+  // cue() (0.8): on the next beat, bar or phrase; over the chord sounding (cues that land home stay
+  // over home), borrowing a colour chord's notes as the melody does; humanised from its own stream,
+  // so the music that follows is unchanged. `from` is the earliest time it may start.
+  function playCue(name, o = {}, from = null) {
+    const L = H.scale.length;
+    const def = cueOf(name, o, 'cue');
+    const degs = def.deg(L);
+    if (!degs.every((d) => Number.isInteger(d) && Math.abs(d) <= 28)) throw new TypeError('Hush Engine: a cue is whole scale degrees (0 is home).');
+    const at = o.at ?? (o.when === 'now' ? 'now' : 'beat');
+    const now = ctx.currentTime, start = Math.max(from ?? now, now + 0.03);
+    const t0 = at === 'now' ? start - 0.01 : nextOn(start, at === 'bar' ? 2 * meter : at === 'phrase' ? 4 * meter : 2);
+    const shift = (o.over ?? (def.home || def.custom ? 'home' : 'chord')) === 'chord' ? ((chordDeg % L) + L) % L : 0;
+    const gap = (o.spacing ?? def.spacing) * stepLen, lvl = 0.05 * def.level * (o.level ?? 1), oct = (def.octave || 0) * L;
+    const notes = degs.map((d) => borrow(degreeToNote(d + shift + oct)));
+    // a cue over a high chord would climb out of the instrument's sweet spot: bring it down an octave
+    const drop = shift && Math.max(...notes) > 96 ? 12 : 0;
+    notes.forEach((m, k) => lead(t0 + k * gap, m - drop, lvl * (k === notes.length - 1 ? 1.15 : 1), CR));
+    if (def.home) [0, 2, 4].forEach((d) => lead(t0 + (degs.length - 1) * gap, degreeToNote(d - L), lvl * 0.45, CR));
+    const label = Array.isArray(name) ? 'custom' : STINGERS[name] ? name : CUE_ALIASES[name];
+    const info = { time: t0, name: label, degrees: degs.map((d) => d + shift), notes: notes.map((m) => m - drop), at, end: t0 + (degs.length - 1) * gap };
+    emit('cue', info);
+    return t0;
+  }
+  function startTransition(t) {
+    const tr = trans;
+    trans = null;
+    pending = { s: tr.s, o: tr.o, key: tr.key, settle: 0, gap: 0 };
+    commit(t, tr);
   }
 
   // ---------- ducking ----------
@@ -1843,6 +1923,7 @@ export function create(opts = {}) {
   function queue(s, o, settle, gap) {
     if (!P[s.place]) throw new TypeError(`Hush Engine: unknown place "${s.place}". Known: ${Object.keys(P).join(', ')}.`);
     target(s, o); // validates overrides now, so a mistake throws at the call
+    trans = null; // the latest call wins over a transition still waiting for its boundary
     T.blips = s.near ? 1 : 0; // nearness only toggles the faint blips, at once
     const key = keyOf(s, o);
     if (pending && key === pending.key) { pending.s.near = s.near; pending.settle = Math.min(pending.settle, settle); return false; }
@@ -1850,6 +1931,28 @@ export function create(opts = {}) {
     pending = { s, o, key, settle, gap }; pendingAt = ctx ? ctx.currentTime : 0;
     if (!running) commit();
     return true;
+  }
+
+  // setMood fields over a base set of overrides, checked; null hands a field back to the place.
+  function moodOver(m, base) {
+    const o = { ...base };
+    for (const [k, v] of Object.entries(m || {})) {
+      if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme, arc or meter.`);
+      if (v == null) { delete o[k]; continue; }
+      if (k === 'key') o.key = rootOf(v, 'setMood key');
+      else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
+      else if (k === 'style') o.style = styleOf(v, 'setMood');
+      else if (k === 'room') o.room = roomOf(v, 'setMood');
+      else if (k === 'echoes') o.echoes = echoesOf(v, 'setMood');
+      else if (k === 'cycle') o.cycle = cycleOf(v, 'setMood');
+      else if (k === 'meter') o.meter = meterOf(v, 'setMood');
+      else if (k === 'harmony') o.harmony = harmonyOf(v, 'setMood');
+      else if (k === 'theme') o.theme = themeOf(v, 'setMood');
+      else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
+      else if (k === 'width') o.width = num('setMood', k, v, 0, 2);
+      else o[k] = num('setMood', k, v);
+    }
+    return o;
   }
 
   const api = {
@@ -1945,25 +2048,50 @@ export function create(opts = {}) {
      */
     setMood(m, options = {}) {
       alive();
-      const base = pending ? pending.o : over;
-      const o = { ...base };
-      for (const [k, v] of Object.entries(m || {})) {
-        if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme, arc or meter.`);
-        if (v == null) { delete o[k]; continue; }
-        if (k === 'key') o.key = rootOf(v, 'setMood key');
-        else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
-        else if (k === 'style') o.style = styleOf(v, 'setMood');
-        else if (k === 'room') o.room = roomOf(v, 'setMood');
-        else if (k === 'echoes') o.echoes = echoesOf(v, 'setMood');
-        else if (k === 'cycle') o.cycle = cycleOf(v, 'setMood');
-        else if (k === 'meter') o.meter = meterOf(v, 'setMood');
-        else if (k === 'harmony') o.harmony = harmonyOf(v, 'setMood');
-        else if (k === 'theme') o.theme = themeOf(v, 'setMood');
-        else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
-        else if (k === 'width') o.width = num('setMood', k, v, 0, 2);
-        else o[k] = num('setMood', k, v);
-      }
+      const o = moodOver(m, pending ? pending.o : over);
       return queue({ ...(pending ? pending.s : scene) }, o, options.settle ?? 0.6, 0);
+    },
+    /**
+     * Travel to a place the way a score would: starting on the next bar (or beat, or phrase, or now),
+     * moving through the keys between over `over` seconds, and playing a cue when the new key lands.
+     * place: a place id, or null to stay. Options: { at: 'bar' | 'beat' | 'phrase' | 'now',
+     * over (seconds for the whole key journey; default 3 s a step), cue (a cue name or degrees, or
+     * true for 'arrive'), cueOptions, mood (setMood fields to change on the way; null hands every
+     * field back to the place) }. A later setScene, setMood or transition replaces one still waiting.
+     */
+    transition(place, options = {}) {
+      alive();
+      for (const k of Object.keys(options)) if (!['at', 'over', 'cue', 'cueOptions', 'mood'].includes(k)) throw new TypeError(`Hush Engine: transition has no option "${k}". Use at, over, cue, cueOptions or mood.`);
+      const at = options.at ?? 'bar';
+      if (!CUE_TIMES.includes(at)) throw new TypeError(`Hush Engine: transition at must be one of ${CUE_TIMES.join(', ')}.`);
+      const overS = options.over == null ? null : num('transition', 'over', options.over, 0, 600);
+      const cue = options.cue === true ? 'arrive' : options.cue || null;
+      const cueOpts = { ...(options.cueOptions || {}) };
+      if (cue) { cueOf(cue, cueOpts, 'cue'); checkCueOptions(cueOpts, 'transition cueOptions'); }
+      const base = trans || pending || { s: scene, o: over };
+      const s = { ...base.s, place: place ?? base.s.place };
+      if (!P[s.place]) throw new TypeError(`Hush Engine: unknown place "${s.place}". Known: ${Object.keys(P).join(', ')}.`);
+      const o = options.mood === null ? {} : moodOver(options.mood, base.o);
+      target(s, o);
+      pending = null;
+      trans = { s, o, key: keyOf(s, o), at, over: overS, cue, cueOpts };
+      if (!running || !N || at === 'now') startTransition(ctx ? ctx.currentTime : 0);
+      return api;
+    },
+    /**
+     * A short cue for a game moment, in the current key and on the current instrument: 'discover',
+     * 'arrive', 'success', 'reward', 'danger', 'fail', 'pickup', 'levelup', 'secret' (or 'discovery',
+     * 'arrival', 'failure', 'item', 'level-up'), or your own scale degrees. It is played over the chord
+     * sounding, and lands on the next beat. Options: { at: 'beat' | 'bar' | 'phrase' | 'now',
+     * over: 'chord' | 'home', spacing (eighth notes), level }. Returns the audio time it starts, or
+     * null if the music isn't playing. Unlike stinger(), it never changes the music that follows.
+     */
+    cue(name, options = {}) {
+      alive();
+      checkCueOptions(options, 'cue');
+      cueOf(name, options, 'cue');
+      if (!N || !running) return null;
+      return playCue(name, options);
     },
     /**
      * Tension, 0 (calm) to 1 (full). The melody gets busier and climbs, passing notes fill the gaps,
@@ -2051,7 +2179,7 @@ export function create(opts = {}) {
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
     },
-    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'arc', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'cue', 'transition', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'arc', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
@@ -2069,6 +2197,7 @@ export function create(opts = {}) {
         resting, drifts, weather: +weatherV.toFixed(3), width: T.width, unfolding: !!ctx && ctx.currentTime < unfoldEnd,
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,
+        transition: trans ? { stage: 'waiting', to: trans.s.place, at: trans.at } : travel ? { stage: 'travelling', from: travel.from, to: travel.to } : null,
         section: sectionOf(Math.max(0, phraseNo)), bar: 2 * phPos + Math.floor(inPh / (2 * meter)) + 1, meter: `${meter}/4`, chord: chordDeg, chordName, harmony: T.harmony,
         arc: { stage: arcSeg ? arcSeg.stage : 'off', value: +arcV.toFixed(3) },
         quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
@@ -2150,14 +2279,20 @@ export function simple(opts = {}) {
     stop() { engine.stop(); return h; },
     /** Play if stopped, stop if playing. Returns whether it is now playing. */
     toggle() { if (engine.playing) h.stop(); else h.play(); return engine.playing; },
-    /** Switch to a sound, gliding there; with no argument, the current sound. */
-    sound(id) {
+    /**
+     * Switch to a sound, gliding there; with no argument, the current sound. With options, it travels
+     * as engine.transition() does: sound('deep', { at: 'bar', over: 8, cue: 'arrive' }).
+     */
+    sound(id, options) {
       if (id === undefined) return current;
-      current = check(id);
-      engine.setPlace(id);
+      check(id);
+      if (options) engine.transition(id, options); else engine.setPlace(id);
+      current = id;
       load();
       return current;
     },
+    /** A short cue in key for a game moment, on the next beat: 'discovery', 'success', 'danger', … See engine.cue(). */
+    cue(name, options) { return engine.cue(name, options); },
     /** The next sound in the list, round to the first again. */
     next() { return h.sound(ids[(ids.indexOf(current) + 1) % ids.length]); },
     /** 0 calm to 1 lively, easing there over a couple of seconds; with no argument, the current mood. */
