@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 · 15 December 2026
 
-Simple mode, colour harmony, and themes in slow arcs.
+More expression, and a project of its own: simple mode, colour harmony, themes in slow arcs, time signatures and minified builds.
 
 - **Colour harmony** (`harmony: 'colour'` on `create()`, a place or `setMood()`), after film and anime scoring:
   - **Progression banks**: the Royal Road (IV–V–iii–vi), the falling walk (IV–iii–ii–I), falling fifths (iii–vi–ii–V–I), ii–V–I, plagal and a floating ii–IV–V, written in major and played in the mode sounding. Each style has its own favourites. `PROGRESSIONS` lists them.

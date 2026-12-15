@@ -55,7 +55,7 @@ From Alex Bainter's *Introduction to Generative Music* and Eno's own methods: th
 - [x] **Free tape echoes**, after *Discreet Music*, and reversed and half-speed recordings
 - [x] A repetition report, and **eight playable lessons** on how it all works
 
-## 0.6: sound and space (now)
+## 0.6: sound and space
 
 From ambient production practice: movement over minutes, not seconds, a clean low end, and space you can hear.
 
@@ -64,7 +64,7 @@ From ambient production practice: movement over minutes, not seconds, a clean lo
 - [x] **Unfold**: layers that come in one at a time
 - [x] **A cleaner mix**: 80 Hz high-passes, a reverb free of low end, pre-delay in every room
 
-## 0.7: more expression
+## 0.7: more expression (now)
 
 - [ ] **More styles, and styles as plug-ins.** Layers and instruments become modules with a small interface, so people can add their own (a plucked string, granular textures from samples).
 - [x] **More harmonic colour.** Suspended chords that resolve, added sixths and ninths, a pedal that can move to the fifth: colour harmony, with progression banks from film and anime scores, borrowed chords as the mood rises, and open voicings with a smooth bass.
