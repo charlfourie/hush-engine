@@ -19,7 +19,7 @@ node build.mjs && node --test test/*.test.mjs   # builds dist/ and runs the test
 Open `index.html` through a static server (`python3 -m http.server`) to listen. Change `src/hush.mjs`, never `dist/` by hand.
 
 - Add a test for anything musical you change: notes in scale, steps of one note, spacing, determinism.
-- Keep the README's API tables and `hush.d.ts` in step with the code.
+- Keep the README's API tables and the types in step with the code. Edit `hush.d.mts`; the build writes `hush.d.ts` from it. A test fails if an export, engine method, state field or event is missing from the types, and `npm run test:types` type-checks the examples in `test/types/` (add a line there for anything new).
 - Add a line to `CHANGELOG.md`.
 - For anything that changes the melody over time, run `node tools/repetition.mjs` before and after.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Types that are right everywhere.** The types were only right in bundlers: in Node's own module modes, TypeScript told `require('hush-engine')` users to add a `.default` that isn't there, and gave `import` users CommonJS types. Now `import` gets `hush.d.mts`, `require()` gets `hush.d.ts` (written by the build from it, with `export =`), and a `<script>` tag gets a typed `HushEngine` global. [arethetypeswrong](https://arethetypeswrong.github.io) finds no problems in any mode.
+- **The types are checked.** A test fails if any export, engine or simple-mode method, `state` field or event is missing from the types (or declared but gone), and CI type-checks examples of `create()`, `simple()`, places, moods, meters, harmony, themes and events with TypeScript as ESM, CommonJS, a bundler and a script, including lines that must not compile (`meter: 6`, `sound: 'kazoo'`).
+- Fixed: the `samples` option's description had slipped onto `drift`.
+
 ## 0.7.0 · 15 December 2026
 
 More expression, and a project of its own: simple mode, colour harmony, themes in slow arcs, time signatures and minified builds.
