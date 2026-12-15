@@ -90,7 +90,7 @@ export const PRESETS = {
     terminal: { name: 'Terminal',  root: 'F', mode: 'ionian',   bright: 0.45, density: 0.12, noise: 0.15, style: 'airports', tempo: 40, breath: 0.3 },
     tidepool: { name: 'Tide pool', root: 'D', mode: 'majpenta', bright: 0.50, density: 0.32, noise: 0.25, style: 'kalimba', tempo: 58, cycle: 7 },
   },
-  // The regions of The Charted Dark, the game the engine was first written for.
+  // Deprecated: moved to examples/charted-dark.mjs, and leaves PRESETS in 0.8.
   chartedDark: {
     deep:      { name: 'Deep dark',          root: 'G', mode: 'lydian',   bright: 0.50, density: 0.18, noise: 0.55 },
     halvard:   { name: 'Halvard Collective', root: 'D', mode: 'dorian',   bright: 0.45, density: 0.30, noise: 0.30 },

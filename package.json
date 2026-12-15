@@ -40,6 +40,7 @@
   "sideEffects": false,
   "scripts": {
     "build": "node build.mjs",
+    "build:min": "node build.mjs && npx --yes esbuild@0.28.2 dist/hush.js --minify --legal-comments=inline --outfile=dist/hush.min.js && npx --yes esbuild@0.28.2 dist/hush.mjs --minify --format=esm --legal-comments=inline --outfile=dist/hush.min.mjs",
     "test": "node build.mjs && node --test test/*.test.mjs",
     "prepare": "node build.mjs",
     "test:browsers": "node tools/check-browsers.mjs",

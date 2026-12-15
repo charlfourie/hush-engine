@@ -55,6 +55,9 @@ jobs:
       - name: Build and test
         run: npm test
 
+      - name: Minify
+        run: npm run build:min
+
       - name: Create the GitHub release and attach the builds
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,4 +70,4 @@ jobs:
           if ! gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
           fi
-          gh release upload "${GITHUB_REF_NAME}" dist/hush.js dist/hush.mjs --clobber
+          gh release upload "${GITHUB_REF_NAME}" dist/hush.js dist/hush.mjs dist/hush.min.js dist/hush.min.mjs --clobber
