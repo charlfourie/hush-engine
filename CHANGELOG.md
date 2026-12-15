@@ -24,6 +24,7 @@ Simple mode, colour harmony, and themes in slow arcs.
 - **The playground opens in a simple view**: play, the six sounds, one mood dial and volume. The "every control" button brings back the full playground.
 - Nothing else changes: `create()` (harmony `'plain'` by default) plays exactly the notes 0.6.1 played.
 
+- **Time signatures** (`meter`: 3, 4 or 5, or `'3/4'`, `'4/4'`, `'5/4'`, on `create()`, a place or `setMood()`). A phrase is two bars: 12 eighth notes in 3/4 and 20 in 5/4. The composer writes as before and fits the phrase to the bar. In 3/4 the fourth beat folds onto the third; 5/4 is counted 3 + 2, with the second half of the bar on beat four. A change waits for the next phrase. A `meter` event, `state.meter` and `METERS`. In 4/4 every seed plays exactly the notes it did. The playground has a time switch.
 - **Its own project.** The Charted Dark's regions move to [`examples/charted-dark.mjs`](examples/charted-dark.mjs); `PRESETS.chartedDark` still works but is deprecated and leaves in 0.8. The game is now a credit at the end of the README rather than part of the pitch.
 - **Minified builds**: `npm run build:min` makes `dist/hush.min.js` and `dist/hush.min.mjs` (about 24 KB gzipped), and every release attaches them.
 

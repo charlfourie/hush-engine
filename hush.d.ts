@@ -38,8 +38,10 @@ export interface Place {
   loops?: number;
   /** 'beat': echoes timed to the tempo; 'free': long tape echoes that drift against it. Default: the style's. */
   echoes?: 'beat' | 'free';
-  /** Polymeter: the melody cell repeats every this many eighth notes (5–15), against 16 a phrase. 0 is off. */
+  /** Polymeter: the melody cell repeats every this many eighth notes (5–15), against the phrase. 0 is off. */
   cycle?: number;
+  /** Beats in a bar: 3, 4 or 5 ('3/4', '4/4', '5/4' too). Changes wait for the next phrase. Default: create()'s, or 4. */
+  meter?: Meter | MeterName;
   /** How often a whole section rests, 0–1. Default 0. */
   breath?: number;
   /** Stereo width, 0 (mono) to 2 (very wide). Default 1. */
@@ -80,6 +82,7 @@ export interface Mood {
   loops?: number | null;
   echoes?: 'beat' | 'free' | null;
   cycle?: number | null;
+  meter?: Meter | MeterName | null;
   breath?: number | null;
   width?: number | null;
   weather?: number | null;
@@ -130,6 +133,8 @@ export interface Options {
   theme?: boolean | Theme;
   /** Slow arcs of mood for every place that doesn't choose, 0–1. Default 0. */
   arc?: number;
+  /** Beats in a bar for every place that doesn't choose: 3, 4 (default) or 5. */
+  meter?: Meter | MeterName;
   samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
 }
 
@@ -141,7 +146,7 @@ export interface State {
   room: RoomName;
   /** Loading state of each sampled instrument asked for so far. */
   samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
-  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number };
+  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter };
   /** The melody is resting for this section. */
   resting: boolean;
   /** How many times the motifs have drifted. */
@@ -157,6 +162,8 @@ export interface State {
   waiting: boolean;
   section: 'A' | 'B' | 'C';
   bar: number;
+  /** The time signature the music is in now; a change waits for the next phrase. */
+  meter: MeterName;
   /** Scale degree of the current pad chord (0 is home). */
   chord: number;
   /** The current chord as a Roman numeral over home, e.g. 'IVmaj9', '♭VIadd9', 'vi7/3' (colour harmony). */
@@ -178,6 +185,7 @@ export interface Events {
   tempo: { time: number; tempo: number };
   section: { time: number; section: 'A' | 'B' | 'C'; phrase: number; rest: boolean };
   phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean; theme?: 'statement' | 'varied' | 'sequence' | 'inverted' | 'augmented' };
+  meter: { time: number; meter: MeterName; beats: Meter };
   arc: { time: number; stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; level: number; seconds?: number };
   loop: { time: number; voice: number; note: number; period: number; slow: boolean };
   swell: { time: number; note: number };
@@ -275,6 +283,9 @@ export const NOTE_NAMES: string[];
 export const TEMPO_RANGE: [number, number];
 export const VERSION: string;
 export const HARMONIES: Harmony[];
+export type Meter = 3 | 4 | 5;
+export type MeterName = '3/4' | '4/4' | '5/4';
+export const METERS: Meter[];
 export const THEMES: Partial<Record<StyleName, Theme>>;
 export const PROGRESSIONS: Record<ProgressionName, { name: string; degrees?: number[]; colour?: { major: [number, string][]; minor: [number, string][] } }>;
 
@@ -309,7 +320,7 @@ export interface Simple {
 export function simple(options?: Omit<Options, 'places' | 'place' | 'volume'> & { sound?: SoundName; mood?: number; volume?: number }): Simple;
 
 declare const HushEngine: {
-  create: typeof create; simple: typeof simple; SOUNDS: typeof SOUNDS; HARMONIES: typeof HARMONIES; THEMES: typeof THEMES; PROGRESSIONS: typeof PROGRESSIONS; definePlace: typeof definePlace; modulationPath: typeof modulationPath; longestRepeat: typeof longestRepeat;
+  create: typeof create; simple: typeof simple; SOUNDS: typeof SOUNDS; HARMONIES: typeof HARMONIES; METERS: typeof METERS; THEMES: typeof THEMES; PROGRESSIONS: typeof PROGRESSIONS; definePlace: typeof definePlace; modulationPath: typeof modulationPath; longestRepeat: typeof longestRepeat;
   PRESETS: typeof PRESETS; SCALES: typeof SCALES; STYLES: typeof STYLES; ROOMS: typeof ROOMS; STINGERS: typeof STINGERS; DEFAULT_SAMPLES: string; LAYERS: typeof LAYERS; NOTE_NAMES: typeof NOTE_NAMES; TEMPO_RANGE: typeof TEMPO_RANGE; VERSION: string;
 };
 export default HushEngine;

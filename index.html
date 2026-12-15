@@ -183,6 +183,14 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
         <button class="chip" type="button" data-harmony="plain">plain · as in 0.6</button>
       </div>
     </div>
+    <div class="row">
+      <span class="label">time · beats in a bar</span>
+      <div class="chips" id="meters" role="group" aria-label="Time signature">
+        <button class="chip" type="button" data-meter="3">3/4 · waltz</button>
+        <button class="chip" type="button" data-meter="4">4/4</button>
+        <button class="chip" type="button" data-meter="5">5/4 · 3 + 2</button>
+      </div>
+    </div>
 
     <div class="controls">
       <label class="slider"><span class="head"><span class="label">key · around the circle</span><span class="val" id="v-key"></span></span>
@@ -468,8 +476,12 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
   function harmonyPressed(h) { $('harmonies').querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.harmony === h))); }
   $('harmonies').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { hush.setMood({ harmony: b.dataset.harmony }); harmonyPressed(b.dataset.harmony); status(); }));
   harmonyPressed(hush.places[ui.place]?.harmony || 'colour');
+  function meterPressed(m) { $('meters').querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.meter === m))); }
+  $('meters').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { hush.setMood({ meter: +b.dataset.meter }); meterPressed(+b.dataset.meter); status(); }));
+  meterPressed(hush.places[ui.place]?.meter || 4);
   function toolkitFor(p) {
     harmonyPressed(p.harmony || 'plain');
+    meterPressed(p.meter || 4);
     toolkit.echoes = ''; toolkit.cycle = p.cycle || 0; toolkitPressed();
     const lp = Math.round((p.loops ?? H.STYLES[p.style].loops) * 100); $('loops').value = lp; $('v-loops').textContent = lp + '%';
     $('breath').value = Math.round(p.breath * 100); $('v-breath').textContent = Math.round(p.breath * 100) + '%';
@@ -487,6 +499,7 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
     else if (s.waiting) { st.textContent = 'listening for you to finish…'; st.className = 'label moving'; }
     else if (s.stepsToGo) { st.textContent = 'moving to ' + s.target.key + ' ' + s.target.mode + ' · ' + s.stepsToGo + ' step' + (s.stepsToGo === 1 ? '' : 's') + ' to go'; st.className = 'label moving'; }
     else if (s.tempo !== s.target.tempo) { st.textContent = 'easing to ' + s.target.tempo + ' bpm'; st.className = 'label moving'; }
+    else if (s.meter !== s.target.meter + '/4') { st.textContent = 'into ' + s.target.meter + '/4 at the next phrase'; st.className = 'label moving'; }
     else if (s.arc.value > 0.02) { st.textContent = 'mood ' + ({ building: 'building', peak: 'at its height', release: 'releasing', calm: 'settling' })[s.arc.stage]; st.className = 'label moving'; }
     else if (Math.abs(hush.intensity - $('intensity').value / 100) > 0.01) { st.textContent = 'tension ' + (hush.intensity < $('intensity').value / 100 ? 'rising' : 'easing'); st.className = 'label moving'; }
     else { st.textContent = 'now playing'; st.className = 'label'; }
