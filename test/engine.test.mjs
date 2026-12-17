@@ -310,6 +310,16 @@ test('rooms: chosen by style, place or mood, cross-faded, and checked', () => {
   advance(ctx, hush, 3);
   assert.deepEqual(rooms, ['cave', 'space']);
   assert.equal(ctx.stats.created.Convolver, 2, 'two convolvers, reused');
+  // once the cross-fade is done, the reverb that faded out stops being fed, so it costs nothing
+  const conv = ctx.nodes.filter((n) => n.kind === 'Convolver');
+  const fed = () => conv.map((c) => ctx.nodes.some((n) => n.connections.includes(c)));
+  assert.deepEqual(fed(), [true, true], 'both fed during the cross-fade');
+  advance(ctx, hush, 10);
+  assert.equal(fed().filter(Boolean).length, 1, 'only the active reverb is fed after the fade');
+  hush.setMood({ room: 'cave' });
+  advance(ctx, hush, 2);
+  assert.deepEqual(fed(), [true, true], 'the idle one is fed again when a room change needs it');
+  assert.deepEqual(rooms, ['cave', 'space', 'cave']);
   assert.throws(() => hush.setMood({ room: 'bathroom' }), /unknown room/);
   assert.deepEqual(Object.keys(ROOMS), ['chamber', 'hall', 'cathedral', 'cave', 'space']);
 });
@@ -1496,4 +1506,20 @@ test('renderWav: renders and encodes in one call', async () => {
 
 test('render: a throw in a timeline call rejects the render instead of leaving it paused', async () => {
   await assert.rejects(offlineRender({ seconds: 20, timeline: [[5, () => { throw new Error('oops'); }]] }), /oops/);
+});
+
+test('preload builds the reverb of each style it loads, ahead of the switch', () => {
+  const ctx = new MockAudioContext();
+  let made = 0;
+  const createBuffer = ctx.createBuffer.bind(ctx);
+  ctx.createBuffer = (ch, len, sr) => { if (ch === 2 && len > ctx.sampleRate) made++; return createBuffer(ch, len, sr); };
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, places: { a: { root: 'C', style: 'glass' }, b: { root: 'D', style: 'crystal' } } });
+  hush.start();
+  const atStart = made;
+  hush.preload('crystal');
+  assert.equal(made, atStart + 1, 'the space reverb is built by preload');
+  hush.setPlace('b');
+  advance(ctx, hush, 4);
+  assert.equal(hush.state.room, 'space');
+  assert.equal(made, atStart + 1, 'and reused by the switch');
 });

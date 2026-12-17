@@ -1,4 +1,4 @@
-/*! Hush Engine 0.8.0 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 0.8.1 · MIT · https://github.com/charlfourie/hush-engine */
 /*
  * Hush Engine: generative ambient music for the browser and games.
  *
@@ -29,7 +29,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.8.1';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -578,6 +578,7 @@ export function create(opts = {}) {
   // make-up gain after the compressor: 2.5, plus 0.6 dB for the low end the 80 Hz high-passes take out
   const MAKEUP = 2.68;
   const LOOKAHEAD = 1.2, LOOKAHEAD_HIDDEN = 4, TICK_MS = 250;
+  const ROOM_FADE = 1.2; // time constant of the cross-fade between rooms, in seconds
   const R = mulberry(seed);
   let ctx = opts.context || null;
   const ownCtx = !opts.context;
@@ -740,11 +741,17 @@ export function create(opts = {}) {
     const room = LOW ? { ...ROOMS[name], secs: Math.min(ROOMS[name].secs, 4) } : ROOMS[name];
     return (impulses[name] ||= impulse(ctx, room, mulberry(seed ^ 0x51 ^ name.length * 977)));
   }
+  // Stop feeding the reverb that faded out; it rings out its tail and then goes idle.
+  function releaseRoom(now) {
+    for (const r of N.rooms) if (r.idleAt && now >= r.idleAt && r !== N.rooms[N.activeRoom]) { r.inG.disconnect(); r.fed = false; r.idleAt = 0; }
+  }
   function setRoom(t) {
     const a = N.rooms[N.activeRoom], b = N.rooms[1 - N.activeRoom];
     if (a.room === T.room) return;
-    b.c.buffer = roomImpulse(T.room); b.room = T.room;
-    a.g.gain.setTargetAtTime(0, t, 1.2); b.g.gain.setTargetAtTime(1, t, 1.2);
+    if (b.room !== T.room) { b.c.buffer = roomImpulse(T.room); b.room = T.room; }
+    if (!b.fed) { b.inG.connect(b.c); b.fed = true; }
+    b.idleAt = 0; a.idleAt = t + ROOM_FADE * 6; // well under -40 dB by then
+    a.g.gain.setTargetAtTime(0, t, ROOM_FADE); b.g.gain.setTargetAtTime(1, t, ROOM_FADE);
     N.activeRoom = 1 - N.activeRoom;
     emit('room', { time: t, room: T.room });
   }
@@ -851,10 +858,13 @@ export function create(opts = {}) {
     n.rev = ctx.createGain();
     n.revHP = ctx.createBiquadFilter(); n.revHP.type = 'highpass'; n.revHP.frequency.value = 120; n.revHP.Q.value = 0.5; n.rev.connect(n.revHP);
     n.revOut = ctx.createGain(); n.revOut.gain.value = revLevel(); n.revOut.connect(n.master);
+    // Each reverb has its own input, so the idle one can be cut off once its fade is done: a
+    // convolver with nothing coming in goes quiet after its tail and costs nothing, where a fed one
+    // keeps convolving at full cost even at zero volume (on a phone, enough to crackle).
     n.rooms = [0, 1].map((i) => {
-      const c = ctx.createConvolver(), g = ctx.createGain();
-      g.gain.value = i === 0 ? 1 : 0; n.revHP.connect(c); c.connect(g); g.connect(n.revOut);
-      return { c, g, room: null };
+      const inG = ctx.createGain(), c = ctx.createConvolver(), g = ctx.createGain();
+      g.gain.value = i === 0 ? 1 : 0; n.revHP.connect(inG); if (i === 0) inG.connect(c); c.connect(g); g.connect(n.revOut);
+      return { inG, c, g, room: null, fed: i === 0, idleAt: 0 };
     });
     n.rooms[0].c.buffer = roomImpulse(T.room); n.rooms[0].room = T.room; n.activeRoom = 0;
     // Two ping-pong delays. When the tempo moves, the idle one is retimed and the input cross-fades
@@ -1775,6 +1785,7 @@ export function create(opts = {}) {
     while (nextT < ahead) { step(nextT); nextT += stepLen; }
     loops(now, ahead);
     weather(now);
+    releaseRoom(now);
   }
 
   // Every 30–60 s the weather takes a step of its random walk (pulled gently back towards the middle),
@@ -1957,14 +1968,17 @@ export function create(opts = {}) {
 
   const api = {
     /**
-     * Load the sampled instruments for some styles (default: the current one) before they're needed.
-     * Resolves when they're ready or have failed; until then those styles play their synth fallback.
-     * Useful before an offline render, or behind a loading screen.
+     * Load the sampled instruments for some styles (default: the current one) before they're needed,
+     * and build their reverbs. Resolves when they're ready or have failed; until then those styles play
+     * their synth fallback. Useful before an offline render, behind a loading screen, or a little
+     * before switching to a style, so the switch has no heavy work to do.
      */
     preload(styles) {
       alive();
       if (!N) build();
       const list = [].concat(styles ?? T.style).map((st) => { styleOf(st, 'preload'); return STYLES[st]; });
+      // build each style's reverb now too, so switching to it later doesn't stop to compute one
+      for (const st of list) roomImpulse(st.room ?? 'hall');
       return Promise.all(list.map(loadStyle)).then(() => api.state.samples);
     },
     /**
