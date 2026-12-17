@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1 · 17 December 2026
+
+Smoother on phones: less work for the reverb, and none when switching to a style you've preloaded.
+
+- **The reverb that fades out goes idle.** When the room changes, the two reverbs cross-fade as before, but once the old one has faded (about seven seconds) it stops being fed, rings out its tail and then costs nothing. Before, both kept convolving for good after the first room change, even the one at zero volume. With a long room like `space`, that is most of the engine's work: in Chromium, rendering piano and then crystal took about a quarter less time per second of music after the switch (piano to harp: 262 ms down to 198 ms). On a phone, that headroom is the difference between clean audio and crackle.
+- **`preload(styles)` builds their reverbs too**, so a switch to a preloaded style doesn't stop to compute a 15-second impulse. Switching back to the room the idle reverb still holds reuses it as well.
+- Nothing changes in the notes: every existing seed plays the same music.
+
 ## 0.8.0 · 15 December 2026
 
 Game hooks and tools: cues that sit inside the harmony, transitions a score would make, export to WAV, and types that are right everywhere.
