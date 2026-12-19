@@ -1,4 +1,4 @@
-/*! Hush Engine 0.8.1 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 0.9.0 · MIT · https://github.com/charlfourie/hush-engine */
 /*
  * Hush Engine: generative ambient music for the browser and games.
  *
@@ -29,7 +29,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.9.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -71,6 +71,7 @@ const NOTE_INDEX = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#
  *   harmony  'plain' or 'colour', from HARMONIES          (default: create()'s, or 'plain')
  *   theme    true (the style's theme), false, or { head, tail } (default: create()'s, or false)
  *   arc      0–1, how much the mood moves in slow arcs     (default: create()'s, or 0)
+ *   gentle   0–1, how even and soft the notes are          (default: create()'s, or 0)
  */
 export const PRESETS = {
   hush: {
@@ -444,6 +445,7 @@ export function definePlace(id, p) {
     harmony: harmonyOf(p.harmony, who),
     theme: themeOf(p.theme, who),
     arc: p.arc == null ? null : num(who, 'arc', p.arc),
+    gentle: p.gentle == null ? null : num(who, 'gentle', p.gentle),
   };
 }
 
@@ -558,6 +560,10 @@ function noiseBuffer(ctx, seconds, rnd) {
  *                minutes (calm, building, peak, release), on top of setIntensity(). A place or setMood() too.
  *   meter        beats in a bar: 3 (a waltz), 4 (default) or 5 (counted 3 + 2). The change waits for the
  *                next phrase, so a bar is never cut short. A place or setMood() too.
+ *   gentle       0–1 (default 0): for sleep and quiet listening. Evens out the melody's dynamics
+ *                (no note much louder than the rest), softens high notes and the attack of recorded
+ *                notes, levels the arpeggio's accents, and plays cues and blips softly. The notes
+ *                themselves don't change. A place or setMood() too.
  */
 export function create(opts = {}) {
   const seed = (opts.seed >>> 0) || 1;
@@ -568,6 +574,7 @@ export function create(opts = {}) {
   const AUTO = opts.autoUpdate !== false;
   const HARMONY = harmonyOf(opts.harmony, 'create()') ?? 'plain';
   const METER = meterOf(opts.meter, 'create()') ?? 4;
+  const GENTLE = opts.gentle == null ? 0 : num('create()', 'gentle', opts.gentle);
   const THEME = themeOf(opts.theme, 'create()') ?? false, ARC = opts.arc == null ? 0 : num('create()', 'arc', opts.arc);
   // Quality: 'low' on devices that report very little memory or very few cores.
   const nav = globalThis.navigator || {};
@@ -622,6 +629,11 @@ export function create(opts = {}) {
   // then travels with key steps `keyGap` apart and plays its cue when the new key lands.
   const CR = mulberry(seed ^ 0x8f7e);
   let trans = null, travel = null, keyGap = KEY_STEP;
+  // Long glides (0.9): setMood(fields, { over }) moves number fields a little at a time on the audio
+  // clock (which keeps running in the worker while a phone is locked), over minutes if asked.
+  let glide = null;
+  const GLIDE_FIELDS = ['bright', 'density', 'noise', 'space', 'tempo', 'loops', 'breath', 'width', 'weather', 'arc', 'gentle'];
+  const GLIDE_STEP = 2;
   // Weather: one slow seeded random walk, -1 to 1, that moves light, reverb and width together over
   // minutes, so a place breathes even when nothing happens in the game. Its own stream again.
   const WR = mulberry(seed ^ 0x6e5d);
@@ -681,6 +693,7 @@ export function create(opts = {}) {
       width: o.width ?? p.width, weather: o.weather ?? p.weather,
       harmony: o.harmony ?? p.harmony ?? HARMONY,
       theme: o.theme ?? p.theme ?? THEME, arc: o.arc ?? p.arc ?? ARC,
+      gentle: o.gentle ?? p.gentle ?? GENTLE,
     };
   }
   function keyOf(s, o) { return JSON.stringify([s.place, (+s.tint || 0).toFixed(2), s.motion ? 1 : 0, o]); }
@@ -807,8 +820,9 @@ export function create(opts = {}) {
     if (n.loop && dur != null && !treat.reverse) { src.loop = true; src.loopStart = n.loop[0]; src.loopEnd = n.loop[1]; }
     if (envelope) envelope(g.gain);
     else {
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + P.attack);
-      if (dur != null) { g.gain.setValueAtTime(level, t + Math.max(P.attack, dur)); g.gain.setTargetAtTime(0, t + Math.max(P.attack, dur), P.release / 3); }
+      const attack = P.attack + (treat.soft || 0); // gentle: a softer touch, the hammer or pluck rounded off
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + attack);
+      if (dur != null) { g.gain.setValueAtTime(level, t + Math.max(attack, dur)); g.gain.setTargetAtTime(0, t + Math.max(attack, dur), P.release / 3); }
     }
     const end = dur != null ? t + dur + P.release * 1.5 : t + len;
     src.connect(g); g.connect(dest); src.start(t); src.stop(end);
@@ -1341,13 +1355,25 @@ export function create(opts = {}) {
   }
 
   // The melody instrument for the current style.
+  // Gentle: pull every melody level towards a typical one, so no note stands out (a phrase's swell,
+  // a louder B section, a cue), and soften the high notes that carry furthest in a quiet room.
+  const GENTLE_REF = 0.032;
+  function gentleLevel(level, m, g) {
+    const ref = GENTLE_REF * T.S.leadLevel;
+    let l = ref + (level - ref) * (1 - 0.75 * g);
+    l = Math.min(l, ref * (1.6 - 0.45 * g));
+    return l * (1 - 0.45 * g * clamp((m - 79) / 14, 0, 1));
+  }
   function lead(t, m, level, rnd = R) {
     const S = T.S;
     level *= S.leadLevel;
     const f = mtof(m), out = ctx.createGain(), p = ctx.createStereoPanner(), pan = rnd() * 1.6 - 0.8, oscs = [];
     // a player is never exactly on the grid: up to 12 ms either way, and a little variation in touch
     const nudge = (rnd() - 0.5) * 0.024, touch = 0.85 + rnd() * 0.3;
-    t = Math.max(ctx.currentTime, t + nudge); level *= touch;
+    t = Math.max(ctx.currentTime, t + nudge);
+    const gent = T.gentle || 0;
+    level *= 1 + (touch - 1) * (1 - 0.7 * gent);
+    if (gent) level = gentleLevel(level, m, gent);
     // voice budget: if too many notes are still ringing, fade the oldest out quickly
     for (let k = voices.length - 1; k >= 0; k--) if (voices[k].end <= t) voices.splice(k, 1);
     while (voices.length >= MAX_VOICES) { const v = voices.shift(); v.out.gain.cancelScheduledValues(t); v.out.gain.setTargetAtTime(0, t, 0.04); stolen++; }
@@ -1356,7 +1382,7 @@ export function create(opts = {}) {
     if (rec) {
       const P = PLAY[S.leadSample];
       out.gain.value = 1;
-      const { end } = playSample(rec, S.leadSample, t, m, level * P.level, out, P.hold, null);
+      const { end } = playSample(rec, S.leadSample, t, m, level * P.level, out, P.hold, null, gent ? { soft: 0.025 * gent } : undefined);
       voices.push({ end, out });
       emit('bell', { time: t, note: m, level, pan, instrument: S.leadSample });
       return;
@@ -1394,7 +1420,7 @@ export function create(opts = {}) {
       const c = osc('sine', f, g), mo = ctx.createOscillator(); mo.frequency.value = f * 2; oscs.push(mo);
       mg.gain.setValueAtTime(f * 1.1, t); mg.gain.exponentialRampToValueAtTime(f * 0.04, t + 2.5);
       mo.connect(mg); mg.connect(c.frequency);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 5);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.01 + 0.03 * gent); g.gain.exponentialRampToValueAtTime(0.0001, t + 5);
       g.connect(out); out.gain.value = 1; end = t + 5.2;
     }
     oscs.forEach((o) => { o.start(t); o.stop(end); });
@@ -1409,7 +1435,7 @@ export function create(opts = {}) {
     const S = T.S;
     if (!arpAmount() || !mix.pulse) return;
     const k = stepNo % ARP.length, deg = chordDeg + ARP[k], m = borrow(degreeToNote(deg) - 12);
-    const accent = stepNo % 2 === 0 ? 1 : 0.6;
+    const accent = (stepNo % 2 === 0 ? 1 : 0.6) * (1 - (T.gentle || 0) * 0.3) + (stepNo % 2 === 0 ? 0 : 0.2 * (T.gentle || 0));
     const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.value = mtof(m); N.wow.connect(o.detune);
     f.type = 'lowpass'; f.Q.value = 4;
@@ -1425,7 +1451,7 @@ export function create(opts = {}) {
     [96, 103].forEach((m, i) => {
       const o = ctx.createOscillator(), g = ctx.createGain(), s = t + i * 0.09;
       o.frequency.value = mtof(m);
-      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.012, s + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.07);
+      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.012 * (1 - 0.7 * (T.gentle || 0)), s + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.07);
       o.connect(g); g.connect(N.blipBus); o.start(s); o.stop(s + 0.1);
       o.onended = () => g.disconnect();
     });
@@ -1786,6 +1812,25 @@ export function create(opts = {}) {
     loops(now, ahead);
     weather(now);
     releaseRoom(now);
+    glideStep(now);
+  }
+
+  // One step of a long glide: the fields move to where they should be by now, and the sound follows
+  // over the next couple of seconds, so the whole glide is smooth.
+  function glideStep(now) {
+    if (!glide || (now - glide.last < GLIDE_STEP && now < glide.t1)) return;
+    glide.last = now;
+    const k = clamp((now - glide.t0) / Math.max(1e-6, glide.t1 - glide.t0), 0, 1);
+    const ease = k * k * (3 - 2 * k);
+    const vals = {};
+    for (const [f, [a, b]] of Object.entries(glide.fields)) vals[f] = f === 'tempo' ? Math.round(a + (b - a) * ease) : a + (b - a) * ease;
+    if (k >= 1) { emit('glide', { time: now, done: true, fields: Object.keys(glide.fields) }); glide = null; }
+    over = { ...over, ...vals };
+    if (pending) pending.o = { ...pending.o, ...vals };
+    const blips = T.blips;
+    T = target(scene, over); T.blips = blips;
+    sceneKey = keyOf(scene, over);
+    applyColour(now, GLIDE_STEP);
   }
 
   // Every 30–60 s the weather takes a step of its random walk (pulled gently back towards the middle),
@@ -1871,7 +1916,7 @@ export function create(opts = {}) {
     const degs = def.deg(L);
     if (!degs.every((d) => Number.isInteger(d))) throw new TypeError('Hush Engine: a stinger is whole scale degrees (0 is home).');
     const now = ctx.currentTime, t0 = o.when === 'now' ? now + 0.02 : nextOn(now + 0.03, 2);
-    const gap = (o.spacing ?? def.spacing) * stepLen, lvl = 0.05 * def.level * (o.level ?? 1), oct = (def.octave || 0) * L;
+    const gap = (o.spacing ?? def.spacing) * stepLen, lvl = 0.05 * def.level * (o.level ?? 1) * (1 - 0.5 * (T.gentle || 0)), oct = (def.octave || 0) * L;
     degs.forEach((d, k) => lead(t0 + k * gap, degreeToNote(d + oct), lvl * (k === degs.length - 1 ? 1.15 : 1)));
     // cues that land home are confirmed with a soft tonic chord under the last note
     if (def.home) [0, 2, 4].forEach((d) => lead(t0 + (degs.length - 1) * gap, degreeToNote(d - L), lvl * 0.45));
@@ -1890,7 +1935,7 @@ export function create(opts = {}) {
     const now = ctx.currentTime, start = Math.max(from ?? now, now + 0.03);
     const t0 = at === 'now' ? start - 0.01 : nextOn(start, at === 'bar' ? 2 * meter : at === 'phrase' ? 4 * meter : 2);
     const shift = (o.over ?? (def.home || def.custom ? 'home' : 'chord')) === 'chord' ? ((chordDeg % L) + L) % L : 0;
-    const gap = (o.spacing ?? def.spacing) * stepLen, lvl = 0.05 * def.level * (o.level ?? 1), oct = (def.octave || 0) * L;
+    const gap = (o.spacing ?? def.spacing) * stepLen, lvl = 0.05 * def.level * (o.level ?? 1) * (1 - 0.5 * (T.gentle || 0)), oct = (def.octave || 0) * L;
     const notes = degs.map((d) => borrow(degreeToNote(d + shift + oct)));
     // a cue over a high chord would climb out of the instrument's sweet spot: bring it down an octave
     const drop = shift && Math.max(...notes) > 96 ? 12 : 0;
@@ -1948,7 +1993,7 @@ export function create(opts = {}) {
   function moodOver(m, base) {
     const o = { ...base };
     for (const [k, v] of Object.entries(m || {})) {
-      if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme, arc or meter.`);
+      if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter', 'gentle'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme, arc, meter or gentle.`);
       if (v == null) { delete o[k]; continue; }
       if (k === 'key') o.key = rootOf(v, 'setMood key');
       else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
@@ -2059,10 +2104,31 @@ export function create(opts = {}) {
      * Steer the music directly, over the current place: { key, mode, bright, density, noise, space, tempo, harmony, … }.
      * Pass null for a field to hand it back to the place. Key and mode move one note at a time; tempo eases in.
      * options.settle (default 0.6 s) is how long it waits for more changes, e.g. while a slider is being dragged.
+     * options.over (0.9): seconds to glide the number fields there (bright, density, noise, space, tempo,
+     * loops, breath, width, weather, arc, gentle), a small step every two seconds on the audio clock, e.g.
+     * setMood({ bright: 0.2, density: 0.08, tempo: 36 }, { over: 2700 }) to wind down over 45 minutes.
+     * Other fields change as usual. Setting a field again stops its glide.
      */
     setMood(m, options = {}) {
       alive();
-      const o = moodOver(m, pending ? pending.o : over);
+      const base = pending ? pending.o : over;
+      const o = moodOver(m, base);
+      // fields set now take over from any glide still moving them
+      if (glide) for (const k of Object.keys(m || {})) delete glide.fields[k];
+      const secs = clamp(+options.over || 0, 0, 24 * 3600);
+      if (secs > 0) {
+        const cur = target(pending ? pending.s : scene, base), fields = {};
+        for (const k of GLIDE_FIELDS) {
+          if (!(k in (m || {})) || m[k] == null) continue;
+          const from = +cur[k] || 0, to = o[k];
+          if (Math.abs(to - from) > 1e-6) { fields[k] = [from, to]; o[k] = from; }
+        }
+        if (Object.keys(fields).length) {
+          const t0 = ctx ? ctx.currentTime : 0;
+          glide = { fields: { ...(glide ? glide.fields : {}), ...fields }, t0, t1: t0 + secs, last: t0 };
+        }
+      }
+      if (glide && !Object.keys(glide.fields).length) glide = null;
       return queue({ ...(pending ? pending.s : scene) }, o, options.settle ?? 0.6, 0);
     },
     /**
@@ -2178,12 +2244,21 @@ export function create(opts = {}) {
     /** The tape loops: each one's length in seconds, the scale degree it holds, and how often it has played. */
     get loops() { return loopV.map((v) => ({ period: v.period, degree: loopDegree(v), pan: v.pan, plays: v.plays, next: v.next })); },
     /** Hand every setMood() field back to the place. */
-    clearMood() { alive(); return queue({ ...(pending ? pending.s : scene) }, {}, 0.6, 0); },
+    clearMood() { alive(); glide = null; return queue({ ...(pending ? pending.s : scene) }, {}, 0.6, 0); },
     /** Add or replace a place at runtime. */
     addPlace(id, place) { P[id] = definePlace(id, place); if (scene.place === id) T = target(scene, over); return api; },
-    setVolume(v) {
+    /**
+     * 0–1. options.over (0.9): seconds to get there on a smooth curve, e.g. setVolume(0, { over: 300 })
+     * for a five-minute fade at the end of a sleep timer; otherwise it moves in about a second.
+     */
+    setVolume(v, options = {}) {
       vol = clamp(v, 0, 1);
-      if (N && running) N.master.gain.setTargetAtTime(vol, ctx.currentTime, 0.3);
+      if (!N || !running) return;
+      const t = ctx.currentTime, secs = clamp(+options.over || 0, 0, 24 * 3600), g = N.master.gain;
+      if (secs < 0.05) { g.setTargetAtTime(vol, t, 0.3); return; }
+      const from = g.value, n = Math.max(2, Math.min(512, Math.ceil(secs * 4))), c = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1), e = (1 - Math.cos(Math.PI * x)) / 2; c[i] = from + (vol - from) * e; }
+      g.cancelScheduledValues(t); g.setValueAtTime(from, t); g.setValueCurveAtTime(c, t, secs);
     },
     /** Per-layer levels, 0–2 (1 is the default): { drone, pad, bells, wind, motion, blips }. Glides over about a second. */
     setMix(levels) {
@@ -2207,7 +2282,8 @@ export function create(opts = {}) {
       return {
         key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
         samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc, meter: T.meter },
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc, meter: T.meter, gentle: T.gentle },
+        glide: glide && ctx ? { fields: Object.fromEntries(Object.entries(glide.fields).map(([k, [, b]]) => [k, b])), progress: +clamp((ctx.currentTime - glide.t0) / Math.max(1e-6, glide.t1 - glide.t0), 0, 1).toFixed(3), ends: glide.t1 } : null,
         resting, drifts, weather: +weatherV.toFixed(3), width: T.width, unfolding: !!ctx && ctx.currentTime < unfoldEnd,
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,

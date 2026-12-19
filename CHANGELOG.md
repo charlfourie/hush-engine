@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 · 19 December 2026
+
+For listening apps (sleep, focus, meditation): a gentle mode, glides that take as long as you like, and volume fades.
+
+- **`gentle`** (0–1) on `create()`, a place or `setMood()`. The melody's levels are drawn towards one quiet level and capped, touch varies less, notes above about G5 are softened, sampled and bell attacks are slower, the arpeggio loses most of its accent, blips are quieter, and cues and stingers play at half level. Over 400-second runs of three seeds at `gentle: 1`, the loudest melody note was 35–45% quieter and the spread from loudest to quietest fell by a quarter to a half. The notes and their timing don't change. `state.target.gentle`.
+- **Long glides**: `setMood(fields, { over: seconds })` moves `bright`, `density`, `noise`, `space`, `tempo`, `loops`, `breath`, `width`, `weather`, `arc` and `gentle` from where they are to the new values over that time (up to a day), on an S-curve, in two-second steps driven by the audio clock, so a page timer slowed down on a locked phone can't make it jumpy. Other fields change at once as before. A later `setMood()` takes over the fields it sets; `clearMood()` stops it. `state.glide` and a `glide` event on arrival.
+- **`setVolume(v, { over })`** fades on a raised-cosine curve over `over` seconds, scheduled on the audio clock in one go. Without `over` it glides as before.
+- Types for all of the above. Nothing changes for a seed that uses none of it: every existing test of the notes still passes.
+
 ## 0.8.1 · 17 December 2026
 
 Smoother on phones: less work for the reverb, and none when switching to a style you've preloaded.

@@ -25,7 +25,7 @@
   <img alt="Web Audio API" src="https://img.shields.io/badge/runs%20on-Web%20Audio-c9b8ff?style=flat-square">
   <img alt="Free forever" src="https://img.shields.io/badge/free-forever-8fd3c7?style=flat-square">
   <a href="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/charlfourie/hush-engine/actions/workflows/test.yml/badge.svg"></a>
-  <img alt="Version 0.8.1" src="https://img.shields.io/badge/version-0.8.1-30363f?style=flat-square">
+  <img alt="Version 0.9.0" src="https://img.shields.io/badge/version-0.9.0-30363f?style=flat-square">
 </p>
 
 ---
@@ -61,7 +61,7 @@ Hush Engine is distributed from GitHub, pinned to a release tag. The quickest wa
 
 ```html
 <script type="module">
-  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.8.1/src/hush.mjs';
+  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.9.0/src/hush.mjs';
 
   const hush = create({
     seed: 1234,
@@ -85,7 +85,7 @@ Other ways to get it, all from GitHub:
 - **In a bundled project** (Vite, webpack, TypeScript), add the GitHub repository as a dependency, pinned to the tag, then `import { create } from 'hush-engine'`. Your package manager fetches it from GitHub and builds it on install:
 
   ```sh
-  npm install github:charlfourie/hush-engine#v0.8.1
+  npm install github:charlfourie/hush-engine#v0.9.0
   ```
 
   TypeScript types come with it, so your editor autocompletes `create()`, `simple()`, places, moods, meters, harmony and every event, and flags a typo like `meter: 6` or `sound: 'kazoo'`. They are right for `import`, for `require()` (which returns `HushEngine` itself, no `.default`), for bundlers, and for the `HushEngine` global from a `<script>` tag:
@@ -274,6 +274,19 @@ The `phrase` event says what was done to the theme: `theme: 'statement' | 'varie
 
 Simple mode and the playground play both. With `theme` and `arc` off, a seed plays exactly the notes it did before.
 
+## Gentle and long glides
+
+For sleep, focus and meditation apps, where nothing should catch the ear.
+
+**Gentle** (`gentle`, 0–1, on `create()`, a place or `setMood()`; default 0). The melody keeps its notes but loses its edges: levels are drawn towards one quiet level and capped, a player's touch varies less, high notes are softened, attacks are a little slower, the arpeggio has almost no accent, blips are quieter and cues and stingers play at half level. At `1`, over 400-second runs of three seeds, the loudest melody note was 35–45% quieter and the spread between loudest and quietest fell by a quarter to a half. Notes and timing are exactly what they would be without it.
+
+**Long glides** (`setMood(fields, { over })`). Numeric fields (`bright`, `density`, `noise`, `space`, `tempo`, `loops`, `breath`, `width`, `weather`, `arc`, `gentle`) move from where they are to the new values over `over` seconds, on an S-curve, stepping every two seconds on the audio clock, so a page timer that's throttled while the phone is locked can't make it jumpy. Other fields change as usual. A later `setMood()` takes over the fields it sets; `clearMood()` stops the glide. `state.glide` shows `{ fields, progress, ends }`, and a `glide` event fires on arrival. With `setVolume(0, { over })` it makes a sleep timer:
+
+```js
+hush.setMood({ bright: 0.1, density: 0.05, tempo: 34, gentle: 1 }, { over: 45 * 60 });
+setTimeout(() => hush.setVolume(0, { over: 300 }), 40 * 60 * 1000);
+```
+
 ## The music theory inside
 
 | | |
@@ -317,7 +330,7 @@ Simple mode and the playground play both. With `theme` and `arc` off, a seed pla
 
 **The scene** is where the listener is right now: `{ place, tint, motion, near }`. `tint` (−1 to 1) darkens or brightens the place, `motion` brings in a low hum while something travels, `near` brings in faint beacons up close. A new scene must hold for 2.5 seconds before the music follows, so a camera panning across three borders produces one gentle change at the end.
 
-**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, meter, breath, width, weather, harmony, theme, arc })` overrides the place, field by field. Pass `null` to hand a field back.
+**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, meter, breath, width, weather, harmony, theme, arc, gentle })` overrides the place, field by field. Pass `null` to hand a field back.
 
 ## API
 
@@ -357,7 +370,7 @@ Simple mode and the playground play both. With `theme` and `arc` off, a seed pla
 | `update(seconds?)` | Schedule the next stretch of music. Only with `autoUpdate: false`; at least every 250 ms. `update(seconds)` schedules that far ahead in one go. |
 | `setScene({ place, tint, motion, near })` | Where the listener is. Returns `true` if anything changed. |
 | `setPlace(id)` | Shorthand for `setScene({ place })`. |
-| `setMood(mood, { settle })` | Steer directly. Waits `settle` seconds (0.6) for more changes, e.g. while a slider is dragged. |
+| `setMood(mood, { settle, over })` | Steer directly. Waits `settle` seconds (0.6) for more changes, e.g. while a slider is dragged. With `over` (seconds), the numeric fields glide there instead ([long glides](#gentle-and-long-glides)). |
 | `clearMood()` | Hand everything back to the place. |
 | `setIntensity(value, { ramp })` · `intensity` | Tension from 0 to 1, easing over `ramp` seconds (2). |
 | `cue(name \| degrees, { at, over, spacing, level })` | A [cue](#cues) for a game moment: in key, over the chord, from the next beat, bar or phrase. Returns the audio time it starts. |
@@ -368,7 +381,7 @@ Simple mode and the playground play both. With `theme` and `arc` off, a seed pla
 | `setDrift(value)` · `drift` | How much the motifs move on, 0–1, from the next form. |
 | `setLoopLengths(lengths \| null)` · `loops` | Retime the tape loops (null: from the seed again) · each loop's `{ period, degree, pan, plays }`. |
 | `addPlace(id, place)` | Add or replace a place at runtime. |
-| `setVolume(v)` · `setMix({ layer: level })` | Levels glide. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`, `loops`. |
+| `setVolume(v, { over })` · `setMix({ layer: level })` | Levels glide; `over` fades the volume on a smooth curve over that many seconds. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`, `loops`. |
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
@@ -390,6 +403,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `load` · `loaderror` | An instrument's samples arrived · couldn't load: `{ instrument }` · `{ instrument, error }` |
 | `section` · `phrase` | `{ section, phrase, rest }` · `{ section, phrase, answer, played, degrees, rest?, theme? }` |
 | `meter` | A new time signature began, with a new phrase: `{ meter, beats }` (`meter` like `'3/4'`) |
+| `glide` | A long glide arrived: `{ done: true, fields }` |
 | `arc` | The mood's slow arc moved on: `{ stage, level, seconds }` (stage `calm`, `building`, `peak`, `release`, or `off`) |
 | `loop` | A tape-loop note: `{ voice, note, period, slow }` |
 | `swell` | A reversed note swelling into a chord: `{ note }` |
