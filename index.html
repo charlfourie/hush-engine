@@ -261,6 +261,23 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     </details>
 
     <details>
+      <summary>for listening · gentle, slow drift, fade out</summary>
+      <div class="controls">
+        <label class="slider"><span class="head"><span class="label">gentle · nothing catches the ear</span><span class="val" id="v-gentle">0%</span></span>
+          <input type="range" id="gentle" min="0" max="100" value="0">
+          <span class="ends"><span>as written</span><span>soft and even</span></span></label>
+      </div>
+      <div class="row" style="margin-top:1rem">
+        <span class="label">long glides</span>
+        <div class="chips" id="glides">
+          <button class="chip" id="drift-sleep" type="button" title="darker, sparser, slower and gentle, gliding there over ten minutes">drift towards sleep · 10 min</button>
+          <button class="chip" id="fade-out" type="button" aria-pressed="false" title="fade the volume to silence over a minute, on a smooth curve">fade out · 1 min</button>
+        </div>
+      </div>
+      <p class="note">What a sleep or focus app wants: the same notes, with no loud ones, and changes that take minutes, run on the audio clock so a locked phone can't make them jumpy.</p>
+    </details>
+
+    <details>
       <summary>layers and scene</summary>
       <div class="controls" id="mix"></div>
       <div class="row" style="margin-top:1rem">
@@ -302,6 +319,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <div><dt>drift</dt><dd>Notes that never repeat aren't enough: listeners recognise a phrase's shape. After each full form, motifs move on a little: a note steps, a note moves beat, now and then one is retired. Without it, nine in ten of the third hour's phrase shapes were heard in the first half hour; with it, about one in five. Leitmotifs never drift.</dd></div>
       <div><dt>breath &amp; polymeter</dt><dd>A section can rest: the melody stops and the pads fall back while the drone and loops carry on. And the melody can run in a cell of 5, 7, 9 or 11 eighth notes against the 16 of a phrase, landing somewhere new each time round.</dd></div>
       <div><dt>weather &amp; width</dt><dd>One slow, seeded random walk moves the light, the reverb and the stereo width together over minutes, so a place breathes even when nothing happens. The mix is mid-side, so width opens the sound out without moving anything or thinning it in mono.</dd></div>
+      <div><dt>gentle &amp; long glides</dt><dd>For sleep, focus and meditation. <strong>Gentle</strong> keeps every note but draws their levels towards one quiet level, softens the high ones and the attacks, and plays cues at half level, so nothing catches the ear. <strong>Long glides</strong> move light, activity, tempo and the rest to new values over minutes or hours, on an S-curve timed by the audio clock, and the volume can fade out on a smooth curve: a sleep timer that winds the music down instead of cutting it off.</dd></div>
       <div><dt>unfolding</dt><dd>When the music starts, the layers can come in one at a time: drone and wind first, then pads, loops, melody and arpeggio, as an ambient track would build over its first minutes.</dd></div>
       <div><dt>tape treatments</dt><dd>Echoes can run free of the beat, long and dark, as in <em>Discreet Music</em>. Recordings can be played backwards, swelling into a new chord, or an octave up at half speed, for a longer, darker note.</dd></div>
       <div><dt>timbre &amp; style</dt><dd>Thirteen styles change the instruments, not the key. Seven are synthesised: glass (FM bells), choir (vowel formants), gamelan (metal bars that beat against each other), deep (dark drones), pulse (a sequenced arpeggio) and felt piano and tape as fallbacks. Five more use real recorded instruments, free to use for anything (CC0): grand piano, kalimba, harp, vibraphone (struck and bowed), hand chimes with a church organ, and rubbed wine glasses. Airports puts the recorded piano on tape loops, with free echoes and the odd reversed swell.</dd></div>
@@ -330,6 +348,11 @@ hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visu
 hush.cue('discovery');                                           // a game moment, in key, on the next beat
 hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene change a score would make</code></pre>
     <p class="note">The same seed and the same calls give the same music, so a saved game sounds the same when it loads. Full API in the <a href="https://github.com/charlfourie/hush-engine#readme">README</a>.</p>
+  </section>
+
+  <section aria-labelledby="made-h">
+    <h2 id="made-h">made with hush</h2>
+    <p><a href="https://ongoing.charl.space"><strong>Ongoing</strong></a> is endless ambient music for focus, sleep and meditation, never the same twice: nine sounds in three modes, a breathing visual, a sleep timer that winds the music down, all running on Hush Engine in your browser. An Android app is on the way.</p>
   </section>
 
   <footer>
@@ -484,6 +507,20 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
   $('drift').addEventListener('input', (e) => { $('v-drift').textContent = e.target.value + '%'; hush.setDrift(e.target.value / 100); });
   $('weather').addEventListener('input', (e) => { $('v-weather').textContent = e.target.value + '%'; hush.setMood({ weather: e.target.value / 100 }); });
   $('width').addEventListener('input', (e) => { $('v-width').textContent = e.target.value + '%'; hush.setMood({ width: e.target.value / 100 }); });
+  // ---------- for listening ----------
+  $('gentle').addEventListener('input', (e) => { $('v-gentle').textContent = e.target.value + '%'; hush.setMood({ gentle: e.target.value / 100 }); });
+  $('drift-sleep').addEventListener('click', () => {
+    hush.setMood({ bright: 0.12, density: 0.06, tempo: 36, gentle: 1 }, { over: 600 });
+    $('gentle').value = 100; $('v-gentle').textContent = 'gliding to 100%';
+    status();
+  });
+  hush.on('glide', () => { $('v-gentle').textContent = Math.round(hush.state.target.gentle * 100) + '%'; });
+  $('fade-out').addEventListener('click', (e) => {
+    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(on));
+    e.currentTarget.textContent = on ? 'fade back in' : 'fade out · 1 min';
+    hush.setVolume(on ? 0 : $('vol').value / 100, { over: on ? 60 : 4 });
+  });
   const toolkit = { echoes: '', cycle: 0 };
   function toolkitPressed() {
     $('echoes').querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.echoes === toolkit.echoes)));
@@ -506,6 +543,7 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
     $('breath').value = Math.round(p.breath * 100); $('v-breath').textContent = Math.round(p.breath * 100) + '%';
     $('weather').value = Math.round(p.weather * 100); $('v-weather').textContent = Math.round(p.weather * 100) + '%';
     $('width').value = Math.round(p.width * 100); $('v-width').textContent = Math.round(p.width * 100) + '%';
+    const g = Math.round((p.gentle ?? 0) * 100); $('gentle').value = g; $('v-gentle').textContent = g + '%';
   }
 
   // ---------- readout ----------
@@ -517,6 +555,7 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
     else if (Object.entries(s.samples).some(([k, v]) => v === 'loading')) { st.textContent = 'fetching real instruments · playing a synth until they land'; st.className = 'label moving'; }
     else if (s.waiting) { st.textContent = 'listening for you to finish…'; st.className = 'label moving'; }
     else if (s.stepsToGo) { st.textContent = 'moving to ' + s.target.key + ' ' + s.target.mode + ' · ' + s.stepsToGo + ' step' + (s.stepsToGo === 1 ? '' : 's') + ' to go'; st.className = 'label moving'; }
+    else if (s.glide) { st.textContent = 'drifting slowly · ' + Math.round(s.glide.progress * 100) + '% of the way'; st.className = 'label moving'; }
     else if (s.tempo !== s.target.tempo) { st.textContent = 'easing to ' + s.target.tempo + ' bpm'; st.className = 'label moving'; }
     else if (s.meter !== s.target.meter + '/4') { st.textContent = 'into ' + s.target.meter + '/4 at the next phrase'; st.className = 'label moving'; }
     else if (s.arc.value > 0.02) { st.textContent = 'mood ' + ({ building: 'building', peak: 'at its height', release: 'releasing', calm: 'settling' })[s.arc.stage]; st.className = 'label moving'; }
