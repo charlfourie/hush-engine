@@ -32,7 +32,7 @@ Hush Engine is distributed from GitHub only (`package.json` is marked `private` 
 
    ```sh
    git checkout main && git pull
-   git tag v0.8.1 && git push origin v0.8.1
+   git tag v0.9.0 && git push origin v0.9.0
    ```
 
 3. `.github/workflows/release.yml` runs the tests on Node 18, 20 and 22, checks the tag matches `package.json` and the changelog, creates the GitHub release from the changelog section if there isn't one yet, and attaches `dist/hush.js`, `dist/hush.mjs` and their minified twins (`hush.min.js`, `hush.min.mjs`, made by `npm run build:min`) to it. Re-running it is safe.

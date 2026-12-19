@@ -3,7 +3,7 @@
 
 function param(value = 0) {
   const p = { value, events: [] };
-  for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'cancelScheduledValues']) {
+  for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'cancelScheduledValues', 'setValueCurveAtTime']) {
     p[m] = (...args) => { p.events.push([m, ...args]); if (m === 'setValueAtTime' || m === 'setTargetAtTime') p.value = args[0]; return p; };
   }
   return p;

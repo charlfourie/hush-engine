@@ -71,7 +71,7 @@ From ambient production practice: movement over minutes, not seconds, a clean lo
 - [x] **Themes, after Hisaishi's image albums.** Short themes for each style that the engine quotes, fragments, varies and recombines, and a mood that follows slow arcs (calm, building, release) instead of reacting at once.
 - [x] **Time signatures.** 3/4 and 5/4 alongside 4/4: `meter` on places, moods and `create()`, changing at the next phrase.
 
-## 0.8: tools (now)
+## 0.8: tools
 
 - [x] **WAV export.** `render()`, `renderWav()` and `toWav()`, and buttons in the playground, for trailers and for engines that can't run Web Audio.
 - [ ] **Stems.** The same render, one WAV per layer.
@@ -80,6 +80,12 @@ From ambient production practice: movement over minutes, not seconds, a clean lo
 - [ ] **Field recordings**: public-domain rain, water, wind and room tone, blended under the synths, one per place.
 - [ ] **A layer budget**: no more than about five layers sounding at once; the quietest step back.
 - [ ] **MIDI out.** Send the notes to a DAW or hardware synth.
+
+## 0.9: for listening (now)
+
+- [x] **Gentle mode.** `gentle` caps and evens out the melody, softens high notes and quiets cues, without changing a note.
+- [x] **Long glides.** `setMood(fields, { over })` over minutes or hours on the audio clock, and `setVolume(v, { over })` fades.
+- [ ] **Battery saver.** A lighter engine while the screen is off: one reverb, fewer voices.
 
 ## Beyond
 

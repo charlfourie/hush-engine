@@ -1,4 +1,4 @@
-// Type definitions for Hush Engine 0.8.1, for require() and the HushEngine global.
+// Type definitions for Hush Engine 0.9.0, for require() and the HushEngine global.
 // Written by build.mjs from hush.d.mts: edit that file instead.
 
 export = HushEngine;
@@ -84,6 +84,8 @@ declare namespace HushEngine {
     theme?: boolean | Theme;
     /** How far the mood rises and falls on its own in slow arcs, 0–1. Default: create()'s, or 0. */
     arc?: number;
+    /** 0–1: even, soft dynamics for sleep and quiet listening (no note much louder than the rest, softer high notes, attacks, accents and cues). Default: create()'s, or 0. */
+    gentle?: number;
   }
 
   /** A theme: a head (question) and a tail (answer), each 2–8 [eighth-note position 0–15, scale degree] pairs. */
@@ -119,6 +121,8 @@ declare namespace HushEngine {
     harmony?: Harmony | 'color' | null;
     theme?: boolean | Theme | null;
     arc?: number | null;
+    /** 0–1: even, soft dynamics for sleep and quiet listening (no note much louder than the rest, softer high notes, attacks, accents and cues). Default: create()'s, or 0. */
+    gentle?: number | null;
   }
 
   export interface Options {
@@ -162,6 +166,8 @@ declare namespace HushEngine {
     theme?: boolean | Theme;
     /** Slow arcs of mood for every place that doesn't choose, 0–1. Default 0. */
     arc?: number;
+    /** 0–1: even, soft dynamics for sleep and quiet listening (no note much louder than the rest, softer high notes, attacks, accents and cues). Default: create()'s, or 0. */
+    gentle?: number;
     /** Beats in a bar for every place that doesn't choose: 3, 4 (default) or 5. */
     meter?: Meter | MeterName;
     /** Where the sampled instruments live (default DEFAULT_SAMPLES), false for synth only, or your own loader. */
@@ -176,7 +182,9 @@ declare namespace HushEngine {
     room: RoomName;
     /** Loading state of each sampled instrument asked for so far. */
     samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
-    target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter };
+    target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter; gentle: number };
+    /** A setMood(…, { over }) glide in progress: where its fields are going, how far along (0–1), and the audio time it ends. */
+    glide: { fields: Partial<Record<'bright' | 'density' | 'noise' | 'space' | 'tempo' | 'loops' | 'breath' | 'width' | 'weather' | 'arc' | 'gentle', number>>; progress: number; ends: number } | null;
     /** The melody is resting for this section. */
     resting: boolean;
     /** How many times the motifs have drifted. */
@@ -221,6 +229,8 @@ declare namespace HushEngine {
     arc: { time: number; stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; level: number; seconds?: number };
     loop: { time: number; voice: number; note: number; period: number; slow: boolean };
     swell: { time: number; note: number };
+    /** A setMood(…, { over }) glide has arrived. */
+    glide: { time: number; done: true; fields: string[] };
     weather: { time: number; value: number; amount: number };
     drift: { time: number; cycle: number; changed: { letter: string; how: 'note' | 'beat' | 'new' }[] };
     /** With colour harmony: the chord's name, its bass, whether it is borrowed from outside the key, the progression it belongs to, and a suspension and the note it resolves to. */
@@ -276,10 +286,12 @@ declare namespace HushEngine {
     update(seconds?: number): void;
     setScene(scene: Partial<Scene>): boolean;
     setPlace(place: string): boolean;
-    setMood(mood: Mood, options?: { settle?: number }): boolean;
+    /** options.over: seconds to glide the number fields there, a step every 2 s on the audio clock (e.g. a 45-minute wind-down). */
+    setMood(mood: Mood, options?: { settle?: number; over?: number }): boolean;
     clearMood(): boolean;
     addPlace(id: string, place: Place): Engine;
-    setVolume(volume: number): void;
+    /** options.over: seconds to get there on a smooth curve (e.g. a five-minute fade). */
+    setVolume(volume: number, options?: { over?: number }): void;
     setMix(levels: Partial<Record<Layer, number>>): void;
     on<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): () => void;
     off<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): void;

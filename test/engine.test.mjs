@@ -1523,3 +1523,99 @@ test('preload builds the reverb of each style it loads, ahead of the switch', ()
   assert.equal(hush.state.room, 'space');
   assert.equal(made, atStart + 1, 'and reused by the switch');
 });
+
+test('gentle: off by default, checked, and never changes which notes play or when', () => {
+  assert.equal(run(5, 5).hush.state.target.gentle, 0);
+  assert.throws(() => create({ gentle: 'x', samples: false, autoUpdate: false, context: new MockAudioContext() }), /gentle/);
+  const notes = (g) => run(11, 240, g == null ? undefined : (h) => h.setMood({ gentle: g })).log.filter(([ev]) => ev === 'bell' || ev === 'chord').map(([ev, t, n]) => [ev, t, n]);
+  const plain = notes(null);
+  assert.ok(plain.length > 20);
+  assert.deepEqual(notes(1), plain, 'gentle changes loudness only');
+  assert.deepEqual(notes(0), plain);
+});
+
+test('gentle: notes are quieter, closer together in level, and high notes are softened', () => {
+  const levels = (g) => {
+    const out = [];
+    run(21, 400, (h) => { h.setMood({ gentle: g }); h.on('bell', (d) => out.push([d.note, d.level])); });
+    return out;
+  };
+  const stats = (xs) => { const ls = xs.map(([, l]) => l); return { max: Math.max(...ls), spread: Math.max(...ls) / Math.min(...ls) }; };
+  const a = levels(0), b = levels(1);
+  assert.ok(a.length > 20 && b.length === a.length);
+  const sa = stats(a), sb = stats(b);
+  assert.ok(sb.max < sa.max, `loudest note ${sb.max} should be below ${sa.max}`);
+  assert.ok(sb.spread < sa.spread * 0.7, `level spread ${sb.spread} should be well below ${sa.spread}`);
+  const high = b.filter(([m]) => m >= 90), low = b.filter(([m]) => m < 79);
+  if (high.length && low.length) assert.ok(Math.max(...high.map(([, l]) => l)) < Math.max(...low.map(([, l]) => l)));
+});
+
+test('glide: setMood { over } moves fields smoothly to their new values, then reports done', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 4, context: ctx, autoUpdate: false, samples: false, place: 'meadow' });
+  const glides = [];
+  hush.on('glide', (d) => glides.push(d));
+  hush.start();
+  advance(ctx, hush, 10);
+  const t0 = hush.state.target;
+  hush.setMood({ bright: 0.1, tempo: 36, gentle: 1 }, { over: 600 });
+  advance(ctx, hush, 5);
+  const early = hush.state;
+  assert.ok(early.glide, 'a glide is under way');
+  assert.deepEqual(Object.keys(early.glide.fields).sort(), ['bright', 'gentle', 'tempo']);
+  assert.ok(Math.abs(early.target.bright - t0.bright) < 0.02, 'barely moved after 5 s of 600');
+  advance(ctx, hush, 295);
+  const mid = hush.state.target;
+  assert.ok(mid.bright < t0.bright && mid.bright > 0.1, `halfway bright ${mid.bright}`);
+  assert.ok(mid.tempo <= t0.tempo && mid.tempo >= 36);
+  assert.ok(mid.gentle > 0.3 && mid.gentle < 0.7, `halfway gentle ${mid.gentle}`);
+  assert.equal(glides.length, 0);
+  advance(ctx, hush, 310);
+  const end = hush.state;
+  assert.equal(end.glide, null);
+  assert.ok(Math.abs(end.target.bright - 0.1) < 1e-9);
+  assert.equal(end.target.tempo, 36);
+  assert.equal(end.target.gentle, 1);
+  assert.equal(glides.length, 1);
+  assert.deepEqual(glides[0].fields.sort(), ['bright', 'gentle', 'tempo']);
+});
+
+test('glide: a later setMood takes over the fields it sets; clearMood stops it', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 4, context: ctx, autoUpdate: false, samples: false });
+  hush.start();
+  advance(ctx, hush, 10);
+  hush.setMood({ bright: 0.1, density: 0.05 }, { over: 300 });
+  advance(ctx, hush, 20);
+  hush.setMood({ bright: 0.9 });
+  advance(ctx, hush, 5);
+  assert.deepEqual(Object.keys(hush.state.glide.fields), ['density']);
+  assert.equal(hush.state.target.bright, 0.9);
+  hush.clearMood();
+  advance(ctx, hush, 5);
+  assert.equal(hush.state.glide, null);
+});
+
+test('glide: nothing to move means no glide, and over is checked', () => {
+  const { hush } = run(9, 20);
+  hush.setMood({ bright: hush.state.target.bright }, { over: 60 });
+  assert.equal(hush.state.glide, null);
+  hush.setMood({ bright: 0.2 }, { over: 0 });
+  assert.equal(hush.state.glide, null, 'over 0 is an ordinary setMood');
+});
+
+test('setVolume { over } fades the master on a smooth curve; without it, as before', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 1, context: ctx, autoUpdate: false, samples: false });
+  hush.start();
+  advance(ctx, hush, 2);
+  hush.setVolume(0, { over: 60 });
+  const curves = ctx.nodes.flatMap((n) => n.gain.events.filter(([m]) => m === 'setValueCurveAtTime'));
+  assert.equal(curves.length, 1, 'one curve on the master');
+  const [, c, , secs] = curves[0];
+  assert.equal(secs, 60);
+  assert.ok(Math.abs(c[c.length - 1]) < 1e-9);
+  for (let i = 1; i < c.length; i++) assert.ok(c[i] <= c[i - 1] + 1e-9, 'falls steadily');
+  hush.setVolume(0.5);
+  assert.equal(ctx.nodes.flatMap((n) => n.gain.events.filter(([m]) => m === 'setValueCurveAtTime')).length, 1, 'no curve without over');
+});
