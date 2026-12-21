@@ -28,7 +28,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '0.9.0';
+export const VERSION = '1.0.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -564,6 +564,28 @@ function noiseBuffer(ctx, seconds, rnd) {
  *                notes, levels the arpeggio's accents, and plays cues and blips softly. The notes
  *                themselves don't change. A place or setMood() too.
  */
+// ---------- the deep composer's forms (1.0) ----------
+// A section's role: the motif it draws on, how tense it is (from its first phrase to its last), how
+// much the melody plays, how far it moves up or down the scale, how much it swings, and how it ends.
+const ROLES = {
+  intro: { letter: 'A', tension: [0.1, 0.2], density: 0.45, lift: 0, len: 4, swing: 0.6, sec: 0.85, cadence: ['half', 'plagal'] },
+  statement: { letter: 'A', tension: [0.25, 0.35], density: 1, lift: 0, len: 8, swing: 1, sec: 1, cadence: ['authentic', 'plagal', 'half'] },
+  contrast: { letter: 'B', tension: [0.4, 0.55], density: 1.05, lift: 1, len: 8, swing: 1.1, sec: 1.12, cadence: ['half', 'deceptive'] },
+  swell: { letter: 'B', tension: [0.45, 0.9], density: 1.3, lift: 1, len: 6, swing: 1.2, sec: 1, cadence: ['half'] },
+  breakdown: { letter: 'C', tension: [0.2, 0.15], density: 0.5, lift: -2, len: 4, swing: 0.5, sec: 0.8, cadence: ['plagal', 'half'] },
+  return: { letter: 'A', tension: [0.5, 0.3], density: 1.1, lift: 0, len: 8, swing: 1, sec: 1.05, cadence: ['authentic', 'deceptive'] },
+  coda: { letter: 'A', tension: [0.2, 0.05], density: 0.45, lift: 0, len: 4, swing: 0.6, sec: 0.75, cadence: ['plagal', 'authentic'] },
+};
+// The shapes a whole form can take. A seed prefers one; later forms vary it (an intro only once).
+const FORMS = [
+  ['intro', 'statement', 'statement', 'contrast', 'return', 'breakdown', 'swell', 'return', 'coda'],
+  ['intro', 'statement', 'contrast', 'statement', 'swell', 'breakdown', 'return', 'coda'],
+  ['intro', 'statement', 'contrast', 'swell', 'return', 'breakdown', 'statement', 'coda'],
+  ['intro', 'statement', 'breakdown', 'contrast', 'swell', 'return', 'coda'],
+];
+// where a motif's notes may fall, in eighth notes from the start of the phrase
+const SLOTS = [0, 2, 3, 4, 6, 8, 10, 11, 12];
+
 export function create(opts = {}) {
   const seed = (opts.seed >>> 0) || 1;
   const P = {};
@@ -575,6 +597,11 @@ export function create(opts = {}) {
   const METER = meterOf(opts.meter, 'create()') ?? 4;
   const GENTLE = opts.gentle == null ? 0 : num('create()', 'gentle', opts.gentle);
   const THEME = themeOf(opts.theme, 'create()') ?? false, ARC = opts.arc == null ? 0 : num('create()', 'arc', opts.arc);
+  // The composer (1.0): 'deep' (memory, functional harmony, form, voice leading and the rest; see
+  // "the deep composer" below) or 'classic', which plays exactly the notes 0.9 played.
+  const COMPOSER = opts.composer ?? 'deep';
+  if (COMPOSER !== 'deep' && COMPOSER !== 'classic') throw new TypeError("Hush Engine: composer must be 'deep' or 'classic'.");
+  const DEEP = COMPOSER === 'deep';
   // Quality: 'low' on devices that report very little memory or very few cores.
   const nav = globalThis.navigator || {};
   const QUALITY = opts.quality === 'low' || opts.quality === 'high' ? opts.quality
@@ -703,7 +730,8 @@ export function create(opts = {}) {
     return out;
   };
   // intensity opens every filter: up to 60% brighter at full tension
-  const lift = () => 1 + 0.6 * intensityTarget;
+  // (and with the deep composer, the music's own tension moves it from a touch darker to brighter)
+  const lift = () => (1 + 0.6 * intensityTarget) * (DEEP ? 0.82 + 0.4 * tensS : 1);
   const wx = () => T.weather * weatherV; // the weather, scaled by how much of it this place has
   const cutoff = (kind) => (kind === 'drone' ? 160 + T.bright * 900 : kind === 'pad' ? (380 + T.bright * 2200) * (T.S.pad === 'dark' ? 0.45 : 1) : (2500 + T.bright * 9000) * T.S.tone * (1 + 0.35 * wx())) * lift();
   // the arpeggio rises in from about half intensity, even in styles that don't have one
@@ -746,7 +774,7 @@ export function create(opts = {}) {
     return BASE[k] * mix[k];
   };
   const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus, loops: N.loopBus })[k];
-  const revLevel = () => (0.15 + 0.6 * T.space) * (1 + 0.25 * wx());
+  const revLevel = () => (0.15 + 0.6 * T.space) * (1 + 0.25 * wx()) * (DEEP ? 1.12 - 0.24 * tensS : 1);
   // stereo width: the side signal's level (1 is as mixed); the weather opens it out and draws it in
   const sideLevel = () => clamp(T.width * (1 + 0.35 * wx()), 0, 2.2);
   function roomImpulse(name) {
@@ -1115,7 +1143,15 @@ export function create(opts = {}) {
     return R() < 0.25 * (1 - intensity) ? 0 : away[(R() * away.length) | 0];
   }
   function pad(t) {
-    if (T.harmony === 'colour') { const cs = chordScale(); if (cs) return colourPad(t, cs); }
+    if (T.harmony === 'colour') {
+      const cs = chordScale();
+      if (cs) {
+        // the deep composer lands its authentic and plagal cadences home
+        if (DEEP && harmonyBegun && chordSlot(formNow) === 'last' && (cadence === 'authentic' || cadence === 'plagal')) homeNext = true;
+        return colourPad(t, cs);
+      }
+    }
+    if (DEEP) return deepPad(t);
     if (colourTones || pedal) { colourTones = null; pedal = 0; retune(t, 8); }
     lastPad = t;
     chordDeg = nextChordDegree();
@@ -1194,7 +1230,7 @@ export function create(opts = {}) {
       // after a progression, mostly come home (less often under tension); rest there now and then
       if (lastRoot !== 0 && r < 0.5 - 0.3 * intensity) return home();
       if (lastRoot === 0 && r < 0.2 * (1 - intensity)) return home();
-      const colour = HR() < 0.1 + (rising ? 0.5 : 0) + 0.3 * intensity;
+      const colour = HR() < 0.1 + (rising ? 0.5 : 0) + 0.3 * intensity + (DEEP ? 0.3 * tensS * persona.adventure : 0);
       prog = startProg(cs, colour, lastRoot === 0);
     }
     return prog.chords[prog.i++];
@@ -1234,7 +1270,7 @@ export function create(opts = {}) {
     // a suspension: the fourth (or the second) in place of the third, resolving to it
     let sus = null;
     const susRoll = HR();
-    if (!lastSus && susRoll < B.sus * (1 - 0.4 * intensity)) {
+    if (!lastSus && susRoll < B.sus * (1 - 0.4 * intensity) && !(DEEP && ch.colour)) {
       const s4 = ch.colour ? 5 : iv[4], s2 = ch.colour ? 2 : iv[2];
       if (s4 === 5) sus = { key: '4', iv: 5 };
       else if (s2 === 2 && !ups.includes('9')) sus = { key: '2', iv: 2 };
@@ -1260,8 +1296,9 @@ export function create(opts = {}) {
     lastBass = bass.m; lastUpper = v;
     const susNote = sus ? v.find((m) => pc(m) === pc(rootPc + sus.iv)) : null, resNote = sus ? susNote + iv[3] - sus.iv : null;
     // sound it: a slight strum, the suspension fading into its resolution ten seconds in
-    const dur = 30, lvl = 0.05;
+    const dur = DEEP ? chordDur(formNow) : 30, lvl = 0.05;
     for (let k = padVoices.length - 1; k >= 0; k--) if (padVoices[k].end < t) padVoices.splice(k, 1);
+    if (DEEP) { fadePads(t, 8 / 3); chordTens = (ch.root === 0 ? 0.1 : ch.root === 7 || ch.root === 11 ? 0.8 : 0.45) + (ch.colour ? 0.2 : 0); }
     notes.forEach((m, k) => (m === susNote ? padVoice(t + k * 0.035, m, 14, lvl, kind, { attack: 8, release: 3 }) : padVoice(t + k * 0.035, m, dur, lvl, kind)));
     if (sus) padVoice(t + 10, resNote, 20, lvl, kind, { attack: 3, release: 10 });
     // borrowed notes, and the pedal: up to the fifth under the dominant, home with the tonic
@@ -1283,6 +1320,7 @@ export function create(opts = {}) {
       time: t, notes, duration: dur, degree: chordDeg, name, bass: bass.m, colour: ch.colour,
       progression: prog ? PROGRESSIONS[prog.name].name : null,
       ...(sus ? { sus: { note: susNote, resolves: resNote, at: t + 10 } } : {}),
+      ...(DEEP && chordSlot(formNow) === 'last' && (ch.root === 0) === (cadence === 'authentic' || cadence === 'plagal') ? { cadence } : {}),
     });
     if (T.S.reverse && TR() < T.S.reverse) reverseSwell(t, notes[0] + 12);
   }
@@ -1342,7 +1380,8 @@ export function create(opts = {}) {
       osc('sine', hz, 0, 0.5, mixG);
       oscs.push(vib);
     } else {
-      osc('sawtooth', hz, -7, 1, f); osc('triangle', hz, 7, 1, f);
+      const dz = DEEP ? 0.7 + 0.9 * tensS : 1; // the voices spread wider as the tension rises
+      osc('sawtooth', hz, -7 * dz, 1, f); osc('triangle', hz, 7 * dz, 1, f);
     }
     p.pan.value = pan;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att);
@@ -1366,7 +1405,11 @@ export function create(opts = {}) {
   function lead(t, m, level, rnd = R) {
     const S = T.S;
     level *= S.leadLevel;
-    const f = mtof(m), out = ctx.createGain(), p = ctx.createStereoPanner(), pan = rnd() * 1.6 - 0.8, oscs = [];
+    const f = mtof(m), out = ctx.createGain(), p = ctx.createStereoPanner(), oscs = [];
+    let pan = rnd() * 1.6 - 0.8;
+    // the deep composer leans each note away from where the last few sat in the stereo field
+    // (cues leave it alone, so the music after a cue is the music there would have been)
+    if (DEEP && rnd !== CR) { pan = +clamp(pan * 0.7 - panC * 0.45, -0.85, 0.85).toFixed(3); panC = panC * 0.75 + pan * 0.25; }
     // a player is never exactly on the grid: up to 12 ms either way, and a little variation in touch
     const nudge = (rnd() - 0.5) * 0.024, touch = 0.85 + rnd() * 0.3;
     t = Math.max(ctx.currentTime, t + nudge);
@@ -1417,7 +1460,8 @@ export function create(opts = {}) {
       // glass bell: two-operator FM, the brightness falling away as it rings
       const mg = ctx.createGain(), g = ctx.createGain();
       const c = osc('sine', f, g), mo = ctx.createOscillator(); mo.frequency.value = f * 2; oscs.push(mo);
-      mg.gain.setValueAtTime(f * 1.1, t); mg.gain.exponentialRampToValueAtTime(f * 0.04, t + 2.5);
+      const bz = DEEP ? 0.8 + 0.5 * tensS : 1; // more shimmer as the tension rises
+      mg.gain.setValueAtTime(f * 1.1 * bz, t); mg.gain.exponentialRampToValueAtTime(f * 0.04, t + 2.5);
       mo.connect(mg); mg.connect(c.frequency);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.01 + 0.03 * gent); g.gain.exponentialRampToValueAtTime(0.0001, t + 5);
       g.connect(out); out.gain.value = 1; end = t + 5.2;
@@ -1529,7 +1573,7 @@ export function create(opts = {}) {
     for (const letter of Object.keys(motifs).sort()) {
       const m = motifs[letter], r = DR(), k = 1 + ((DR() * (m.deg.length - 1)) | 0), dir = DR() < 0.5 ? -1 : 1, r2 = DR();
       if (r < drift * 0.25) {
-        motifs[letter] = makeMotif(DR, m.at.length);
+        motifs[letter] = DEEP ? deepMotif(m.at.length, DR) : makeMotif(DR, m.at.length);
         changed.push({ letter, how: 'new' });
       } else if (r < drift) {
         if (r2 < 0.6 || m.at.length < 2) {
@@ -1601,8 +1645,7 @@ export function create(opts = {}) {
   // Themes (see THEMES), on their own random stream: which fragment, which variation.
   const MR = mulberry(seed ^ 0x91a0);
   const themeNow = () => (T.theme === true ? THEMES[T.style] || themeFrom(T.style) : T.theme || null);
-  function themeMotif(th, letter, answer) {
-    const k = phraseNo % SECTION, forms = Math.floor(phraseNo / (SECTION * FORM.length));
+  function themeMotif(th, letter, answer, k = phraseNo % SECTION, forms = Math.floor(phraseNo / (SECTION * FORM.length))) {
     // how far the theme has been developed: more variation, and more of it changed, as forms go by
     const dev = Math.min(0.9, 0.3 + 0.2 * forms);
     const src = (letter === 'A' && answer ? th.tail : th.head).map((n) => n.slice());
@@ -1700,6 +1743,462 @@ export function create(opts = {}) {
     if (N && was !== resting) N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, 5);
   }
 
+  // ---------- the deep composer (1.0) ----------
+  // Nine ideas that make the music deeper without a single new control. Everything here draws on
+  // random streams of its own, or on hashed noise that uses no stream at all, so composer: 'classic'
+  // plays exactly the notes 0.9 played; and none of it depends on quality, samples or the voice
+  // budget, so the notes are the same on every device.
+  const PR = mulberry(seed ^ 0xb3c2), KR = mulberry(seed ^ 0xc4d3);
+  // Better randomness, 1: smooth noise. A seeded hash, so a value depends only on where it's asked
+  // for, never on what was drawn before; two octaves of it, eased, give a slow wandering curve that
+  // drives dynamics, tempo and how busy the melody is, so they lean one way for a while and then the
+  // other, as a player's would, instead of jumping about on every note.
+  const hash = (a, b) => {
+    let h = (seed ^ Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 0x51ed, 0x85ebca77)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const noise = (ch, x) => {
+    let s = 0, tot = 0, a = 1, f = 1;
+    for (let o = 0; o < 2; o++, a *= 0.5, f *= 2.3) {
+      const xf = x * f, i = Math.floor(xf), w = 0.5 - 0.5 * Math.cos(Math.PI * (xf - i));
+      s += a * (hash(ch * 8 + o, i) * (1 - w) + hash(ch * 8 + o, i + 1) * w); tot += a;
+    }
+    return s / tot;
+  };
+  // Seed personality: one seed is one composer, with its own favourite rhythms and intervals, how
+  // much it swings and bends time, how adventurous its harmony is, how often it answers itself, how
+  // much silence it likes, the cadences it reaches for and the shape of its forms.
+  const persona = (() => {
+    const r = PR;
+    const rhythm = SLOTS.map((s) => 0.25 + r() * (s % 4 === 0 ? 1.6 : s % 2 === 0 ? 1.1 : 0.7));
+    const steps = [3.2, 1.3, 0.6, 0.35, 0.2].map((w) => w * (0.6 + r() * 0.8));
+    return {
+      rhythm, steps, length: 3 + ((r() * 3) | 0),
+      swing: r() < 0.45 ? 0 : +(0.06 + r() * 0.14).toFixed(3),
+      rubato: +(0.35 + r() * 0.65).toFixed(3),
+      adventure: +r().toFixed(3), answer: +(0.25 + r() * 0.55).toFixed(3), space: +r().toFixed(3),
+      cadence: { authentic: 1 + r() * 2, plagal: 0.3 + r() * 1.2, half: 0.6 + r(), deceptive: 0.2 + r() * 0.6 },
+      form: (r() * FORMS.length) | 0,
+    };
+  })();
+  // Better randomness, 2: a Markov chain over the melody's steps (in scale degrees, -5 to 5), seeded
+  // from the persona and then learned from what the melody actually plays, so new motifs grow out of
+  // the music's own habits. The persona's prior is always mixed back in, so it never collapses.
+  const prior = Array.from({ length: 11 }, (_, i) => (i === 5 ? 0.4 : persona.steps[Math.abs(i - 5) - 1]));
+  const markov = prior.slice();
+  let lastMel = null;
+  function learn(d) {
+    if (lastMel != null) {
+      for (let i = 0; i < 11; i++) markov[i] *= 0.997;
+      markov[clamp(d - lastMel, -5, 5) + 5] += 0.12;
+    }
+    lastMel = d;
+  }
+  function interval(rnd) {
+    const sum = (a) => a.reduce((x, y) => x + y, 0), ps = sum(prior), ms = sum(markov);
+    const w = prior.map((p, i) => 0.5 * p / ps + 0.5 * markov[i] / ms);
+    let r = rnd() * sum(w);
+    for (let i = 0; i < 11; i++) if ((r -= w[i]) < 0) return i - 5;
+    return 1;
+  }
+  // Better randomness, 3: a surprise budget. Surprises (a wide leap, a deceptive cadence, a phrase an
+  // octave up) cost from a budget that refills slowly, faster for an adventurous seed, so they come
+  // now and then: never in clusters, never a long drought.
+  let budget = 0.5;
+  const surprise = (cost, p, rnd = KR) => { const r = rnd(); if (r >= p || budget < cost) return false; budget -= cost; return true; };
+
+  // A motif in this seed's own language: its rhythms, its learned steps, a contour that rises to a
+  // high point and falls away (now and then turning back on itself), a repeated note now and then but
+  // never twice running, and after a leap a step back the other way, as a singer fills a gap. Wide
+  // leaps are surprises.
+  function deepMotif(count, rnd = KR) {
+    const n = clamp(count ?? persona.length + (rnd() < 0.3 ? (rnd() < 0.5 ? -1 : 1) : 0), 2, 6);
+    const at = [0];
+    while (at.length < n) {
+      let tot = 0; for (let i = 1; i < SLOTS.length; i++) if (!at.includes(SLOTS[i])) tot += persona.rhythm[i];
+      let r = rnd() * tot;
+      for (let i = 1; i < SLOTS.length; i++) if (!at.includes(SLOTS[i]) && (r -= persona.rhythm[i]) < 0) { at.push(SLOTS[i]); break; }
+    }
+    at.sort((a, b) => a - b);
+    const deg = [[0, 2, 4][(rnd() * 3) | 0]], peak = 1 + ((rnd() * (n - 1)) | 0);
+    let leap = 0, rep_ = false;
+    for (let k = 1; k < n; k++) {
+      let iv, dir = k <= peak ? 1 : -1;
+      const turn = rnd(), raw = interval(rnd);
+      if (turn < 0.15) dir = -dir;
+      if (leap) { iv = -leap * (turn < 0.7 ? 1 : 2); leap = 0; }
+      else if (raw === 0 && !rep_) iv = 0;
+      else {
+        let size = Math.abs(raw) || 1;
+        if (size >= 3 && !surprise(0.4, 0.9, rnd)) size = 2;
+        iv = dir * size;
+        if (size >= 3) leap = dir;
+      }
+      rep_ = iv === 0;
+      deg.push(clamp(deg[k - 1] + iv, -3, 9));
+    }
+    return { at, deg };
+  }
+
+  // Memory: the cells the melody has played, so it can bring them back later, changed, and sound as
+  // if it remembers itself.
+  const memory = [];
+  function remember(m, letter) {
+    memory.push({ at: m.at.slice(), deg: m.deg.slice(), letter, phrase: phraseNo });
+    if (memory.length > 24) memory.shift();
+  }
+  function recall(letter) {
+    // older memories are likelier (something from a while ago coming back is what we notice), and
+    // ones from another section a little more so
+    const cands = memory.filter((x) => phraseNo - x.phrase >= 4);
+    if (!cands.length) return null;
+    const w = cands.map((x) => Math.min(1, (phraseNo - x.phrase) / 24) * (x.letter === letter ? 0.7 : 1));
+    let r = KR() * w.reduce((a, b) => a + b, 0), src = cands[0];
+    for (let i = 0; i < cands.length; i++) if ((r -= w[i]) < 0) { src = cands[i]; break; }
+    const ns = src.at.map((a, i) => [a, src.deg[i]]);
+    const how = ['transposed', 'augmented', 'fragment', 'retrograde', 'inverted'][(KR() * 5) | 0], r2 = KR();
+    let out;
+    if (how === 'transposed') { const d = (r2 < 0.5 ? 1 : -1) * (1 + ((KR() * 3) | 0)); out = ns.map(([a, x]) => [a, x + d]); }
+    else if (how === 'augmented') out = ns.map(([a, x]) => [a * 2, x - 1]).filter(([a]) => a <= 14);
+    else if (how === 'retrograde') { const ds = ns.map((n) => n[1]).reverse(); out = ns.map(([a], i) => [a, ds[i]]); }
+    else if (how === 'inverted') out = ns.map(([a, x]) => [a, 2 * ns[0][1] - x]);
+    else {
+      // the last two or three notes, then again a step higher or lower
+      const f = ns.slice(-Math.min(ns.length, 2 + ((r2 * 2) | 0))), a0 = f[0][0], g = f.map(([a, x]) => [a - a0, x]);
+      const span = g[g.length - 1][0] + 2, gap = span <= 8 ? 8 : span, st = KR() < 0.5 ? 1 : -1;
+      out = g.concat(g.map(([a, x]) => [a + gap, x + st])).filter(([a]) => a <= 15);
+    }
+    const seen = new Set();
+    out = out.filter(([a]) => !seen.has(a) && seen.add(a)).sort((a, b) => a[0] - b[0]).map(([a, x]) => [a, clamp(x, -4, 10)]);
+    if (out.length < 2) return null;
+    return { at: out.map((n) => n[0]), deg: out.map((n) => n[1]), how };
+  }
+
+  // Hierarchical form: phrases make sections, sections with roles (intro, statement, contrast,
+  // swell, breakdown, return, coda) make a form, and each new form is the seed's favourite shape
+  // again with variations. Computed from hashes, so any phrase's place in it can be looked up.
+  const forms = [];
+  function formPlan(i) {
+    const alt = i > 0 && hash(91, i) < 0.45 ? 1 + ((hash(92, i) * 3) | 0) : 0;
+    let roles = FORMS[(persona.form + alt) % FORMS.length].slice();
+    if (i > 0) roles = roles.filter((r) => r !== 'intro');
+    if (i > 0 && hash(93, i) < 0.5 && roles.length > 4) { const j = 1 + ((hash(94, i) * (roles.length - 3)) | 0); [roles[j], roles[j + 1]] = [roles[j + 1], roles[j]]; }
+    return roles.map((role, j) => {
+      const R_ = ROLES[role], h = hash(95 + j, i);
+      const len = Math.max(2, R_.len + (['statement', 'contrast', 'swell'].includes(role) && h < 0.3 ? (h < 0.15 ? -2 : 2) : 0));
+      return { role, letter: R_.letter, len };
+    });
+  }
+  function formAt(p) {
+    p = Math.max(0, p);
+    while (!forms.length || forms[forms.length - 1].end <= p) {
+      const i = forms.length, start = i ? forms[i - 1].end : 0, sections = formPlan(i);
+      forms.push({ i, start, end: start + sections.reduce((a, s) => a + s.len, 0), sections });
+    }
+    let fm = forms[forms.length - 1];
+    for (let i = forms.length - 1; i >= 0 && forms[i].start > p; i--) fm = forms[i - 1];
+    let q = p - fm.start, sec = 0;
+    while (q >= fm.sections[sec].len) q -= fm.sections[sec++].len;
+    const s = fm.sections[sec];
+    return { ...s, k: q, sec, of: fm.sections.length, form: fm.i, last: q === s.len - 1, x: s.len > 1 ? q / (s.len - 1) : 1 };
+  }
+  let formNow = DEEP ? formAt(0) : null, cadence = 'authentic', tens = 0.25, tensS = 0.25, chordTens = 0.1, chordAt = -1;
+  const formTension = (f) => { const [a, b] = ROLES[f.role].tension; return a + (b - a) * f.x; };
+
+  // Functional harmony: chords as tonic, predominant and dominant, walking by tension, and cadences
+  // planned for the end of each section (authentic, plagal, half or deceptive, by role and seed).
+  const FUNC = { 0: 'T', 5: 'T', 2: 'T', 3: 'PD', 1: 'PD', 4: 'D', 6: 'D' };
+  const FUNC_DEG = { T: [0, 5, 2], PD: [3, 1], D: [4] };
+  function pickCadence(role) {
+    const opts_ = ROLES[role].cadence, w = opts_.map((c) => persona.cadence[c]);
+    let r = KR() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < opts_.length; i++) if ((r -= w[i]) < 0) return opts_[i];
+    return opts_[0];
+  }
+  // phrases per chord: about 26 seconds of music, fewer as a swell builds
+  const phraseSecs = () => 4 * meter * stepLen;
+  const harmonicRhythm = (f) => Math.max(1, clamp(Math.round(26 / phraseSecs()), 1, 4) - (f.role === 'swell' && f.x > 0.4 ? 1 : 0));
+  const chordSlot = (f) => { const hr = harmonicRhythm(f); return f.last ? 'last' : f.k + hr >= f.len - 1 ? 'penult' : 'walk'; };
+  function deepDegree(f) {
+    const L = H.scale.length, ok = (d) => d < L, slot = chordSlot(f);
+    if (homeNext) { homeNext = false; return 0; }
+    const fine = (d) => ok(d) && (L !== 7 || pc(H.scale[(d + 4) % 7] - H.scale[d]) === 7);
+    const pd = fine(3) ? 3 : fine(1) ? 1 : 0;
+    if (slot === 'last') {
+      if (cadence === 'deceptive' && !surprise(0.6, 0.85)) cadence = 'authentic';
+      return { authentic: 0, plagal: 0, half: fine(4) ? 4 : pd, deceptive: fine(5) ? 5 : pd }[cadence];
+    }
+    if (slot === 'penult') return { authentic: fine(4) ? 4 : pd, plagal: pd, half: fine(1) && KR() < 0.5 ? 1 : pd, deceptive: fine(4) ? 4 : pd }[cadence];
+    const fn = FUNC[chordDeg] || 'T', z = tensS;
+    const w = { T: { T: 0.5 - 0.3 * z, PD: 0.35 + 0.15 * z, D: 0.15 + 0.2 * z }, PD: { T: 0.15, PD: 0.25, D: 0.6 }, D: { T: 0.7 - 0.3 * z, PD: 0.1, D: 0.2 + 0.3 * z } }[fn];
+    let r = KR() * (w.T + w.PD + w.D), to = 'D';
+    for (const k of ['T', 'PD', 'D']) if ((r -= w[k]) < 0) { to = k; break; }
+    // (no diminished chords: in Lydian the fourth degree is one, so the predominant there is ii)
+    const good = (d) => ok(d) && d !== chordDeg && (L !== 7 || pc(H.scale[(d + 4) % 7] - H.scale[d]) === 7);
+    let cands = FUNC_DEG[to].filter(good);
+    if (!cands.length) cands = [0, 3, 4, 1, 5].filter(good);
+    return cands.length ? cands[(KR() * cands.length) | 0] : 0;
+  }
+  // how long a chord lasts: until the next one, plus a cross-fade
+  const chordDur = (f) => clamp(harmonicRhythm(f) * phraseSecs() + 9, 14, 40);
+  // the chord before fades under the new one, instead of ringing on against it
+  function fadePads(t, tc) {
+    tc = Math.min(2, tc);
+    for (const v of padVoices) if (v.end > t + tc * 3) { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.setTargetAtTime(0, t, tc); v.end = t + tc * 3; }
+  }
+  // Voice leading for plain harmony: the bass moves as little as it can (the root at cadences), and
+  // three upper voices take the nearest chord tones, never a semitone apart.
+  function deepPad(t) {
+    const f = formNow, L = H.scale.length;
+    lastPad = t;
+    chordDeg = deepDegree(f);
+    const slot = chordSlot(f), dpc = (x) => pc(H.root + H.scale[((x % L) + L) % L]);
+    chordTens = { T: 0.1, PD: 0.5, D: 0.8 }[FUNC[chordDeg] || 'T'] + (chordDeg === 2 ? 0.15 : 0);
+    const kind = T.S.pad, dark = kind === 'dark', open = kind === 'hum' && L === 7;
+    // (hums sit where classic put them, an octave up: low hums are heavy)
+    const [bLo, bHi] = dark ? [36, 47] : open ? [55, 66] : [43, 55], [uLo, uHi] = dark ? [48, 72] : [55, 81];
+    const pcs = { root: dpc(chordDeg), 3: dpc(chordDeg + 2), 5: dpc(chordDeg + 4), 7: dpc(chordDeg + 6), 9: dpc(chordDeg + 8), 8: dpc(chordDeg) };
+    let bass = null;
+    // hums sing in open voicing on seven-note scales: root, fifth, octave, and the third above it
+    for (const k of slot === 'last' || slot === 'penult' || open || chordDeg === 0 ? ['root'] : ['root', '3']) {
+      for (let m = bLo; m <= bHi; m++) if (pc(m) === pcs[k]) {
+        const s = Math.abs(m - (lastBass || (bLo + bHi) / 2)) + (k === 'root' ? 0 : 2.5) + KR() * 1.5;
+        if (!bass || s < bass.s) bass = { m, s, k };
+      }
+    }
+    const r = KR();
+    let ups = L === 7 && r < 0.2 + 0.3 * persona.adventure ? (chordTens > 0.4 && r < 0.12 + 0.2 * tensS ? ['3', '5', '7'] : ['3', '5', '9']) : ['3', '5', '8'];
+    if (bass.k === '3') ups = ups.map((k) => (k === '3' ? '8' : k));
+    const up = (from, p_) => { let m = from; while (pc(m) !== p_) m++; return m; };
+    let v = open ? [up(bass.m + 1, pcs[5]), bass.m + 12, up(bass.m + 13, pcs[3])] : voiceUppers(bass.m, ups.map((k) => pcs[k]), Math.max(uLo, bass.m + 5), uHi);
+    if (open) ups = ['5', '8', '3'];
+    if (!v) { ups = bass.k === '3' ? ['8', '5', '8'] : ['3', '5', '8']; v = voiceUppers(bass.m, ups.map((k) => pcs[k]), Math.max(uLo, bass.m + 5), uHi + 4); }
+    if (!v) v = [3, 5, 8].map((k) => { let m = bass.m + 7; while (pc(m) !== pcs[k]) m++; return m; }).sort((a, b) => a - b);
+    const notes = [bass.m, ...v];
+    lastBass = bass.m; lastUpper = v;
+    const dur = chordDur(f), att = Math.min(8, dur * 0.3), rel = Math.min(10, dur * 0.35);
+    for (let k = padVoices.length - 1; k >= 0; k--) if (padVoices[k].end < t) padVoices.splice(k, 1);
+    fadePads(t, att / 3);
+    notes.forEach((m, k) => padVoice(t + k * 0.035, m, dur, 0.05, kind, { attack: att, release: rel }));
+    // a dominant pedal in the drone under the second half of a swell, home again after
+    const wasPedal = pedal;
+    pedal = f.role === 'swell' && f.x >= 0.5 && L === 7 ? 1 : 0;
+    if (colourTones || pedal !== wasPedal) { colourTones = null; retune(t, 8); }
+    const third = pc(pcs[3] - pcs.root), fifth = pc(pcs[5] - pcs.root);
+    let name = ROMAN_NUM[H.scale[chordDeg]];
+    if (third === 3) name = name.toLowerCase();
+    if (fifth === 6) name += '°';
+    if (ups.includes('7')) name += '7'; else if (ups.includes('9')) name += 'add9';
+    if (bass.k === '3') name += '/3';
+    chordName = name;
+    emit('chord', { time: t, notes, duration: dur, degree: chordDeg, name, bass: bass.m, ...(slot === 'last' ? { cadence } : {}) });
+    if (T.S.reverse && TR() < T.S.reverse) reverseSwell(t, notes[0] + 12);
+  }
+
+  // Space and density awareness: how many notes the last ten seconds held, and where the melody sat
+  // in the stereo field. A crowded mix thins out (fewer phrases, more notes left out, no answering
+  // voices; the tape loops keep their own periods, as tape does); a sparse one gets a note; and each
+  // melody note leans away from where the last few sat. Notes are counted on the composer's grid, as it writes them, and the loops by their
+  // rate, so the count never depends on when the clock happened to tick: a render and a live engine
+  // hear the same thing.
+  const onsets = [];
+  let panC = 0, lastOnset = -99;
+  function noteOn(t) { onsets.push(t); if (onsets.length > 96) onsets.shift(); lastOnset = t; }
+  const comfort = () => 0.3 + 0.8 * T.density * T.S.density * (1.15 - 0.5 * persona.space);
+  const loopRate = () => (T.loops > 0 && mix.loops > 0 ? loopV.reduce((a, v) => a + 1 / v.period, 0) * 0.5 : 0);
+  const busy = (t) => { let c = 0; for (const x of onsets) if (x > t - 10 && x <= t) c++; return c / 10; };
+  const crowd = (t) => (busy(t) + loopRate()) / comfort();
+
+  // Humanised time. The clock itself stays exact, so cues, transitions and anything a game syncs to
+  // land on the beat; the melody floats around it. Its time breathes on a slow curve (a few percent
+  // ahead or behind over several phrases, which is what a tempo that breathes sounds like), pushes on
+  // in a swell, settles back in a breakdown and broadens into the end of a section; offbeats swing by
+  // the seed's amount (less in 3 and 5); and within a phrase it leans forward in the middle and holds
+  // back before a cadence.
+  let swingNow = 0, timeLean = 0;
+  function humanTime(f) {
+    const x = inPh / (4 * meter), ph = phraseNo + x;
+    const wave = (noise(5, ph / 3) - 0.5) * 0.5;
+    const roleM = f.role === 'swell' ? -0.08 * f.x : f.role === 'breakdown' || f.role === 'coda' ? 0.1 : 0;
+    const rit = f.last ? 0.35 * x * x : 0;
+    timeLean = stepLen * persona.rubato * (wave + roleM + rit);
+    swingNow = persona.swing * ROLES[f.role].swing * (meter === 4 ? 1 : meter === 3 ? 0.7 : 0.5);
+  }
+  const offbeat = (at) => (at % 2 === 1 ? swingNow * stepLen : 0);
+  // (a phrase's downbeat stays on the beat: the lean grows into the phrase and comes back for the next)
+  const rubato = (p) => { const x = p.at / (4 * meter); return Math.sin(Math.PI * Math.min(1, x * 1.25)) * (timeLean - 0.05 * stepLen * persona.rubato) + (p.end ? stepLen * persona.rubato * (formNow.last ? 0.3 : 0.12) : 0); };
+
+  // Melodic voice leading: a phrase ends on the chord tone nearest to where the melody is, not just
+  // the nearest to where the motif happened to land.
+  function resolveNear(d, answer, prev) {
+    const L = H.scale.length, root = answer ? 0 : chordDeg;
+    const ok = (x) => { const k = ((x % L) + L) % L; return [root, root + 2, root + 4].some((c) => c % L === k); };
+    let best = d, bs = Infinity;
+    for (let x = d - L; x <= d + L; x++) if (ok(x)) { const s = Math.abs(x - d) + (prev != null ? 0.5 * Math.abs(x - prev) + (x === prev ? 0.8 : 0) : 0); if (s < bs) { bs = s; best = x; } }
+    return best;
+  }
+  // Voice leading between layers, 1: no parallel octaves or fifths between the melody's first note
+  // and the bass when the chord changes under it; move it to the third instead.
+  let prevPair = null;
+  function avoidParallels(d) {
+    const L = H.scale.length, m = degreeToNote(d), iv = pc(m - lastBass);
+    const bad = prevPair && (iv === 0 || iv === 7) && iv === prevPair.iv && Math.sign(m - prevPair.m) === Math.sign(lastBass - prevPair.b) && lastBass !== prevPair.b;
+    if (bad) { for (const x of [d + 1, d - 1, d + 2, d - 2]) { const k = (((x - chordDeg) % L) + L) % L; if (k === 2 % L) { d = x; break; } } }
+    prevPair = { m: degreeToNote(d), b: lastBass, iv: pc(degreeToNote(d) - lastBass) };
+    return d;
+  }
+  // Voice leading between layers, 2: an answer. When the melody stops early, a lower, softer voice
+  // replies with the phrase's tail turned upside down, landing on a chord tone.
+  function answerLine(plan_, answer) {
+    const last = plan_[plan_.length - 1];
+    if (!last || last.at > 9 || plan_.length < 2) return [];
+    const L = H.scale.length, tail = plan_.slice(-Math.min(3, plan_.length)), pivot = tail[0].deg - L;
+    const gap = Math.max(2, 12 - last.at > 5 ? 4 : 2), out = [];
+    tail.forEach((p, i) => { const at = last.at + gap + 2 * i; if (at <= 15) out.push({ at, deg: 2 * pivot - (p.deg - L), level: p.level * 0.55, voice: 'answer' }); });
+    if (out.length) out[out.length - 1].deg = resolveNear(out[out.length - 1].deg, answer, out.length > 1 ? out[out.length - 2].deg : pivot);
+    return out;
+  }
+  // Voice leading between layers, 3: a counter-melody under a swell or return, on the strong beats,
+  // moving against the melody (up when it falls, down when it rises), a third to an octave and a half
+  // below, and never a semitone or unison against it.
+  function counterLine(plan_) {
+    const L = H.scale.length, out = [];
+    let c = chordDeg - L + 2, prev = null;
+    for (const p of plan_) {
+      if (p.at % 4 !== 0 || p.voice) continue;
+      if (prev) c += p.deg > prev.deg ? -1 : p.deg < prev.deg ? 1 : 0;
+      while (p.deg - c < 2) c -= 1;
+      while (p.deg - c > 10) c += 1;
+      const sem = pc(degreeToNote(p.deg) - degreeToNote(c));
+      if (sem === 1 || sem === 11 || sem === 0) c -= 1;
+      out.push({ at: p.at, deg: c, level: p.level * 0.5, voice: 'counter' });
+      prev = p;
+    }
+    return out.length >= 2 ? out : [];
+  }
+
+  function composeDeep(t) {
+    phraseNo++;
+    const f = formAt(phraseNo), role = ROLES[f.role], letter = f.letter, answer = phraseNo % 2 === 1, L = H.scale.length;
+    formNow = f;
+    budget = Math.min(2, budget + 0.12 + 0.3 * persona.adventure);
+    if (f.k === 0) {
+      if (f.sec === 0) {
+        // once each whole form has gone by, the motifs move on a little
+        if (f.form > 0 && drift > 0) driftAll(t);
+        emit('form', { time: t, form: f.form, sections: forms[f.form].sections.map((s) => ({ role: s.role, section: s.letter, phrases: s.len })) });
+      }
+      // breath: as in classic, but never in a swell or a return, which carry the form
+      const b = BR(), was = resting;
+      resting = T.breath > 0 && phraseNo > 0 && phraseNo - lastRest > 8 && b < T.breath && f.role !== 'swell' && f.role !== 'return';
+      if (resting) lastRest = phraseNo;
+      if (N && was !== resting) N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, 5);
+      emit('section', { time: t, section: letter, phrase: phraseNo, rest: resting, role: f.role });
+    }
+    const own = P[scene.place].motif;
+    const motif = quoteNext || (own && letter === 'A' && f.k === 0 && !resting ? own : null);
+    if (motif) {
+      quoteNext = null;
+      plan = fitMeter(motifPlan(motif));
+      emit('motif', { time: t, place: scene.place, degrees: motif.slice() });
+      emit('phrase', { time: t, section: letter, phrase: phraseNo, answer, played: true, degrees: plan.map((p) => p.deg), motif: true, role: f.role });
+      return;
+    }
+    // the motif: a theme's fragment or variation; or now and then a remembered cell, changed; or the
+    // section's own motif, in this seed's language
+    const th = themeNow();
+    let m = null, how = null, recalled = false;
+    if (th) { m = themeMotif(th, letter, answer, f.k, f.form); how = m.how; }
+    else {
+      const want = { intro: 0.3, statement: 0.12, contrast: 0.35, swell: 0.4, breakdown: 0.45, return: 0.15, coda: 0.5 }[f.role] * (0.6 + 0.8 * persona.answer);
+      if (memory.length >= 3 && KR() < want) { m = recall(letter); if (m) { how = m.how; recalled = true; } }
+      // (each section's first motif from a stream of its own, so it is the same whatever the mood)
+      if (!m) m = (motifs[letter] ||= deepMotif(undefined, mulberry((seed ^ 0xd5e4) + letter.charCodeAt(0) * 7919)));
+    }
+    const stated = !!th && (how === 'statement' || how === 'varied');
+    const seq = answer || stated ? 0 : [0, 1, -1, 2][(KR() * 4) | 0];
+    let shift = Math.round(role.lift * (f.role === 'swell' ? 0.5 + f.x : 1)) + seq + Math.round(2 * intensity);
+    const top = Math.max(...m.deg) + shift;
+    if (top + L <= 11 && surprise(1.2, 0.12 + 0.1 * persona.adventure)) shift += L; // a phrase an octave up
+    const crowdNow = crowd(t), over_ = clamp(crowdNow - 1, 0, 1);
+    const heard = th ? (stated ? 2.2 : 1.3) : recalled ? 1.25 : 1;
+    const pPlay = clamp(T.density * T.S.density * 1.0 * role.density * (1 + 1.4 * intensity) * heard * clamp(1.35 - 0.45 * crowdNow, 0.55, 1.3) * (0.8 + 0.4 * noise(3, phraseNo / 6)), 0.06, 0.97);
+    const play = KR() < pPlay || (stated && f.k < 2) || (f.role === 'return' && f.k === 0);
+    plan = [];
+    if (play) {
+      m.at.forEach((at, k) => {
+        const last = k === m.at.length - 1, fill = KR(), drop = KR();
+        if (!last && m.at[k + 1] - at >= 4 && fill < intensity * 0.8 + tensS * 0.25) {
+          plan.push({ at: at + 2, deg: m.deg[k] + shift + (m.deg[k + 1] > m.deg[k] ? 1 : -1), level: 0.022 + 0.01 * intensity });
+        }
+        if (!last && k > 0 && drop < (0.2 * (1 - intensity) + 0.3 * over_) * (stated ? 0.3 : 1)) return;
+        let d = m.deg[k] + shift;
+        if (k === 0 && at === 0) d = avoidParallels(d);
+        if (last) d = resolveNear(d, answer, plan.length ? plan[plan.length - 1].deg : lastMel);
+        // dynamics: the phrase's swell, the section's weight, and a slow curve in place of a dice roll
+        const arc = 0.8 + 0.35 * Math.sin(Math.PI * (at + 1) / PHRASE), sec = role.sec * (f.role === 'swell' ? 0.9 + 0.35 * f.x : 1);
+        plan.push({ at, deg: d, level: (0.028 + 0.02 * noise(4, phraseNo * 0.37 + k * 0.11)) * arc * sec * (1 + 0.3 * intensity), ...(last ? { end: true } : {}) });
+      });
+      plan.sort((a, b) => a.at - b.at);
+      remember(m, letter);
+      let extra = [];
+      if (KR() < persona.answer * (1 - over_) * (f.role === 'swell' ? 0.5 : 1)) extra = extra.concat(answerLine(plan, answer));
+      if (['swell', 'return', 'contrast'].includes(f.role) && tensS > 0.35 && KR() < 0.3 + 0.35 * persona.answer - 0.3 * over_) extra = extra.concat(counterLine(plan));
+      // a ceiling at G6: above it bells and glass turn shrill
+      for (const p of plan.concat(extra)) while (degreeToNote(p.deg) > 91) p.deg -= L;
+      plan = fitMeter(plan);
+      if (T.cycle) plan = polymeter(plan, answer);
+      // the other voices are fitted on their own, so polymeter shapes only the melody
+      else if (extra.length) plan = plan.concat(fitMeter(extra)).sort((a, b) => a.at - b.at);
+    }
+    if (resting) plan = [];
+    emit('phrase', {
+      time: t, section: letter, phrase: phraseNo, answer, played: play && !resting, degrees: plan.filter((p) => !p.voice).map((p) => p.deg), role: f.role,
+      ...(resting ? { rest: true } : {}), ...(th ? { theme: how } : {}), ...(recalled ? { recall: how } : {}),
+      ...(plan.some((p) => p.voice) ? { voices: [...new Set(plan.filter((p) => p.voice).map((p) => p.voice))] } : {}),
+    });
+  }
+
+  // One step of the deep composer: the chord and the phrase at the top of each phrase, the melody with
+  // its timing, a note when things have gone quiet, and the tension that the timbre follows.
+  function stepDeep(t, inPhrase) {
+    if (inPhrase === 0) {
+      if (T.meter !== meter) { meter = T.meter; emit('meter', { time: t, meter: `${meter}/4`, beats: meter }); }
+      const f = formAt(phraseNo + 1);
+      formNow = f;
+      if (f.k === 0) cadence = pickCadence(f.role);
+      if ((f.k === 0 || chordAt < 0 || phraseNo + 1 - chordAt >= harmonicRhythm(f) || f.last || t >= padNext) && t - lastPad >= 6) {
+        chordAt = phraseNo + 1; padNext = Infinity; pad(t);
+      }
+      composeDeep(t);
+    } else if (t >= padNext && t - lastPad >= 6) { padNext = Infinity; pad(t); }
+    const f = formNow;
+    humanTime(f);
+    tens = clamp(0.55 * formTension(f) + 0.3 * chordTens + 0.15 * feel(), 0, 1);
+    tensS += (tens - tensS) * Math.min(1, stepLen / 6);
+    // the timbre follows the tension: brighter and drier as it builds, darker and roomier as it settles
+    if (N && inPh % (2 * meter) === 0) { N.tone.frequency.setTargetAtTime(cutoff('master'), t, 3); N.revOut.gain.setTargetAtTime(revLevel(), t, 5); }
+    for (const p of plan) if (p.at === inPhrase) {
+      if (!p.voice) learn(p.deg);
+      noteOn(t);
+      // (never late enough to cross into the next phrase, and its chord)
+      const late = Math.min(0.6, 4 * meter - 1 - p.at + 0.35) * stepLen;
+      // (and a downbeat never slips in ahead of the chord that changes under it)
+      lead(clamp(t + offbeat(p.at) + rubato(p), p.at === 0 ? t + 0.013 : t - stepLen * 0.4, t + late), borrow(degreeToNote(p.deg)), p.level * (p.voice ? 1 + 0.8 * (T.gentle || 0) : 1), p.voice ? KR : R);
+    }
+    if (!resting) arp(t + (stepNo % 2 ? swingNow * stepLen : 0));
+    // a note when it has gone quiet for longer than this seed likes (not in a rest)
+    if (!resting && inPhrase % 2 === 0 && t - lastOnset > 7 + 8 * persona.space && KR() < 0.5) {
+      let d = resolveNear(lastMel ?? (KR() * L2()) | 0, false, lastMel);
+      while (degreeToNote(d) > 91) d -= H.scale.length;
+      lead(t, borrow(degreeToNote(d)), 0.02 + KR() * 0.015, KR);
+      noteOn(t);
+    }
+    if (T.blips && inPh % (2 * meter) === 4 && KR() < 0.15) blip(t);
+  }
+  const L2 = () => H.scale.length * 2;
+
   function compose(t) {
     phraseNo++;
     const letter = sectionOf(phraseNo), answer = phraseNo % 2 === 1;
@@ -1765,10 +2264,17 @@ export function create(opts = {}) {
       if (intensity === want && !arcV) emit('intensity', { time: t, intensity });
     }
     if (route.length && t >= keyNext) keyStep(t);
-    if (t >= padNext) { pad(t); padNext = t + (18 + R() * 10) * (1 - 0.4 * intensity); }
+    if (!DEEP && t >= padNext) { pad(t); padNext = t + (18 + R() * 10) * (1 - 0.4 * intensity); }
+    const inPhrase = inPh;
+    // (the deep composer's chord comes first, so a drone move in the same step hears it)
+    if (DEEP) stepDeep(t, inPhrase);
     if (t >= droneNext) droneMove(t);
     if (t >= revoiceNext) revoice(t);
-    const inPhrase = inPh;
+    if (!DEEP) classicStep(t, inPhrase);
+    stepNo++;
+    if (++inPh >= 4 * meter) { inPh = 0; phPos++; }
+  }
+  function classicStep(t, inPhrase) {
     if (inPhrase === 0) {
       // a new meter starts with a new phrase, never in the middle of a bar
       if (T.meter !== meter) { meter = T.meter; emit('meter', { time: t, meter: `${meter}/4`, beats: meter }); }
@@ -1783,8 +2289,6 @@ export function create(opts = {}) {
       lead(t, borrow(degreeToNote(resolve((R() * L * 2) | 0, false))), 0.02 + R() * 0.015);
     }
     if (T.blips && inPh % (2 * meter) === 4 && R() < 0.15) blip(t);
-    stepNo++;
-    if (++inPh >= 4 * meter) { inPh = 0; phPos++; }
   }
 
   function tick(horizon) {
@@ -2287,10 +2791,14 @@ export function create(opts = {}) {
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,
         transition: trans ? { stage: 'waiting', to: trans.s.place, at: trans.at } : travel ? { stage: 'travelling', from: travel.from, to: travel.to } : null,
-        section: sectionOf(Math.max(0, phraseNo)), bar: 2 * phPos + Math.floor(inPh / (2 * meter)) + 1, meter: `${meter}/4`, chord: chordDeg, chordName, harmony: T.harmony,
+        section: DEEP ? formNow.letter : sectionOf(Math.max(0, phraseNo)), bar: 2 * phPos + Math.floor(inPh / (2 * meter)) + 1, meter: `${meter}/4`, chord: chordDeg, chordName, harmony: T.harmony,
         arc: { stage: arcSeg ? arcSeg.stage : 'off', value: +arcV.toFixed(3) },
         quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
         intensity: +intensity.toFixed(3), duck: duckLevel,
+        composer: COMPOSER,
+        form: DEEP ? { role: formNow.role, section: formNow.sec + 1, of: formNow.of, phrase: formNow.k + 1, phrases: formNow.len, number: formNow.form + 1, cadence } : null,
+        tension: DEEP ? +tensS.toFixed(3) : null,
+        persona: DEEP ? { swing: persona.swing, rubato: persona.rubato, adventure: persona.adventure, answer: persona.answer, space: persona.space, form: FORMS[persona.form].join(' ') } : null,
       };
     },
     get output() { return N ? N.out : null; },

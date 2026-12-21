@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.0 · 21 December 2026
+
+A deeper composer, with no new controls. Every seed now sounds different from 0.9; `composer: 'classic'` plays exactly the notes 0.9 played.
+
+- **A composer per seed.** The seed sets a personality (favourite rhythms and intervals, swing, rubato, harmonic adventure, how often it answers itself, how much silence it likes, its cadences and its favourite form). `state.persona`.
+- **Memory.** Played cells are remembered and come back transposed, augmented, fragmented and sequenced, backwards or inverted. `phrase.recall`.
+- **Functional harmony and tension.** Chords move as tonic, predominant and dominant by tension, change on the phrase, and head for a cadence at the end of each section (authentic, plagal, half or deceptive, by role and seed). A dominant pedal in the drone under the second half of a swell; no diminished chords. Plain harmony chords now carry a `name` and `bass`; the last chord of a section carries `cadence`. Colour harmony keeps its progressions and lands its authentic and plagal cadences home.
+- **Form.** Sections with roles (intro, statement, contrast, swell, breakdown, return, coda) make forms of five to ten minutes that vary each time round. `form` event, `section.role`, `phrase.role`, `state.form`.
+- **Voice leading between layers.** Plain pads voice-lead like colour harmony (smallest-step bass, upper voices the shortest way, no semitones); hums keep their open voicing. The melody ends on the nearest chord tone and avoids parallel octaves and fifths with the bass. A lower voice answers when the melody stops early; a counter-melody moves against it in swells, contrasts and returns. `phrase.voices`.
+- **Timbre follows the tension** (`state.tension`): filters, pad detune, bell shimmer and reverb level.
+- **Better randomness**: slow seeded noise for dynamics, density and timing; a Markov chain of steps learned from the melody for new motifs; a surprise budget for leaps, deceptive cadences and octave lifts.
+- **Space and density awareness**: a crowded mix plays and answers less and leaves more out; a quiet one gets a note; melody notes lean away from where the last few sat in the stereo field.
+- **Humanised time** around an exact beat: breathing, push in swells, settling in breakdowns, broadening into section ends, seeded swing; phrase downbeats, cues and transitions stay on the grid.
+- A register ceiling at G6 for the deep composer.
+- Nothing here depends on quality, samples or the voice budget: the same seed plays the same notes on every device, live or rendered, and `gentle` still changes only loudness. `cue()` still never changes the music after it.
+- Measured over 30 minutes of three places and six seeds against classic: 52% of phrases have a shape of their own (29%), the longest repeated run of melody notes is 9 (13), 18 different chords counting sevenths, ninths and inversions (5 degrees), the bass moves 30% less between chords, and about 18% more notes including the answering voices.
+- `create({ composer })`, types for all of the above (`Composer`, `SectionRole`, `Cadence`).
+
 ## 0.9.0 · 19 December 2026
 
 For listening apps (sleep, focus, meditation): a gentle mode, glides that take as long as you like, and volume fades.

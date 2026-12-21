@@ -1,4 +1,4 @@
-// Type definitions for Hush Engine 0.9.0, for require() and the HushEngine global.
+// Type definitions for Hush Engine 1.0.0, for require() and the HushEngine global.
 // Written by build.mjs from hush.d.mts: edit that file instead.
 
 export = HushEngine;
@@ -125,9 +125,16 @@ declare namespace HushEngine {
     gentle?: number | null;
   }
 
+  export type Composer = 'deep' | 'classic';
+  /** What a section does in the deep composer's form. */
+  export type SectionRole = 'intro' | 'statement' | 'contrast' | 'swell' | 'breakdown' | 'return' | 'coda';
+  export type Cadence = 'authentic' | 'plagal' | 'half' | 'deceptive';
+
   export interface Options {
-    /** Same seed and same calls give the same music. */
+    /** Same seed and same calls give the same music. Each seed is also its own composer, with its own favourite rhythms, intervals, swing, cadences and forms. */
     seed?: number;
+    /** 'deep' (default): motifs it remembers and brings back changed, harmony that plans its cadences, a form of sections with roles, voices that answer each other, timbre that follows the tension, density and stereo awareness, and humanised time. 'classic': exactly the notes 0.9 played. */
+    composer?: Composer;
     places?: Record<string, Place>;
     /** Starting place id. Default: the first. */
     place?: string;
@@ -217,14 +224,25 @@ declare namespace HushEngine {
     intensity: number;
     /** The level the music is ducked to (1 is not ducked). */
     duck: number;
+    composer: Composer;
+    /** Deep composer: where the form is (section n of `of`, phrase n of `phrases`, form `number`) and the cadence the section is heading for. */
+    form: { role: SectionRole; section: number; of: number; phrase: number; phrases: number; number: number; cadence: Cadence } | null;
+    /** Deep composer: the music's own tension, 0–1, from the form and the chord; the timbre follows it. */
+    tension: number | null;
+    /** Deep composer: this seed's personality (read only; it comes from the seed). */
+    persona: { swing: number; rubato: number; adventure: number; answer: number; space: number; form: string } | null;
   }
 
   export interface Events {
     change: { description: string; target: string; scene: Scene; from: string; steps: number; time: number };
     key: { time: number; from: string; to: string; remaining: number };
     tempo: { time: number; tempo: number };
-    section: { time: number; section: 'A' | 'B' | 'C'; phrase: number; rest: boolean };
-    phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean; theme?: 'statement' | 'varied' | 'sequence' | 'inverted' | 'augmented' };
+    /** With the deep composer, `role` is what the section does in the form. */
+    section: { time: number; section: 'A' | 'B' | 'C'; phrase: number; rest: boolean; role?: SectionRole };
+    /** With the deep composer: the section's role, a remembered cell brought back changed (`recall`), and the other voices that join the melody (`voices`). `degrees` is the melody alone. */
+    phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean; theme?: 'statement' | 'varied' | 'sequence' | 'inverted' | 'augmented'; role?: SectionRole; recall?: 'transposed' | 'augmented' | 'fragment' | 'retrograde' | 'inverted'; voices?: ('answer' | 'counter')[] };
+    /** The deep composer starts a new form: its sections, in order. */
+    form: { time: number; form: number; sections: { role: SectionRole; section: 'A' | 'B' | 'C'; phrases: number }[] };
     meter: { time: number; meter: MeterName; beats: Meter };
     arc: { time: number; stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; level: number; seconds?: number };
     loop: { time: number; voice: number; note: number; period: number; slow: boolean };
@@ -233,8 +251,8 @@ declare namespace HushEngine {
     glide: { time: number; done: true; fields: string[] };
     weather: { time: number; value: number; amount: number };
     drift: { time: number; cycle: number; changed: { letter: string; how: 'note' | 'beat' | 'new' }[] };
-    /** With colour harmony: the chord's name, its bass, whether it is borrowed from outside the key, the progression it belongs to, and a suspension and the note it resolves to. */
-    chord: { time: number; notes: number[]; duration: number; degree: number; name?: string; bass?: number; colour?: boolean; progression?: string | null; sus?: { note: number; resolves: number; at: number } };
+    /** The chord's name (colour harmony, or the deep composer), its bass, and with colour harmony whether it is borrowed from outside the key, the progression it belongs to, and a suspension and the note it resolves to; with the deep composer, the cadence a section ends on. */
+    chord: { time: number; notes: number[]; duration: number; degree: number; name?: string; bass?: number; colour?: boolean; progression?: string | null; sus?: { note: number; resolves: number; at: number }; cadence?: Cadence };
     bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
     room: { time: number; room: RoomName };
     load: { instrument: InstrumentName };
