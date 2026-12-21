@@ -53,7 +53,7 @@ From Alex Bainter's *Introduction to Generative Music* and Eno's own methods: th
 - [x] **Breath**: sections that rest
 - [x] **Polymeter**: a melody cell of 5–15 eighth notes against the phrase
 - [x] **Free tape echoes**, after *Discreet Music*, and reversed and half-speed recordings
-- [x] A repetition report, and **eight playable lessons** on how it all works
+- [x] A repetition report, and **eight playable lessons** on how it all works (sixteen since 1.0)
 
 ## 0.6: sound and space
 
