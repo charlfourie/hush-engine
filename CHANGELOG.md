@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 · 21 December 2026
+
+Tools for musicians: stems and MIDI. Every seed plays the same notes as in 1.3.
+
+- **Stems.** `renderStems()` and `renderStemsWav()`: the same render, one buffer or WAV per layer and plug-in, silent ones left out. Each is rendered alone with every decision made as in the full mix and the dynamics flat, so they add up to the mix sample for sample (109 dB down in Chromium).
+- **MIDI.** `renderMidi()` (audio and a Standard MIDI File together), `recordMidi(engine)` (record any engine, live or offline) and `midiOut(engine, output)` (play a synth or DAW through Web MIDI, timestamped from the audio clock). A channel per layer, `MIDI_CHANNELS`; a tempo map that follows the engine.
+- Two `create()` options behind them, useful on their own: `solo` (one layer or plug-in heard, decisions unchanged) and `dynamics: false` (compressor and limiter flat).
+- The classic build's `HushEngine` object is now built from the module's default export, so the two can't drift apart.
+
 ## 1.3.0 · 21 December 2026
 
 Plug-ins, and harmonic voices. Every seed plays the same notes as in 1.2; `deep` and `choir` gain a new voice on top.

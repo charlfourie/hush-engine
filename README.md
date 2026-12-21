@@ -70,7 +70,7 @@ Hush Engine is distributed from GitHub, pinned to a release tag. The quickest wa
 
 ```html
 <script type="module">
-  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.3.0/src/hush.mjs';
+  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.4.0/src/hush.mjs';
 
   const hush = create({
     seed: 1234,
@@ -94,7 +94,7 @@ Other ways to get it, all from GitHub:
 - **In a bundled project** (Vite, webpack, TypeScript), add the GitHub repository as a dependency, pinned to the tag, then `import { create } from 'hush-engine'`. Your package manager fetches it from GitHub and builds it on install:
 
   ```sh
-  npm install github:charlfourie/hush-engine#v1.3.0
+  npm install github:charlfourie/hush-engine#v1.4.0
   ```
 
   TypeScript types come with it, so your editor autocompletes `create()`, `simple()`, places, moods, meters, harmony and every event, and flags a typo like `meter: 6` or `sound: 'kazoo'`. They are right for `import`, for `require()` (which returns `HushEngine` itself, no `.default`), for bundlers, and for the `HushEngine` global from a `<script>` tag:
@@ -549,6 +549,34 @@ const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
 | `renderWav(options)` | `render()`, then `toWav()`, in one call. |
 
 The recorded instruments are loaded before the first note, so they play from the start. Rendering needs a browser; Firefox can't pause an offline render, so there the whole render is scheduled at once and `timeline` can only use time 0 (it throws otherwise). Memory: a render holds the whole piece as 32-bit floats, about 21 MB a stereo minute, and a 16-bit WAV is half that.
+
+### Stems and MIDI (1.4)
+
+Hush is an instrument for musicians, so its music can leave the browser in the two forms a producer works with: one WAV per layer, and the notes.
+
+```js
+import { renderStemsWav, renderMidi, midiOut, recordMidi } from 'hush-engine';
+
+const stems = await renderStemsWav({ seed: 7, seconds: 180, places });   // { drone, pad, bells, wind, overtones, … }
+for (const [layer, wav] of Object.entries(stems)) save(`hush-${layer}.wav`, wav);
+
+const { midi } = await renderMidi({ seed: 7, seconds: 180, places });     // the same piece as a .mid file
+save('hush.mid', midi);
+
+// live: play a synth or a DAW from the engine as it plays
+const access = await navigator.requestMIDIAccess();
+const stop = midiOut(hush, [...access.outputs.values()][0]);
+```
+
+| | |
+|---|---|
+| `renderStems(options)` · `renderStemsWav(options)` | `render()`'s options, plus `layers` (default: every layer and plug-in, leaving out the ones that stay silent). Each layer is rendered on its own with every decision made as in the full mix (the layer budget too), and with the compressor and limiter flat, so the stems add up to the full render with `dynamics: false`, sample for sample (measured in Chromium: the difference is 109 dB down). Without the compressor the stems sit about 4 dB below the normal mix, with their peaks intact for your own. Resolves with `{ [layer]: AudioBuffer }` or WAVs. One render per stem, so it takes that many times as long. |
+| `renderMidi(options)` | `render()` with its notes recorded: `{ buffer, midi }`, `midi` a Standard MIDI File (type 1) as an `ArrayBuffer`. |
+| `recordMidi(engine, { channels })` | Record any engine, live or in a render: `rec.stop()`, `rec.notes`, `rec.toFile()`. |
+| `midiOut(engine, output, { channels, latency })` | Send the notes to a Web MIDI output (or anything with `send(bytes, timestamp)`) as they play, timestamped ahead from the audio clock so they land with the sound. Returns a function that stops and lets go of every note. |
+| `MIDI_CHANNELS` | A channel per layer: drone 1, pad 2, melody (`bells`, with cues and stingers) 3, pulse 4, loops 5, swells 6, overtones 7. `channels: { pulse: 0 }` leaves one out; `{ pad: 10 }` moves one. |
+
+Notes come from the engine's own events, so they are exactly what it plays: pad chords (with their bass) hold until the next chord, the drone until it moves, melody notes for half a bar. Harmonics, being in just intonation, are rounded to the nearest key. The file's tempo map follows the engine's tempo, so a DAW's bars line up with Hush's; note times are exact either way. Two options make stems possible and work anywhere: `solo: layer` (only that layer or plug-in heard, decisions as in the full mix) and `dynamics: false`.
 
 ## Recipes
 

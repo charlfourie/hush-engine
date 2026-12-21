@@ -1,4 +1,4 @@
-// Type definitions for Hush Engine 1.3.0, for require() and the HushEngine global.
+// Type definitions for Hush Engine 1.4.0, for require() and the HushEngine global.
 // Written by build.mjs from hush.d.mts: edit that file instead.
 
 export = HushEngine;
@@ -187,6 +187,10 @@ declare namespace HushEngine {
     gentle?: number;
     /** Beats in a bar for every place that doesn't choose: 3, 4 (default) or 5. */
     meter?: Meter | MeterName;
+    /** Only this layer or plug-in is heard; every decision is made as in the full mix (renderStems() uses it). */
+    solo?: Layer | string;
+    /** false: the compressor and limiter are left flat, so solo renders add up (renderStems() uses it). Nothing then stops clipping. */
+    dynamics?: boolean;
     /** Plug-ins to add: instruments or effects that follow the music (see Plugin). Each one's level can be set in mix by its id. */
     plugins?: Plugin[];
     /** The deep composer's form for every place that doesn't choose: 'journey' (default) or 'moments'. */
@@ -513,4 +517,30 @@ declare namespace HushEngine {
   export function toWav(buffer: Pick<AudioBuffer, 'sampleRate' | 'numberOfChannels' | 'length' | 'getChannelData'>, options?: WavOptions): ArrayBuffer;
   /** render(), then toWav(). */
   export function renderWav(options?: RenderOptions & WavOptions): Promise<ArrayBuffer>;
+
+  export interface StemOptions extends Omit<RenderOptions, 'context'> {
+    /** Which layers (and plug-in ids) to render; default all of them, leaving out any that stay silent. */
+    layers?: (Layer | string)[];
+  }
+  /** Stems (1.4): the same render, one AudioBuffer per layer and plug-in, with the compressor and limiter flat so they add up to the mix. */
+  export function renderStems(options?: StemOptions): Promise<Partial<Record<Layer | string, AudioBuffer>>>;
+  /** renderStems(), each encoded as a WAV file. */
+  export function renderStemsWav(options?: StemOptions & WavOptions): Promise<Partial<Record<Layer | string, ArrayBuffer>>>;
+
+  /** MIDI channel (1–16) per layer: drone 1, pad 2, bells (melody, cues) 3, pulse 4, loops 5, swell 6, overtones 7. 0 leaves a layer out. */
+  export type MidiChannels = Partial<Record<'drone' | 'pad' | 'bells' | 'pulse' | 'loops' | 'swell' | 'overtones', number>>;
+  export const MIDI_CHANNELS: Required<MidiChannels>;
+  /** Play the notes on a Web MIDI output as the engine plays them. Returns a function that stops and sends notes off. */
+  export function midiOut(engine: Engine, output: { send(data: number[], timestamp?: number): void }, options?: { channels?: MidiChannels; latency?: number }): () => void;
+  export interface MidiRecorder {
+    stop(): MidiRecorder;
+    /** Notes recorded so far. */
+    readonly notes: number;
+    /** A Standard MIDI File (type 1), ready to save as .mid. */
+    toFile(): ArrayBuffer;
+  }
+  /** Record the notes an engine plays, live or in a render, as a MIDI file. */
+  export function recordMidi(engine: Engine, options?: { channels?: MidiChannels }): MidiRecorder;
+  /** render() with its notes recorded: { buffer, midi }. */
+  export function renderMidi(options?: RenderOptions & { channels?: MidiChannels }): Promise<{ buffer: AudioBuffer; midi: ArrayBuffer }>;
 }

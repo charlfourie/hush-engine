@@ -28,7 +28,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -858,7 +858,11 @@ export function create(opts = {}) {
 
   // Layer levels: each layer bus has a base level; mix multiplies it.
   const BASE = { drone: 0.07, pad: 0.11, bells: 1, blips: 1, pulse: 1 };
-  const layerLevel = (k) => rawLevel(k) * (back.has(k) ? BACK : 1);
+  // solo (1.4, for stems): every other layer and plug-in is silent, but every decision (the layer
+  // budget included) is made as in the full mix, so the stems add up to it
+  const SOLO = opts.solo ?? null;
+  const gate = (k) => (SOLO == null || SOLO === k ? 1 : 0);
+  const layerLevel = (k) => rawLevel(k) * (back.has(k) ? BACK : 1) * gate(k);
   function rawLevel(k) {
     const S = T.S;
     // noise² so the default (about 0.35) is a hint of air and only high values are windy; divided by
@@ -989,10 +993,13 @@ export function create(opts = {}) {
     n.tone = ctx.createBiquadFilter(); n.tone.type = 'lowpass'; n.tone.frequency.value = cutoff('master');
     n.comp = ctx.createDynamicsCompressor();
     n.comp.threshold.value = -22; n.comp.ratio.value = 3; n.comp.attack.value = 0.05; n.comp.release.value = 0.8;
+    // dynamics: false (for stems) leaves both compressors flat, so layers rendered apart add up
+    if (opts.dynamics === false) { n.comp.threshold.value = 0; n.comp.ratio.value = 1; }
     // make-up gain, then a fast limiter so nothing ever clips, whatever the style or mix
     n.makeup = ctx.createGain(); n.makeup.gain.value = MAKEUP * T.S.gain;
     n.limit = ctx.createDynamicsCompressor();
     n.limit.threshold.value = -4; n.limit.knee.value = 0; n.limit.ratio.value = 20; n.limit.attack.value = 0.002; n.limit.release.value = 0.12;
+    if (opts.dynamics === false) { n.limit.threshold.value = 0; n.limit.ratio.value = 1; }
     n.out = ctx.createGain();
     n.duck = ctx.createGain(); n.duck.gain.value = duckLevel;
     // WIDTH: mid-side on the whole mix. Mid is what both speakers share, side is what differs; turning
@@ -1093,7 +1100,8 @@ export function create(opts = {}) {
     n.blipBus = bus(0, 0.2, 0.4, 0.8);
     // the melody goes to a dry/wet pair, so a style can choose how much of it echoes
     n.leadDry = ctx.createGain(); n.leadDry.connect(n.bellBus);
-    n.leadEcho = ctx.createGain(); n.leadEcho.connect(n.dIn);
+    n.leadEcho = ctx.createGain();
+    if (gate('bells')) n.leadEcho.connect(n.dIn); // the melody's own echo send, outside its bus
     n.arpBus = bus(0, 0.6, 0.5, 0.45);
     // LOOPS: plenty of room and echo, as tape loops played back into a hall would have
     n.loopBus = bus(0, 0.45, 0.85, 0.35);
@@ -2788,7 +2796,7 @@ export function create(opts = {}) {
   }
   function pluginLevel(pl) {
     const place = P[scene.place]?.plugins?.[pl.id];
-    return place === false ? 0 : mix[pl.id] ?? 1;
+    return place === false ? 0 : (mix[pl.id] ?? 1) * gate(pl.id);
   }
   function checkParams(pl, values, who) {
     const out = {};
@@ -3242,6 +3250,7 @@ export function create(opts = {}) {
     },
   };
   for (const d of [].concat(opts.plugins || [])) { const pl = addPlugin(d); if (opts.mix?.[pl.id] != null) mix[pl.id] = clamp(+opts.mix[pl.id] || 0, 0, 2); }
+  if (SOLO != null && !LAYERS.includes(SOLO) && !plugs.some((x) => x.id === SOLO)) throw new TypeError(`Hush Engine: solo must be a layer (${LAYERS.join(', ')}) or a plug-in's id.`);
   return api;
 }
 
@@ -3438,4 +3447,160 @@ export async function renderWav(opts = {}) {
   return toWav(await render(rest), { bits, dither });
 }
 
-export default { create, simple, render, renderWav, toWav, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, METERS, FORM_KINDS, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+
+/**
+ * Stems (1.4): the same render, one AudioBuffer per layer (and per plug-in), for mixing in a DAW.
+ * Takes render()'s options. Each layer is rendered on its own with every decision made as in the
+ * full mix, and with the compressor and limiter flat (dynamics: false), so the stems add up to the
+ * full render with dynamics: false. options.layers chooses which (default: all, and every plug-in);
+ * layers that stay silent are left out unless asked for by name. Resolves with { [layer]: AudioBuffer }.
+ */
+export async function renderStems(opts = {}) {
+  const { layers, onProgress, ...rest } = opts;
+  if (rest.context) throw new TypeError('Hush Engine: renderStems() makes its own contexts; give seconds and sampleRate instead of context.');
+  const plugIds = [].concat(rest.plugins || []).map((p) => p && p.id);
+  const all = [...LAYERS, ...plugIds];
+  const list = layers == null ? all : [].concat(layers);
+  for (const k of list) if (!all.includes(k)) throw new TypeError(`Hush Engine: renderStems() has no layer "${k}". Use ${all.join(', ')}.`);
+  const out = {};
+  for (let i = 0; i < list.length; i++) {
+    const k = list[i];
+    const buf = await render({ ...rest, solo: k, dynamics: false, onProgress: onProgress && ((x) => onProgress((i + x) / list.length)) });
+    if (layers == null && peakOf(buf) < 1e-5) continue;
+    out[k] = buf;
+  }
+  if (onProgress) onProgress(1);
+  return out;
+}
+const peakOf = (b) => { let p = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) { const x = Math.abs(d[i]); if (x > p) p = x; } } return p; };
+
+/** renderStems(), each stem encoded as a WAV file: { [layer]: ArrayBuffer }. options.bits and dither as toWav(). */
+export async function renderStemsWav(opts = {}) {
+  const { bits, dither, ...rest } = opts;
+  const stems = await renderStems(rest);
+  return Object.fromEntries(Object.entries(stems).map(([k, b]) => [k, toWav(b, { bits, dither })]));
+}
+
+/*
+ * MIDI out (1.4): the notes Hush plays, for a DAW or a synth. One MIDI channel per layer:
+ *   1 drone · 2 pad · 3 melody (bells, cues and stingers) · 4 pulse · 5 loops · 6 swells · 7 overtones
+ * Notes come from the engine's own events, so they are exactly what it plays, with lengths chosen per
+ * layer (a pad chord holds until the next, a drone until it moves). Overtones and other notes outside
+ * twelve-tone tuning are rounded to the nearest key.
+ */
+export const MIDI_CHANNELS = { drone: 1, pad: 2, bells: 3, pulse: 4, loops: 5, swell: 6, overtones: 7 };
+function midiNotes(engine, sink, options = {}) {
+  const ch = { ...MIDI_CHANNELS, ...(options.channels || {}) };
+  const step = () => 30 / (engine.state.tempo || 50);
+  const vel = (level, base) => clamp(Math.round(level != null ? 30 + 97 * clamp(level / base, 0, 1) : 80), 1, 127);
+  const held = {}; // layer -> [{ note, ch }] for notes that last until the next
+  const hold = (layer, notes, t, v) => {
+    for (const n of held[layer] || []) sink(t, 0x80 | (n.ch - 1), n.note, 0);
+    held[layer] = [];
+    if (!ch[layer]) return;
+    for (const m of notes) { const note = clamp(Math.round(m), 0, 127); sink(t, 0x90 | (ch[layer] - 1), note, v); held[layer].push({ note, ch: ch[layer] }); }
+  };
+  const once = (layer, m, t, len, v) => {
+    if (!ch[layer]) return;
+    const note = clamp(Math.round(m), 0, 127), c = ch[layer] - 1;
+    sink(t, 0x90 | c, note, v); sink(t + len, 0x80 | c, note, 0);
+  };
+  const offs = [
+    engine.on('drone', (e) => hold('drone', e.notes, e.time, 70)),
+    engine.on('chord', (e) => hold('pad', e.bass != null ? [e.bass, ...e.notes] : e.notes, e.time, 64)),
+    engine.on('overtone', (e) => hold('overtones', [e.note], e.time, 72)),
+    engine.on('bell', (e) => once('bells', e.note, e.time, Math.max(0.4, 4 * step()), vel(e.level, 0.09))),
+    engine.on('pulse', (e) => once('pulse', e.note, e.time, step() * 0.9, 70)),
+    engine.on('loop', (e) => once('loops', e.note, e.time, 4, 72)),
+    engine.on('swell', (e) => once('swell', e.note, e.time, 3.2, 60)),
+    engine.on('stop', (e) => { for (const k of Object.keys(held)) hold(k, [], e.time + 2, 0); }),
+  ];
+  return () => offs.forEach((off) => off());
+}
+
+/**
+ * Play the notes on a Web MIDI output (a MIDIOutput from navigator.requestMIDIAccess(), or anything
+ * with send(bytes, timestamp)) as the engine plays them, sent ahead with timestamps so they land in
+ * time with the audio. options.channels changes the channel per layer (0 leaves a layer out);
+ * options.latency (seconds) nudges them all. Returns a function that stops and sends notes off.
+ */
+export function midiOut(engine, output, options = {}) {
+  if (!output || typeof output.send !== 'function') throw new TypeError('Hush Engine: midiOut() needs a MIDI output with send().');
+  const ctx = engine.context;
+  const sounding = new Set();
+  const when = (t) => {
+    const perf = globalThis.performance?.now?.() ?? 0;
+    const o = ctx && typeof ctx.getOutputTimestamp === 'function' ? ctx.getOutputTimestamp() : null;
+    const base = o && o.performanceTime ? o.performanceTime + (t - o.contextTime) * 1000 : perf + (t - (ctx ? ctx.currentTime : 0)) * 1000;
+    return Math.max(perf, base + (options.latency || 0) * 1000);
+  };
+  const stop = midiNotes(engine, (t, status, note, v) => {
+    const key = ((status & 0x0f) << 8) | note;
+    if ((status & 0xf0) === 0x90) sounding.add(key); else sounding.delete(key);
+    output.send([status, note, v], when(t));
+  }, options);
+  return () => {
+    stop();
+    for (const key of sounding) output.send([0x80 | (key >> 8), key & 0xff, 0]);
+    sounding.clear();
+  };
+}
+
+/**
+ * Record the notes an engine plays as a Standard MIDI File (type 1: a tempo track and a track per
+ * layer). const rec = recordMidi(engine); … rec.stop(); rec.toFile() → ArrayBuffer. Note times are
+ * exact in seconds; the tempo map follows the engine's tempo, so bars line up as closely as they can.
+ */
+export function recordMidi(engine, options = {}) {
+  const events = [], tempos = [[0, engine.state.tempo || 50]];
+  let t0 = null;
+  const offT = engine.on('tempo', (e) => tempos.push([e.time, e.tempo]));
+  const stopNotes = midiNotes(engine, (t, status, note, v) => { if (t0 == null) t0 = engine.context ? Math.min(t, engine.context.currentTime) : t; events.push([t, status, note, v]); }, options);
+  const rec = {
+    stop() { offT(); stopNotes(); return rec; },
+    get notes() { return events.filter((e) => (e[1] & 0xf0) === 0x90).length; },
+    toFile() { return smf(events, tempos, t0 ?? 0, options); },
+  };
+  return rec;
+}
+
+/** render() with the notes recorded: resolves with { buffer, midi } (midi an ArrayBuffer, a .mid file). */
+export async function renderMidi(opts = {}) {
+  const { channels, setup, ...rest } = opts;
+  let rec = null;
+  const buffer = await render({ ...rest, setup: (e) => { rec = recordMidi(e, { channels }); if (setup) setup(e); } });
+  rec.stop();
+  return { buffer, midi: rec.toFile() };
+}
+
+function smf(events, tempos, t0, options) {
+  const PPQ = 480, names = Object.fromEntries(Object.entries({ ...MIDI_CHANNELS, ...(options.channels || {}) }).map(([k, c]) => [c, k]));
+  // the tempo map, in seconds from the start: [time, quarter notes a minute]
+  const map = tempos.map(([t, bpm]) => [Math.max(0, t - t0), bpm]).sort((a, b) => a[0] - b[0]);
+  const ticks = (sec) => {
+    let tk = 0, at = 0, bpm = map[0][1];
+    for (const [t, b] of map) { if (t >= sec) break; tk += (t - at) * bpm / 60 * PPQ; at = t; bpm = b; }
+    return Math.round(tk + (sec - at) * bpm / 60 * PPQ);
+  };
+  const vlq = (n) => { const b = [n & 0x7f]; while ((n >>= 7)) b.unshift((n & 0x7f) | 0x80); return b; };
+  const track = (evs) => { // evs: [tick, bytes], sorted
+    const out = []; let last = 0;
+    for (const [tk, bytes] of evs) { out.push(...vlq(Math.max(0, tk - last)), ...bytes); last = Math.max(last, tk); }
+    out.push(0, 0xff, 0x2f, 0);
+    return [0x4d, 0x54, 0x72, 0x6b, (out.length >>> 24) & 255, (out.length >>> 16) & 255, (out.length >>> 8) & 255, out.length & 255, ...out];
+  };
+  const text = (type, str) => { const b = [...new TextEncoder().encode(str)]; return [0xff, type, ...vlq(b.length), ...b]; };
+  const tempoTrack = [[0, text(0x03, 'Hush Engine')], ...map.map(([t, bpm]) => { const us = Math.round(60e6 / bpm); return [ticks(t), [0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255]]; })];
+  const byCh = {};
+  // offs before ons at the same tick, so a repeated note isn't cut off at its start
+  const sorted = events.map((e, i) => [ticks(Math.max(0, e[0] - t0)), e, i]).sort((a, b) => a[0] - b[0] || ((a[1][1] & 0xf0) === 0x90) - ((b[1][1] & 0xf0) === 0x90) || a[2] - b[2]);
+  for (const [tk, [, status, note, v]] of sorted) {
+    const c = (status & 0x0f) + 1;
+    (byCh[c] ||= [[0, text(0x03, names[c] || `channel ${c}`)]]).push([tk, [status, note, v]]);
+  }
+  const tracks = [tempoTrack, ...Object.keys(byCh).sort((a, b) => a - b).map((c) => byCh[c])];
+  const head = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, (PPQ >> 8) & 255, PPQ & 255];
+  return new Uint8Array([...head, ...tracks.flatMap(track)]).buffer;
+}
+
+export default { create, simple, render, renderWav, renderStems, renderStemsWav, renderMidi, recordMidi, midiOut, MIDI_CHANNELS, toWav, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, METERS, FORM_KINDS, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
