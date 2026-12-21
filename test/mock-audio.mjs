@@ -1,10 +1,10 @@
 // A stand-in for the Web Audio API, just enough to run the engine headless in Node.
 // Time only moves when the test moves it, so runs are exactly repeatable.
 
-function param(value = 0) {
+function param(value = 0, keep = true) {
   const p = { value, events: [] };
   for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'cancelScheduledValues', 'setValueCurveAtTime']) {
-    p[m] = (...args) => { p.events.push([m, ...args]); if (m === 'setValueAtTime' || m === 'setTargetAtTime') p.value = args[0]; return p; };
+    p[m] = (...args) => { if (keep) p.events.push([m, ...args]); if (m === 'setValueAtTime' || m === 'setTargetAtTime') p.value = args[0]; return p; };
   }
   return p;
 }
@@ -12,7 +12,7 @@ function param(value = 0) {
 function node(ctx, kind) {
   const n = {
     kind, connections: [],
-    connect(dest) { n.connections.push(dest); ctx.stats.connects++; return dest; },
+    connect(dest) { if (ctx.keep) n.connections.push(dest); ctx.stats.connects++; return dest; },
     disconnect() { n.connections = []; },
     start() { ctx.stats.started++; }, stop() { ctx.stats.stopped++; },
   };
@@ -21,17 +21,19 @@ function node(ctx, kind) {
     // tests set ctx.signalLevel (0–1) to fake what's flowing through the node
     n.getFloatTimeDomainData = (buf) => { for (let i = 0; i < buf.length; i++) buf[i] = (ctx.signalLevel || 0) * (i % 2 ? 1 : -1); };
   }
-  for (const k of ['gain', 'frequency', 'detune', 'Q', 'pan', 'delayTime', 'threshold', 'ratio', 'attack', 'release', 'knee', 'playbackRate']) n[k] = param(k === 'gain' ? 1 : 0);
+  for (const k of ['gain', 'frequency', 'detune', 'Q', 'pan', 'delayTime', 'threshold', 'ratio', 'attack', 'release', 'knee', 'playbackRate']) n[k] = param(k === 'gain' ? 1 : 0, ctx.keep !== false);
   return n;
 }
 
 export class MockAudioContext {
-  constructor({ sampleRate = 4000 } = {}) {
-    this.sampleRate = sampleRate; this.currentTime = 0; this.state = 'running';
+  // keep: false forgets nodes, connections and automation once made, so very long runs don't hold every note in memory
+  // (a real context lets a finished note go even while a shared LFO still feeds it)
+  constructor({ sampleRate = 4000, keep = true } = {}) {
+    this.sampleRate = sampleRate; this.keep = keep; this.currentTime = 0; this.state = 'running';
     this.stats = { connects: 0, started: 0, stopped: 0, created: {} };
     this.destination = node(this, 'destination');
     this.nodes = [];
-    const make = (kind) => () => { this.stats.created[kind] = (this.stats.created[kind] || 0) + 1; const n = node(this, kind); this.nodes.push(n); return n; };
+    const make = (kind) => () => { this.stats.created[kind] = (this.stats.created[kind] || 0) + 1; const n = node(this, kind); if (keep) this.nodes.push(n); return n; };
     for (const k of ['Gain', 'BiquadFilter', 'DynamicsCompressor', 'Convolver', 'Delay', 'ChannelMerger', 'ChannelSplitter', 'Oscillator', 'BufferSource', 'StereoPanner', 'Analyser']) this[`create${k}`] = make(k);
   }
   createBuffer(channels, length) {
