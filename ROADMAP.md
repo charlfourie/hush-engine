@@ -1,6 +1,6 @@
 # Roadmap
 
-Hush Engine's aim is to be the generative music engine people reach for when a game or app needs music that lives with the world: always changing, never looping, and always musically right, and as good as or better than anything paid. The principles stay the same as it grows: **free forever, calm by default, every change made the way a musician would make it, never wearing thin, deterministic, and small.**
+Hush Engine's aim is to be the generative music engine people reach for when a game or app needs music that lives with the world: always changing, never looping, and always musically right, and as good as or better than any paid tool. It is an instrument for musicians, producers and composers, never a replacement for them. The principles stay the same as it grows: **free forever, calm by default, every change made the way a musician would make it, never wearing thin, deterministic, and small.**
 
 **Free forever** means everything on this roadmap ships free and open source: no paid tier, no pro version, no paid packs.
 
