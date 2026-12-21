@@ -33,7 +33,6 @@ Hush Engine's aim is to be the generative music engine people reach for when a g
 - [x] iOS: plays with the ringer switch on silent, wakes up after interruptions
 - [x] Every style checked in Chromium, Firefox and WebKit; a simulated 12-hour run; 30-minute real renders
 - [x] GitHub Actions on every push: unit tests on Node 18, 20 and 22, and the three browser engines
-- [ ] Checked on real iPhones and Android phones (WebKit and Firefox engines are tested; the hardware isn't yet)
 
 Why not an AudioWorklet? Web Audio's own nodes already render on the audio thread, so a busy game frame can't stutter what's already scheduled. What a busy page *can* do is delay the scheduling, which the worker clock, the 1.2 s lookahead and stall recovery now cover. A worklet would only be needed for custom DSP, which may come with plug-in instruments.
 
@@ -66,7 +65,6 @@ From ambient production practice: movement over minutes, not seconds, a clean lo
 
 ## 0.7: more expression
 
-- [ ] **More styles, and styles as plug-ins.** Layers and instruments become modules with a small interface, so people can add their own (a plucked string, granular textures from samples).
 - [x] **More harmonic colour.** Suspended chords that resolve, added sixths and ninths, a pedal that can move to the fifth: colour harmony, with progression banks from film and anime scores, borrowed chords as the mood rises, and open voicings with a smooth bass.
 - [x] **Themes, after Hisaishi's image albums.** Short themes for each style that the engine quotes, fragments, varies and recombines, and a mood that follows slow arcs (calm, building, release) instead of reacting at once.
 - [x] **Time signatures.** 3/4 and 5/4 alongside 4/4: `meter` on places, moods and `create()`, changing at the next phrase.
@@ -74,20 +72,13 @@ From ambient production practice: movement over minutes, not seconds, a clean lo
 ## 0.8: tools
 
 - [x] **WAV export.** `render()`, `renderWav()` and `toWav()`, and buttons in the playground, for trailers and for engines that can't run Web Audio.
-- [ ] **Stems.** The same render, one WAV per layer.
-- [ ] **Hush Studio.** The playground grows into a free tool for designing places and styles by ear and exporting them as JSON.
-- [ ] **More recorded instruments**: strings and voices, as permissively licensed recordings become available.
-- [ ] **Field recordings**: public-domain rain, water, wind and room tone, blended under the synths, one per place.
-- [ ] **A layer budget**: no more than about five layers sounding at once; the quietest step back.
-- [ ] **MIDI out.** Send the notes to a DAW or hardware synth.
 
-## 0.9: for listening (now)
+## 0.9: for listening
 
 - [x] **Gentle mode.** `gentle` caps and evens out the melody, softens high notes and quiets cues, without changing a note.
 - [x] **Long glides.** `setMood(fields, { over })` over minutes or hours on the audio clock, and `setVolume(v, { over })` fades.
-- [ ] **Battery saver.** A lighter engine while the screen is off: one reverb, fewer voices.
 
-## 1.0: depth, not dials (now)
+## 1.0: depth, not dials
 
 Deeper music with no new controls: it all comes from the seed and the music itself. `composer: 'classic'` keeps 0.9's notes.
 
@@ -102,14 +93,43 @@ Deeper music with no new controls: it all comes from the seed and the music itse
 - [x] **Humanised time** around an exact beat
 - [x] **Signals for Hush Studio**: the form, tension, cadence, chord and phrase are events and state, ready to be patched as cables carrying musical ideas
 
-## 1.1: the Hush model (now)
+## 1.1: the Hush model
+
 A written ruleset that turns the lessons into Hush's own model. Four of its rules are new in 1.1.
 - [x] **Walls that reflect** instead of clamping, after Xenakis
 - [x] **Proportion**: sections in 3:2 and 2:3, after Stockhausen and Eigenfeldt
 - [x] **Measured orderliness**: phrase-shape entropy, steered by section role
 - [x] **Events that leave a trace**: striking cells recalled more, stirred forms make the next stormier
-- [ ] **Moments** (1.2): a second kind of form, static moments with tendency masks, no cadences
-- [ ] **Harmonic voices** (1.3): a line carried in the loud upper harmonic of a drone
+
+## 1.2: moments (now)
+
+- [ ] **Moments**: a second kind of form, for sleep, focus and long listening. Still states with tendency masks, in 3:2 proportions, no cadences, starting mid-stream
+- [ ] **A layer budget**: no more than about five layers sounding at once; the quietest step back
+
+## 1.3: styles as plug-ins
+
+- [ ] **Plug-ins.** Layers and instruments become modules with a small, documented interface, so anyone can add their own (a plucked string, granular textures from samples)
+- [ ] **Hush Drone, the first plug-in**: modelled guitar strings, amps and tape echo that follow Hush's chords, in its own repo with its own page
+- [ ] **Harmonic voices**: a line carried in the loud upper harmonic of a drone
+
+## 1.4: tools for musicians
+
+- [ ] **Stems.** The same render, one WAV per layer.
+- [ ] **MIDI out.** Send the notes to a DAW or hardware synth.
+
+## 1.5: more sound
+
+- [ ] **More recorded instruments**: strings and voices, as permissively licensed recordings become available.
+- [ ] **Field recordings**: public-domain rain, water, wind and room tone, blended under the synths, one per place.
+- [ ] **Battery saver.** A lighter engine while the screen is off: one reverb, fewer voices.
+- [ ] **Checked on real iPhones and Android phones**, not only in browser engines.
+
+## The Hush family
+
+Separate apps with their own repos and identities. They use the engine's events, state and plug-ins; none of their code lives in it.
+
+- [ ] **Hush Studio.** A free visual rack where cables carry musical ideas (key, chord, phrase, tension, weather) between composer and sound modules. Patches export as JSON a game can load. Most useful once plug-ins exist.
+- [ ] **Hush Drone** as a mode in Ongoing, the phone app and the Hush box.
 
 ## Beyond
 
