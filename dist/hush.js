@@ -1,4 +1,4 @@
-/*! Hush Engine 1.0.0 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 1.1.0 · MIT · https://github.com/charlfourie/hush-engine */
 (function (global) {
 'use strict';
 /*
@@ -31,10 +31,12 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// an elastic wall, after Xenakis's GENDY: a step past lo or hi is reflected back inside, not cut off
+const wall = (v, a, b) => clamp(v > b ? 2 * b - v : v < a ? 2 * a - v : v, a, b);
 const pc = (m) => ((m % 12) + 12) % 12;
 function mulberry(a) {
   return function () {
@@ -580,6 +582,10 @@ const ROLES = {
   coda: { letter: 'A', tension: [0.2, 0.05], density: 0.45, lift: 0, len: 4, swing: 0.6, sec: 0.75, cadence: ['plagal', 'authentic'] },
 };
 // The shapes a whole form can take. A seed prefers one; later forms vary it (an intro only once).
+// the entropy of phrase shapes (bits, over the last 8 phrases) that calm and stormy sections aim for
+const ENTROPY = [2.1, 3];
+// striking moments per phrase in a form that make the next form stormier
+const STIR = 0.12;
 const FORMS = [
   ['intro', 'statement', 'statement', 'contrast', 'return', 'breakdown', 'swell', 'return', 'coda'],
   ['intro', 'statement', 'contrast', 'statement', 'swell', 'breakdown', 'return', 'coda'],
@@ -1122,7 +1128,10 @@ function create(opts = {}) {
     droneNext = t + 15 + R() * 20;
     const i = R() < 0.15 ? 0 : 1 + ((R() * 2) | 0);
     const cur = tmpl[i], cand = [];
-    for (let d = -5; d <= 5; d++) { const iv = cur + d; if (d && Math.abs(d) >= 2 && inScale(iv) && iv >= -12 && iv <= 21) cand.push(iv); }
+    // (never into the shape of the dominant pedal, the fifth with its own fifth above it, which would
+    // sound like a dominant under the tonic)
+    const pedalShape = (iv) => { const x = tmpl.slice(); x[i] = iv; return pc(x[0]) === 7 && pc(x[1]) === 2; };
+    for (let d = -5; d <= 5; d++) { const iv = cur + d; if (d && Math.abs(d) >= 2 && inScale(iv) && iv >= -12 && iv <= 21 && !pedalShape(iv)) cand.push(iv); }
     if (cand.length) { tmpl = tmpl.slice(); tmpl[i] = cand[(R() * cand.length) | 0]; retune(t, 10 + R() * 4); }
   }
   function revoice(t) {
@@ -1798,6 +1807,23 @@ function create(opts = {}) {
     }
     lastMel = d;
   }
+  // Orderliness, measured, after Xenakis's entropy: how unpredictable the shape of the next phrase
+  // is, as the entropy of the last 8 played phrases' shapes, in bits (0: one shape over and over; 3:
+  // all different). When the music is more disordered than its section wants, it plays its motifs
+  // whole and brings back fewer changed memories; when more orderly, more. Calm sections settle into
+  // a few shapes, storms wander.
+  const shapesWin = [];
+  let entropyNow = null;
+  function heardShape(degs) {
+    if (degs.length < 2) return;
+    shapesWin.push(degs.slice(1).map((x, i) => x - degs[i]).join(','));
+    if (shapesWin.length > 8) shapesWin.shift();
+    if (shapesWin.length < 8) return;
+    const c = {}; for (const x of shapesWin) c[x] = (c[x] || 0) + 1;
+    entropyNow = Object.values(c).reduce((h, v) => h - (v / 8) * Math.log2(v / 8), 0);
+  }
+  const disorder = () => (entropyNow == null ? 0 : entropyNow - entropyWant());
+  const entropyWant = () => ENTROPY[0] + (ENTROPY[1] - ENTROPY[0]) * clamp((formTension(formNow) - 0.1) / 0.6, 0, 1);
   function interval(rnd) {
     const sum = (a) => a.reduce((x, y) => x + y, 0), ps = sum(prior), ms = sum(markov);
     const w = prior.map((p, i) => 0.5 * p / ps + 0.5 * markov[i] / ms);
@@ -1825,7 +1851,7 @@ function create(opts = {}) {
     }
     at.sort((a, b) => a - b);
     const deg = [[0, 2, 4][(rnd() * 3) | 0]], peak = 1 + ((rnd() * (n - 1)) | 0);
-    let leap = 0, rep_ = false;
+    let leap = 0, rep_ = false, struck = false;
     for (let k = 1; k < n; k++) {
       let iv, dir = k <= peak ? 1 : -1;
       const turn = rnd(), raw = interval(rnd);
@@ -1836,19 +1862,20 @@ function create(opts = {}) {
         let size = Math.abs(raw) || 1;
         if (size >= 3 && !surprise(0.4, 0.9, rnd)) size = 2;
         iv = dir * size;
-        if (size >= 3) leap = dir;
+        if (size >= 3) { leap = dir; if (size >= 4) struck = true; }
       }
       rep_ = iv === 0;
-      deg.push(clamp(deg[k - 1] + iv, -3, 9));
+      deg.push(wall(deg[k - 1] + iv, -3, 9));
     }
-    return { at, deg };
+    return { at, deg, ...(struck ? { struck } : {}) };
   }
 
   // Memory: the cells the melody has played, so it can bring them back later, changed, and sound as
   // if it remembers itself.
   const memory = [];
   function remember(m, letter) {
-    memory.push({ at: m.at.slice(), deg: m.deg.slice(), letter, phrase: phraseNo });
+    // a cell with a striking leap in it is marked, and comes back more often: the event leaves a trace
+    memory.push({ at: m.at.slice(), deg: m.deg.slice(), letter, phrase: phraseNo, mark: m.struck ? 2.5 : 1 });
     if (memory.length > 24) memory.shift();
   }
   function recall(letter) {
@@ -1856,7 +1883,7 @@ function create(opts = {}) {
     // ones from another section a little more so
     const cands = memory.filter((x) => phraseNo - x.phrase >= 4);
     if (!cands.length) return null;
-    const w = cands.map((x) => Math.min(1, (phraseNo - x.phrase) / 24) * (x.letter === letter ? 0.7 : 1));
+    const w = cands.map((x) => Math.min(1, (phraseNo - x.phrase) / 24) * (x.letter === letter ? 0.7 : 1) * x.mark);
     let r = KR() * w.reduce((a, b) => a + b, 0), src = cands[0];
     for (let i = 0; i < cands.length; i++) if ((r -= w[i]) < 0) { src = cands[i]; break; }
     const ns = src.at.map((a, i) => [a, src.deg[i]]);
@@ -1873,31 +1900,49 @@ function create(opts = {}) {
       out = g.concat(g.map(([a, x]) => [a + gap, x + st])).filter(([a]) => a <= 15);
     }
     const seen = new Set();
-    out = out.filter(([a]) => !seen.has(a) && seen.add(a)).sort((a, b) => a[0] - b[0]).map(([a, x]) => [a, clamp(x, -4, 10)]);
+    out = out.filter(([a]) => !seen.has(a) && seen.add(a)).sort((a, b) => a[0] - b[0]).map(([a, x]) => [a, wall(x, -4, 10)]);
     if (out.length < 2) return null;
-    return { at: out.map((n) => n[0]), deg: out.map((n) => n[1]), how };
+    return { at: out.map((n) => n[0]), deg: out.map((n) => n[1]), how, ...(src.mark > 1 ? { struck: true } : {}) };
   }
 
   // Hierarchical form: phrases make sections, sections with roles (intro, statement, contrast,
   // swell, breakdown, return, coda) make a form, and each new form is the seed's favourite shape
   // again with variations. Computed from hashes, so any phrase's place in it can be looked up.
-  const forms = [];
+  const forms = [], stirs = {};
+  const stir = (f) => { stirs[f.form] = (stirs[f.form] || 0) + 1; };
   function formPlan(i) {
     const alt = i > 0 && hash(91, i) < 0.45 ? 1 + ((hash(92, i) * 3) | 0) : 0;
     let roles = FORMS[(persona.form + alt) % FORMS.length].slice();
     if (i > 0) roles = roles.filter((r) => r !== 'intro');
     if (i > 0 && hash(93, i) < 0.5 && roles.length > 4) { const j = 1 + ((hash(94, i) * (roles.length - 3)) | 0); [roles[j], roles[j + 1]] = [roles[j + 1], roles[j]]; }
-    return roles.map((role, j) => {
+    // a form that was stirred by striking events (deceptive cadences, phrases thrown up an octave)
+    // often enough (STIR a phrase) makes the next one stormier: an extra contrast after its first statement
+    const tilt = i > 0 && (stirs[i - 1] || 0) / (forms[i - 1].end - forms[i - 1].start) >= STIR ? 'storm' : null;
+    if (tilt) { const j = roles.indexOf('statement'); roles.splice(j >= 0 ? j + 1 : 1, 0, 'contrast'); }
+    // section lengths in simple proportions to the one before, 3:2 or 2:3 (now and then the same),
+    // whichever is nearest what the role wants, after Stockhausen's and Eigenfeldt's moment forms
+    let prev = null;
+    const out = roles.map((role, j) => {
       const R_ = ROLES[role], h = hash(95 + j, i);
-      const len = Math.max(2, R_.len + (['statement', 'contrast', 'swell'].includes(role) && h < 0.3 ? (h < 0.15 ? -2 : 2) : 0));
+      const want = Math.max(2, R_.len + (['statement', 'contrast', 'swell'].includes(role) && h < 0.3 ? (h < 0.15 ? -2 : 2) : 0));
+      let len = want;
+      if (prev != null) {
+        const opts = [Math.round(prev * 1.5), Math.round(prev / 1.5)].filter((x) => x >= 2 && x <= 12);
+        if (h > 0.75 || !opts.length) opts.push(prev);
+        // the nearest; when two are about as near, the seed's hash chooses
+        opts.sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
+        len = opts.length > 1 && Math.abs(opts[1] - want) - Math.abs(opts[0] - want) <= 1 && hash(97 + j, i) < 0.5 ? opts[1] : opts[0];
+      }
+      prev = len;
       return { role, letter: R_.letter, len };
     });
+    return Object.assign(out, { tilt });
   }
   function formAt(p) {
     p = Math.max(0, p);
     while (!forms.length || forms[forms.length - 1].end <= p) {
       const i = forms.length, start = i ? forms[i - 1].end : 0, sections = formPlan(i);
-      forms.push({ i, start, end: start + sections.reduce((a, s) => a + s.len, 0), sections });
+      forms.push({ i, start, end: start + sections.reduce((a, s) => a + s.len, 0), sections, tilt: sections.tilt });
     }
     let fm = forms[forms.length - 1];
     for (let i = forms.length - 1; i >= 0 && forms[i].start > p; i--) fm = forms[i - 1];
@@ -1930,6 +1975,7 @@ function create(opts = {}) {
     const pd = fine(3) ? 3 : fine(1) ? 1 : 0;
     if (slot === 'last') {
       if (cadence === 'deceptive' && !surprise(0.6, 0.85)) cadence = 'authentic';
+      if (cadence === 'deceptive') stir(f);
       return { authentic: 0, plagal: 0, half: fine(4) ? 4 : pd, deceptive: fine(5) ? 5 : pd }[cadence];
     }
     if (slot === 'penult') return { authentic: fine(4) ? 4 : pd, plagal: pd, half: fine(1) && KR() < 0.5 ? 1 : pd, deceptive: fine(4) ? 4 : pd }[cadence];
@@ -2090,11 +2136,11 @@ function create(opts = {}) {
       if (f.sec === 0) {
         // once each whole form has gone by, the motifs move on a little
         if (f.form > 0 && drift > 0) driftAll(t);
-        emit('form', { time: t, form: f.form, sections: forms[f.form].sections.map((s) => ({ role: s.role, section: s.letter, phrases: s.len })) });
+        emit('form', { time: t, form: f.form, sections: forms[f.form].sections.map((s) => ({ role: s.role, section: s.letter, phrases: s.len })), ...(forms[f.form].tilt ? { tilt: forms[f.form].tilt } : {}) });
       }
       // breath: as in classic, but never in a swell or a return, which carry the form
       const b = BR(), was = resting;
-      resting = T.breath > 0 && phraseNo > 0 && phraseNo - lastRest > 8 && b < T.breath && f.role !== 'swell' && f.role !== 'return';
+      resting = T.breath > 0 && phraseNo > 0 && phraseNo - lastRest > 8 && !was && b < T.breath && f.role !== 'swell' && f.role !== 'return';
       if (resting) lastRest = phraseNo;
       if (N && was !== resting) N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, 5);
       emit('section', { time: t, section: letter, phrase: phraseNo, rest: resting, role: f.role });
@@ -2114,7 +2160,8 @@ function create(opts = {}) {
     let m = null, how = null, recalled = false;
     if (th) { m = themeMotif(th, letter, answer, f.k, f.form); how = m.how; }
     else {
-      const want = { intro: 0.3, statement: 0.12, contrast: 0.35, swell: 0.4, breakdown: 0.45, return: 0.15, coda: 0.5 }[f.role] * (0.6 + 0.8 * persona.answer);
+      // (more disordered than the section wants: fewer changed memories; more orderly: more)
+      const want = { intro: 0.3, statement: 0.12, contrast: 0.35, swell: 0.4, breakdown: 0.45, return: 0.15, coda: 0.5 }[f.role] * (0.6 + 0.8 * persona.answer) * clamp(1 - 2 * disorder(), 0.2, 2);
       if (memory.length >= 3 && KR() < want) { m = recall(letter); if (m) { how = m.how; recalled = true; } }
       // (each section's first motif from a stream of its own, so it is the same whatever the mood)
       if (!m) m = (motifs[letter] ||= deepMotif(undefined, mulberry((seed ^ 0xd5e4) + letter.charCodeAt(0) * 7919)));
@@ -2123,7 +2170,7 @@ function create(opts = {}) {
     const seq = answer || stated ? 0 : [0, 1, -1, 2][(KR() * 4) | 0];
     let shift = Math.round(role.lift * (f.role === 'swell' ? 0.5 + f.x : 1)) + seq + Math.round(2 * intensity);
     const top = Math.max(...m.deg) + shift;
-    if (top + L <= 11 && surprise(1.2, 0.12 + 0.1 * persona.adventure)) shift += L; // a phrase an octave up
+    if (top + L <= 11 && surprise(1.2, 0.12 + 0.1 * persona.adventure)) { shift += L; stir(f); } // a phrase an octave up
     const crowdNow = crowd(t), over_ = clamp(crowdNow - 1, 0, 1);
     const heard = th ? (stated ? 2.2 : 1.3) : recalled ? 1.25 : 1;
     const pPlay = clamp(T.density * T.S.density * 1.0 * role.density * (1 + 1.4 * intensity) * heard * clamp(1.35 - 0.45 * crowdNow, 0.55, 1.3) * (0.8 + 0.4 * noise(3, phraseNo / 6)), 0.06, 0.97);
@@ -2132,10 +2179,10 @@ function create(opts = {}) {
     if (play) {
       m.at.forEach((at, k) => {
         const last = k === m.at.length - 1, fill = KR(), drop = KR();
-        if (!last && m.at[k + 1] - at >= 4 && fill < intensity * 0.8 + tensS * 0.25) {
+        if (!last && m.at[k + 1] - at >= 4 && fill < (intensity * 0.8 + tensS * 0.25) * clamp(1 - 2 * disorder(), 0.2, 1.8)) {
           plan.push({ at: at + 2, deg: m.deg[k] + shift + (m.deg[k + 1] > m.deg[k] ? 1 : -1), level: 0.022 + 0.01 * intensity });
         }
-        if (!last && k > 0 && drop < (0.2 * (1 - intensity) + 0.3 * over_) * (stated ? 0.3 : 1)) return;
+        if (!last && k > 0 && drop < (0.2 * (1 - intensity) + 0.3 * over_) * (stated ? 0.3 : 1) * clamp(1 - 2 * disorder(), 0.2, 1.8)) return;
         let d = m.deg[k] + shift;
         if (k === 0 && at === 0) d = avoidParallels(d);
         if (last) d = resolveNear(d, answer, plan.length ? plan[plan.length - 1].deg : lastMel);
@@ -2156,6 +2203,7 @@ function create(opts = {}) {
       else if (extra.length) plan = plan.concat(fitMeter(extra)).sort((a, b) => a.at - b.at);
     }
     if (resting) plan = [];
+    if (play && !resting) heardShape(plan.filter((p) => !p.voice).map((p) => p.deg));
     emit('phrase', {
       time: t, section: letter, phrase: phraseNo, answer, played: play && !resting, degrees: plan.filter((p) => !p.voice).map((p) => p.deg), role: f.role,
       ...(resting ? { rest: true } : {}), ...(th ? { theme: how } : {}), ...(recalled ? { recall: how } : {}),
@@ -2801,6 +2849,7 @@ function create(opts = {}) {
         composer: COMPOSER,
         form: DEEP ? { role: formNow.role, section: formNow.sec + 1, of: formNow.of, phrase: formNow.k + 1, phrases: formNow.len, number: formNow.form + 1, cadence } : null,
         tension: DEEP ? +tensS.toFixed(3) : null,
+        entropy: DEEP && entropyNow != null ? { now: +entropyNow.toFixed(2), want: +entropyWant().toFixed(2) } : null,
         persona: DEEP ? { swing: persona.swing, rubato: persona.rubato, adventure: persona.adventure, answer: persona.answer, space: persona.space, form: FORMS[persona.form].join(' ') } : null,
       };
     },

@@ -102,6 +102,15 @@ Deeper music with no new controls: it all comes from the seed and the music itse
 - [x] **Humanised time** around an exact beat
 - [x] **Signals for Hush Studio**: the form, tension, cadence, chord and phrase are events and state, ready to be patched as cables carrying musical ideas
 
+## 1.1: the Hush model (now)
+A written ruleset that turns the lessons into Hush's own model. Four of its rules are new in 1.1.
+- [x] **Walls that reflect** instead of clamping, after Xenakis
+- [x] **Proportion**: sections in 3:2 and 2:3, after Stockhausen and Eigenfeldt
+- [x] **Measured orderliness**: phrase-shape entropy, steered by section role
+- [x] **Events that leave a trace**: striking cells recalled more, stirred forms make the next stormier
+- [ ] **Moments** (1.2): a second kind of form, static moments with tendency masks, no cadences
+- [ ] **Harmonic voices** (1.3): a line carried in the loud upper harmonic of a drone
+
 ## Beyond
 
 - [ ] **Ports.** The composer is pure logic, so it can be shared: Unity (C#) and Godot first, driving their own audio.

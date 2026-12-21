@@ -310,6 +310,15 @@ From 1.0 the composer goes deeper, with no new controls: everything comes from t
 - **Space and density.** The composer counts the notes of the last ten seconds: a crowded mix leaves more notes out, plays fewer phrases and holds back its answering voices; a quiet one gets a note before the silence runs on past the seed's taste. Each melody note leans away from where the last few sat in the stereo field.
 - **Humanised time.** The beat stays exact, so cues, transitions and anything a game syncs to land on it; the melody floats around it, leaning ahead in a swell, settling back in a breakdown, broadening into the end of a section, swinging its offbeats by the seed's amount (less in 3/4 and 5/4).
 
+### The Hush model (1.1)
+
+From 1.1 the deep composer follows a written ruleset, the Hush model, which turns lessons from Eno, Reich, Xenakis, Stockhausen and recent research into rules (the [lessons](https://hush.charl.space/learn.html) teach them one at a time). 1.1 adds four of them:
+
+- **Walls that reflect.** A melody step past the bottom or top of its range is reflected back inside, as in Xenakis's GENDY, instead of sticking at the edge.
+- **Proportion.** Each section is 3:2, 2:3 or the same length as the one before, whichever is nearest what its role wants, after Stockhausen's and Eigenfeldt's moment forms.
+- **Measured orderliness.** `state.entropy` is how unpredictable the last 8 phrase shapes were, in bits (0 is one shape over and over, 3 all different), and what the section wants. Calm sections want more order and storms less, and the music steers towards it by playing motifs whole or breaking them up, and by bringing back more or fewer changed memories.
+- **Events that leave a trace.** A cell with a striking leap in it is marked and comes back more often. A form with many striking moments (deceptive cadences, phrases thrown up an octave) makes the next form stormier, with an extra contrast; its `form` event says `tilt: 'storm'`.
+
 None of it depends on quality, samples or the voice budget, so a seed plays the same notes on every device, live or rendered. Over 30 minutes of three places and six seeds, against classic: twice as many different phrase shapes (52% of phrases against 29%), a shorter longest repeat (9 notes against 13), 18 different chords (counting sevenths, ninths and inversions) against 5 chord degrees, a bass that moves 30% less between chords, and about 18% more notes, counting the answering voices.
 
 ## The music theory inside
@@ -411,7 +420,7 @@ None of it depends on quality, samples or the voice budget, so a seed plays the 
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, transition, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding, composer, form, tension, persona }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, transition, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding, composer, form, tension, entropy, persona }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |

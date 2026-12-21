@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 · 21 December 2026
+
+The Hush model: the deep composer now follows a written ruleset drawn from the lessons, and four of its rules are new. Every seed sounds a little different from 1.0 (as agreed: one composer, with the version tag pinning the notes); `composer: 'classic'` still plays exactly the notes 0.9 played.
+
+- **Walls that reflect** (after Xenakis's GENDY): a motif step past its range is reflected back inside instead of clamped to the edge.
+- **Section lengths in proportion** (after Stockhausen and Eigenfeldt): each section is 3:2, 2:3 or the same length as the one before, nearest what its role wants. Forms still run about seven minutes.
+- **Measured orderliness** (after Xenakis's entropy): `state.entropy` gives the entropy of the last 8 phrase shapes and what the section wants (2.1 bits for the calmest, 3 for the stormiest). Fewer notes are dropped and fewer memories recalled when the music is more disordered than wanted, more when it is more orderly.
+- **Events that leave a trace** (after Di Scipio's critique of memoryless processes): cells with a leap of a fifth or more are marked and recalled 2.5 times as often; a form with at least 0.12 striking moments a phrase (deceptive cadences, octave lifts) makes the next one stormier with an extra contrast, reported as `tilt: 'storm'` on the `form` event. About one form in five is tilted.
+- Breath never rests two sections running, now that sections can be longer than eight phrases.
+- A wandering drone voice never forms the dominant pedal's shape under the tonic.
+- Measured over 2 hours of five places and three seeds at the default drift, against 1.0: the share of the last hour's phrase shapes already heard in the first half hour is about the same (5–17%, against 7–18%); the gap in orderliness between calm sections (statements, codas) and storms (contrasts, swells) grows from 0.15 to 0.24 bits; the most common shape takes 7–14% of phrases (6–9%), since calm sections now hold on to their motifs.
+- Types for `state.entropy` and the form event's `tilt`.
+
 ## 1.0.0 · 21 December 2026
 
 A deeper composer, with no new controls. Every seed now sounds different from 0.9; `composer: 'classic'` plays exactly the notes 0.9 played.
