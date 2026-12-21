@@ -344,7 +344,7 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
       <div class="readout" id="mem-read"></div>
     </div>
     <p class="try"><strong>Try:</strong> watch for the green rows. Each one is a cell from earlier coming back changed, and its shape on the right shows how: a retrograde is the mirror of something you heard a minute ago. Then meet another composer and compare their traits.</p>
-    <p>It's still not the self-organising system Di Scipio wanted. The rules don't rewrite themselves. Since 1.1 a moment can leave a trace, though: a big leap makes its motif more likely to return, and a form full of surprises tilts the next one toward storm. But the music now has a past, and what it plays depends on it.</p>
+    <p>It's still not the self-organising system Di Scipio wanted. The rules don't rewrite themselves. Since 1.1 a moment can leave a trace, though: a big leap makes its motif more likely to return, and a form full of surprises tilts the next one toward storm. The music now has a past, and what it plays depends on it.</p>
     <pre><code>create({ seed: 8 });                 // one seed, one composer
 hush.state.persona;                  // { swing, rubato, adventure, answer, space, form }
 hush.on('phrase', (p) =&gt; p.recall);  // 'transposed', 'augmented', 'fragment', 'retrograde' or 'inverted'
