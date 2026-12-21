@@ -5,9 +5,9 @@
 <link rel="canonical" href="https://hush.charl.space/learn.html">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Learn generative music · Hush Engine</title>
-<meta name="description" content="Eight short, playable lessons in how generative ambient music works: Eno's tape loops, rules instead of notes, modes, question and answer, key changes, music that follows a game, and keeping it fresh for hours.">
+<meta name="description" content="Twelve short, playable lessons in how generative ambient music works: Eno's tape loops, rules instead of notes, modes, question and answer, key changes, music that follows a game, keeping it fresh for hours, four lessons after Xenakis on random walks, Markov chains, order and disorder, and memory, and four from recent papers on moment form, melodies in harmonics, generative cinema and learning your taste.">
 <meta property="og:title" content="Learn generative music · Hush Engine">
-<meta property="og:description" content="Eight playable lessons, from Eno's tape loops to music that never wears thin.">
+<meta property="og:description" content="Sixteen playable lessons, from Eno's tape loops to Xenakis's Markov chains, moment form and teaching a composer your taste.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1216'/%3E%3Cpath d='M5 17 Q 9 9 13 17 T 21 17 T 27 15' fill='none' stroke='%23c9b8ff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root {
@@ -73,6 +73,21 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .progress { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .progress div { height: 100%; width: 0; background: var(--accent-2); }
 footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+.part { border-top: 1px solid var(--line); padding-top: 2.25rem; display: grid; gap: 0.25rem; }
+.part h2 { font-size: 1.625rem; }
+table.tpm { justify-self: start; width: auto; border-collapse: collapse; font: 0.875rem var(--mono); margin: 0 0 0.875rem; }
+table.tpm th, table.tpm td { border: 1px solid var(--line); padding: 0.25rem 0.75rem; text-align: center; }
+table.tpm th { color: var(--muted); font-weight: 400; }
+blockquote { margin: 0 0 0.875rem; padding-left: 0.875rem; border-left: 2px solid var(--warm); color: var(--fg); max-width: 42rem; }
+blockquote cite { display: block; color: var(--muted); font-size: 0.875rem; font-style: normal; margin-top: 0.25rem; }
+.tag { font: 0.75rem var(--mono); }
+.tag.new { color: var(--muted); }
+.tag.recall { color: var(--accent-2); }
+.tag.theme { color: var(--accent); }
+.traits { display: grid; gap: 0.375rem; }
+.traits .res { grid-template-columns: 10.5rem 1fr 3rem; }
+#mk-grid { max-width: 26rem; justify-self: center; }
+@media (max-width: 34rem) { .traits .res { grid-template-columns: 6.5rem 1fr 2.75rem; } }
 @media (prefers-reduced-motion: reduce) { .res .fill { transition: none; } }
 </style>
 </head>
@@ -81,7 +96,7 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
   <header>
     <a class="label" href="./">← hush engine</a>
     <h1>How generative music works</h1>
-    <p class="lede">Eight short lessons you can play with. Each one is a single idea, heard through the engine itself. <strong>Headphones help</strong>, and only one lesson plays at a time.</p>
+    <p class="lede">Sixteen short lessons you can play with. Each one is a single idea, heard through the engine itself. <strong>Headphones help</strong>, and only one lesson plays at a time.</p>
     <p class="lede">Generative music is music made by a system: <strong>the composer chooses the materials and the rules, and the system chooses the combinations</strong>. Brian Eno, who named it, asked for two things: that it keeps changing and never repeats exactly, and that it can last forever. A more useful test is whether <strong>nobody listening can hear it repeat</strong>, for however long they listen. These lessons are about meeting that test.</p>
   </header>
 
@@ -95,6 +110,14 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <li><a href="#game"><span>6</span>music that follows the game</a></li>
       <li><a href="#space"><span>7</span>silence and other clocks</a></li>
       <li><a href="#drift"><span>8</span>never wearing thin</a></li>
+      <li><a href="#walls"><span>9</span>random, within walls</a></li>
+      <li><a href="#markov"><span>10</span>what comes next</a></li>
+      <li><a href="#storm"><span>11</span>storm and calm</a></li>
+      <li><a href="#memory"><span>12</span>music that remembers</a></li>
+      <li><a href="#moments"><span>13</span>moments, not a story</a></li>
+      <li><a href="#harmonics"><span>14</span>two melodies in one note</a></li>
+      <li><a href="#cinema"><span>15</span>generated or generative</a></li>
+      <li><a href="#taste"><span>16</span>teach it your taste</a></li>
     </ol>
   </nav>
 
@@ -234,8 +257,188 @@ hush.duckFrom(dialogueBus);             // dip under any speech</code></pre>
 hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
   </section>
 
+  <section class="part" aria-labelledby="part2">
+    <span class="label">part two · after xenakis</span>
+    <h2 id="part2">Chance, with a shape</h2>
+    <p>Iannis Xenakis was an architect and composer who, from the late 1950s, wrote music with probability: clouds of tiny sounds whose density and spread were set by statistics rather than note by note. Agostino Di Scipio's essay on his electronic music follows him from <em>Concret PH</em> (1958), built from thousands of crackles of burning charcoal, to <em>GENDY3</em> (1991), where the computer draws every sound wave itself.</p>
+    <p>Four ideas from it matter for any music made by a system: <strong>how big a random step is</strong>, <strong>what may follow what</strong>, <strong>steering between order and disorder</strong>, and Di Scipio's criticism, that <strong>a system without memory can't really develop</strong>. Hush 1.0 tries to answer that last one.</p>
+  </section>
+
+  <!-- 9 -->
+  <section class="lesson" id="walls" aria-labelledby="l9">
+    <header><span class="label"><span>9</span> · after GENDY3</span><h2 id="l9">Random, within walls</h2></header>
+    <p>In <em>GENDY3</em> each new sound wave is the last one with every corner nudged by a random amount, so the sound wanders like a particle in water, a <strong>random walk</strong>. Two choices give it its character. The first is the <strong>shape of the chance</strong>: Xenakis could pick a uniform, normal, exponential or Cauchy distribution. They can have the same typical step and still sound nothing alike. A Cauchy walk mostly creeps, then every so often takes a huge jump.</p>
+    <p>The second is the <strong>walls</strong>. A walk left alone eventually wanders off, out of hearing or out of range, so Xenakis put "elastic barriers" around it: a step that would cross one is reflected back, like a ball off a cushion. Here the walk moves through the notes of D Dorian, eight notes at a time, played by Hush as cues while its own melody stays out of the way.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="walls" aria-pressed="false" aria-label="Play lesson 9"></button>
+        <div class="chips" id="dist-chips" role="group" aria-label="Shape of the chance"></div>
+      </div>
+      <label class="slider"><span class="head"><span class="label">room between the walls</span><span class="val" id="walls-val">8 notes</span></span><input type="range" id="walls-in" min="2" max="14" value="8"></label>
+      <canvas id="walls-cv" height="170" aria-label="The walk: time runs left to right, pitch bottom to top; dashed lines are the walls, and a ringed note bounced off one"></canvas>
+      <div class="readout" id="walls-read" aria-live="polite"></div>
+    </div>
+    <p class="try"><strong>Try:</strong> listen to <strong>normal</strong> for a minute, then switch to <strong>Cauchy</strong> and wait for the leaps. Then narrow the walls to three notes and hear the walk get trapped into a little ostinato.</p>
+    <p>Hush walks in a few places. Its <strong>weather</strong> is a slow random walk of brightness, reverb and stereo width, pulled gently back towards the middle. Its motifs walk between walls (nothing below a low note, nothing above G6). And the <strong>surprise budget</strong> is its answer to Cauchy: wide leaps do happen, but each one spends from a budget that refills slowly, so they never come in clusters.</p>
+  </section>
+
+  <!-- 10 -->
+  <section class="lesson" id="markov" aria-labelledby="l10">
+    <header><span class="label"><span>10</span> · after Analogique B</span><h2 id="l10">What comes next</h2></header>
+    <p>A random walk only knows where it is. For <em>Analogique B</em> (1959), made of thousands of 40-millisecond sine-wave grains, Xenakis used a <strong>Markov chain</strong>: a table of the chances that each state is followed by each other one. With two states, X and Y:</p>
+    <table class="tpm" aria-label="A transition table: X is followed by X 20% of the time and by Y 80%; Y is followed by X 80% and by Y 20%">
+      <tr><th></th><th>→ X</th><th>→ Y</th></tr>
+      <tr><th>X</th><td>0.2</td><td>0.8</td></tr>
+      <tr><th>Y</th><td>0.8</td><td>0.2</td></tr>
+    </table>
+    <p>That table mostly flips between X and Y. Wherever it starts, after about eight steps it settles into spending half its time in each, its <strong>stationary state</strong>. Change the numbers and the balance moves: Xenakis's other table settled at 73% and 27%. He also measured each table's <strong>entropy</strong>, how unpredictable the next step is, from 0 for a machine to the most for a fair die. That gave him a single number for how orderly a passage would sound.</p>
+    <p>Below, the table is for melody notes. Press play and Hush improvises in A Dorian while the page writes down which note follows which (the first twenty minutes are heard silently, in a blink, so the table starts full). Then switch to <strong>the table plays</strong>: Hush stops its melody, and the page improvises from what it learned.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="markov" aria-pressed="false" aria-label="Play lesson 10"></button>
+        <div class="chips" role="group" aria-label="Who plays">
+          <button class="chip" type="button" data-mk="listen" aria-pressed="true">Hush plays, the table learns</button>
+          <button class="chip" type="button" data-mk="table" aria-pressed="false">the table plays</button>
+        </div>
+      </div>
+      <label class="slider"><span class="head"><span class="label">order · as learned · disorder</span><span class="val" id="order-val">as learned</span></span><input type="range" id="order-in" min="0" max="100" value="50"></label>
+      <svg class="viz" id="mk-grid" viewBox="0 0 320 250" role="img" aria-label="The table: each row is a note, and the brightness of each square is the chance that the note in that column comes next"></svg>
+      <div class="readout" id="mk-read" aria-live="polite"></div>
+    </div>
+    <p class="try"><strong>Try:</strong> let the table play at <strong>as learned</strong>; it sounds like a cousin of Hush's melody. Drag to <strong>order</strong> and it falls into a loop within seconds. Drag to <strong>disorder</strong> and it turns into dice: in key, but saying nothing.</p>
+    <p>Hush 1.0 keeps a chain like this for its own melody steps. Each seed starts it with its own favourite intervals, then it learns from every step the melody plays, so new motifs grow out of the music's own habits. The seed's starting table is always mixed back in, so the chain can never collapse into one note going round.</p>
+  </section>
+
+  <!-- 11 -->
+  <section class="lesson" id="storm" aria-labelledby="l11">
+    <header><span class="label"><span>11</span> · perturbation and equilibrium</span><h2 id="l11">Storm and calm</h2></header>
+    <p>Chance on its own has no direction. Over a whole piece Xenakis steered it with what he called an <strong>exchange protocol</strong>: the eight sections of <em>Analogique B</em> alternate between <strong>perturbations</strong>, where the tables are set for rising entropy and the texture churns, and <strong>equilibrium</strong>, where they're set to settle. The small scale is random, and the large scale is planned.</p>
+    <p>Hush 1.0 does the same with its <strong>form</strong>. Each seed has a favourite sequence of section roles, varied each time round. Calm roles (intro, statement, breakdown, coda) keep the tension low, so chords stay near home, the melody is sparse and the sound is darker and roomier. A contrast or a swell lets it climb, so the harmony wanders, the melody gets busier, and the sound gets brighter and drier. Every section ends on a planned cadence, so the music arrives instead of just stopping.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="storm" aria-pressed="false" aria-label="Play lesson 11"></button>
+        <div class="chips"><button class="chip" type="button" id="storm-seed">another seed's form</button></div>
+        <span class="readout">seed <strong id="storm-seed-val">12</strong></span>
+      </div>
+      <canvas id="storm-cv" height="190" aria-label="One form: its sections along the top, coloured calm or stormy, and the tension through it as a line; a playhead shows where the music is"></canvas>
+      <div class="readout" id="storm-read" aria-live="polite"></div>
+    </div>
+    <p class="try"><strong>Try:</strong> the whole form is drawn before you press play (the engine plays it silently first). Press play and wait for a swell: as the line climbs, the music gets busier and brighter, and then it falls back to a cadence.</p>
+  </section>
+
+  <!-- 12 -->
+  <section class="lesson" id="memory" aria-labelledby="l12">
+    <header><span class="label"><span>12</span> · what Xenakis's machines lacked</span><h2 id="l12">Music that remembers</h2></header>
+    <p>Di Scipio ends with a criticism. Xenakis's processes are <strong>sensitive to where they start</strong>: change the settings and the piece behaves differently, but always in character. But they're <strong>memoryless</strong>. Nothing that happens changes what happens next, and a striking moment is forgotten at once. He quotes the philosopher Edgar Morin:</p>
+    <blockquote>"Even though a statistic process may have a direction, it is always moving towards the mean, and this is exactly what evolution is not."<cite>Edgar Morin, quoted by Agostino Di Scipio</cite></blockquote>
+    <p>That's why the pieces needed simple overall shapes, with the composer resetting the machine for each section. For music that lasts hours, it's the central problem: without memory, the second hour is statistically the same as the first.</p>
+    <p>Hush 1.0's deep composer tries both halves. <strong>Where it starts</strong> is the seed, which sets a personality: how much it swings and bends time, how adventurous its harmony is, how often it answers itself, how much silence it likes, and the shape of its forms. <strong>Memory</strong>: it remembers the cells it has played and brings them back changed, moved up or down, slowed, cut to a fragment, played backwards or turned upside down. And it <strong>listens to itself</strong>: its Markov chain learns from what it plays, a crowded mix makes it play less, and a surprise spent now makes the next one wait.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="memory" aria-pressed="false" aria-label="Play lesson 12"></button>
+        <div class="chips"><button class="chip" type="button" id="mem-seed">meet another composer</button></div>
+        <span class="readout">seed <strong id="mem-seed-val">8</strong></span>
+      </div>
+      <div class="traits" id="mem-traits"></div>
+      <div class="phrases" id="mem-list" aria-live="polite"></div>
+      <div class="readout" id="mem-read"></div>
+    </div>
+    <p class="try"><strong>Try:</strong> watch for the green rows. Each one is a cell from earlier coming back changed, and its shape on the right shows how: a retrograde is the mirror of something you heard a minute ago. Then meet another composer and compare their traits.</p>
+    <p>It's still not the self-organising system Di Scipio wanted. The rules don't rewrite themselves, and a single moment can't send the piece somewhere new. But the music now has a past, and what it plays depends on it.</p>
+    <pre><code>create({ seed: 8 });                 // one seed, one composer
+hush.state.persona;                  // { swing, rubato, adventure, answer, space, form }
+hush.on('phrase', (p) =&gt; p.recall);  // 'transposed', 'augmented', 'fragment', 'retrograde' or 'inverted'
+create({ composer: 'classic' });     // the 0.9 composer, note for note</code></pre>
+  </section>
+
+  <section class="part" aria-labelledby="part3">
+    <span class="label">part three · from recent papers</span>
+    <h2 id="part3">Form, timbre, time and taste</h2>
+    <p>Four more ideas, from newer writing on generative music: a way of shaping a long piece without telling a story, a melody hiding inside a single note, the difference between music that has been generated and music that is still generating, and how to teach a music system what you like.</p>
+  </section>
+
+  <!-- 13 -->
+  <section class="lesson" id="moments" aria-labelledby="l13">
+    <header><span class="label"><span>13</span> · after Stockhausen and Eigenfeldt</span><h2 id="l13">Moments, not a story</h2></header>
+    <p>Most music is a journey: it sets out, builds and comes home. Lesson 11 gave Hush that kind of form. Stockhausen proposed another, <strong>moment form</strong>, where each section is "something individual, independent and centred in itself". A moment doesn't develop or head anywhere. It holds one state, then the next moment is a different state. The piece seems to start in the middle of music already playing and to stop without a cadence, as if it carried on out of earshot.</p>
+    <p>Arne Eigenfeldt's <em>Moments</em> generates pieces like this, and notes that ambient music is often one long moment. His system sets each moment's length in a <strong>3:2 or 2:3 proportion</strong> to the one before, since proportion is about the only thing holding a moment form together. For each setting it gives a <strong>tendency mask</strong>: a value and a range, either fixed or sliding slowly across the moment. Below, the page does the same over Hush. Each moment changes timbre, brightness, density and space, never the harmony.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="moments" aria-pressed="false" aria-label="Play lesson 13"></button>
+        <div class="chips"><button class="chip" type="button" id="mom-new">plan another piece</button></div>
+      </div>
+      <canvas id="mom-cv" height="200" aria-label="The plan: each moment is a block, as wide as it lasts; the bands inside show where brightness and density are allowed to sit, and a playhead shows where the music is"></canvas>
+      <div class="readout" id="mom-read" aria-live="polite"></div>
+    </div>
+    <p class="try"><strong>Try:</strong> listen across one change of moment. Nothing leads up to it; the music just becomes something else, and the new moment doesn't explain the last one. This lesson uses Hush's classic composer, which has no form heading for a cadence.</p>
+    <p>One more idea from <em>Moments</em> is useful for Hush. Eigenfeldt's agents, called musebots, tell each other their <strong>intentions</strong> as well as their current state, so the others can plan around them. Hush already does some of this: its <code>form</code> event announces the whole form before it's played, so visuals or a game can prepare for the swell before it arrives.</p>
+  </section>
+
+  <!-- 14 -->
+  <section class="lesson" id="harmonics" aria-labelledby="l14">
+    <header><span class="label"><span>14</span> · after Deruty and Grachten</span><h2 id="l14">Two melodies in one note</h2></header>
+    <p>A note on most instruments isn't one frequency. It's a <strong>fundamental</strong> plus harmonics at two, three, four and more times its frequency, and normally we hear them all as one pitch with a colour. Researchers at Sony CSL Paris gave music producers an AI that writes bass lines, built as a synthesiser that chooses how loud each harmonic is. The producers found that it was writing <strong>two or three melodies inside one note</strong>. When some upper harmonics are loud enough, especially with a weak fundamental and only odd harmonics, the ear hears them as separate pitches, and if the loud harmonic changes, a melody appears above the bass.</p>
+    <p>Below is one low A, repeating, built from twelve harmonics (this lesson uses its own small synthesiser, not the engine). A <strong>spotlight</strong> walks between the upper harmonics, making one louder at a time.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="harmonics" aria-pressed="false" aria-label="Play lesson 14"></button>
+        <div class="chips" role="group" aria-label="The tone">
+          <button class="chip" type="button" data-hm="spot" aria-pressed="true">spotlight</button>
+          <button class="chip" type="button" data-hm="weak" aria-pressed="false">weak fundamental</button>
+          <button class="chip" type="button" data-hm="odd" aria-pressed="false">odd harmonics only</button>
+        </div>
+      </div>
+      <svg class="viz" id="hm-bars" viewBox="0 0 320 120" role="img" aria-label="The twelve harmonics of the note as bars; the tallest upper bar is the one you may hear as a second pitch"></svg>
+      <div class="readout" id="hm-read" aria-live="polite"></div>
+    </div>
+    <p class="try"><strong>Try:</strong> with the spotlight off, it's one buzzy note. Turn the spotlight on and listen above the bass: a slow tune appears, though every sound is still the same low A. Turn on <strong>weak fundamental</strong> and <strong>odd harmonics only</strong> and the upper line gets easier to hear.</p>
+    <p>It works because the harmonic series already contains a scale of sorts: harmonics 6, 7, 8, 9, 10 and 12 of A are E, a flat G, A, B, C♯ and E. The 7th is the odd one out, sitting between G and G♯, which is why the tune has a slightly bluesy note in it.</p>
+  </section>
+
+  <!-- 15 -->
+  <section class="lesson" id="cinema" aria-labelledby="l15">
+    <header><span class="label"><span>15</span> · generative cinema</span><h2 id="l15">Generated or generative</h2></header>
+    <p>An essay asking whether cinema could be generative starts from a philosopher's two kinds of time. A <strong>recording</strong> lives in fixed time, seen from outside: every event sits at its place, and replaying it gives the same thing. <strong>Live generative work</strong> lives in time as it's lived: events arrive from the future, happen once and pass. A piece made by a system and then recorded is <em>generated</em>. One that is still making itself as you watch is <em>generative</em>.</p>
+    <p>The essay's simplest example of generative cinema is the old bouncing DVD logo screensaver: a few rules (speed, size, change colour on each bounce), different on every screen, and never finished. It adds that it would be complete cinema with a tone on every bounce. Here it is, with Hush playing the tones: where it hits a wall chooses the note, and a perfect corner gets a cue of its own.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="cinema" aria-pressed="false" aria-label="Play lesson 15"></button>
+        <label class="slider"><span class="head"><span class="label">speed</span><span class="val" id="dvd-val">1×</span></span><input type="range" id="dvd-in" min="25" max="300" value="100"></label>
+      </div>
+      <canvas id="dvd-cv" height="220" aria-label="A word bouncing around a box; it changes colour on every bounce"></canvas>
+      <div class="readout" id="dvd-read" aria-live="polite"></div>
+    </div>
+    <p class="try"><strong>Try:</strong> speed it up and wait for a corner. It's rarer than it seems, which is why people watched for it.</p>
+    <p>Hush is both kinds. Played live, it's generative: what you hear next is being decided now, and a game can still change it. With <code>render()</code> or <code>renderWav()</code> it becomes generated: the same seed gives the same file, fixed, replayable, a recording.</p>
+    <pre><code>hush.start();                                       // generative: deciding as it plays
+const wav = await H.renderWav({ seed: 4, seconds: 600 });  // generated: ten fixed minutes</code></pre>
+  </section>
+
+  <!-- 16 -->
+  <section class="lesson" id="taste" aria-labelledby="l16">
+    <header><span class="label"><span>16</span> · preference, control and the black box</span><h2 id="l16">Teach it your taste</h2></header>
+    <p>Large AI music models learn from huge numbers of recordings, and three recent papers look at what that leaves out. Dorien Herremans and Abhinaba Roy point out that copying the statistics of the training music doesn't make music people like, and survey ways of teaching models from <strong>human preferences</strong>. MusicRL, for example, was tuned on about 300,000 cases of a listener choosing the better of two clips. A Barcelona team rates models for musicians by whether they can be <strong>adapted, used and controlled in musically meaningful ways</strong>, and finds that typing a prompt is a poor way to say anything about timing or structure. And a team in Amsterdam had to take MusicGen apart, layer by layer, just to find <strong>where</strong> it decides that a sound should be a guitar.</p>
+    <p>Hush is the opposite kind of system: small rules you can read, controls named in musical terms, and every decision reported as an event. But the preference idea works on it in miniature. Every seed is a composer with five traits. Listen to two, pick the one you like better, and repeat. The page fits a tiny preference model to your choices and then searches a thousand seeds for the composer you'd pick.</p>
+    <div class="lab">
+      <div class="bar">
+        <button class="play" type="button" data-lesson="taste" aria-pressed="false" aria-label="Play lesson 16"></button>
+        <div class="chips" role="group" aria-label="Listen to">
+          <button class="chip" type="button" data-tk="a" aria-pressed="true">listen to A</button>
+          <button class="chip" type="button" data-tk="b" aria-pressed="false">listen to B</button>
+        </div>
+        <div class="chips" role="group" aria-label="Choose">
+          <button class="chip" type="button" id="tk-pick-a">A is better</button>
+          <button class="chip" type="button" id="tk-pick-b">B is better</button>
+        </div>
+      </div>
+      <div class="traits" id="tk-traits"></div>
+      <div class="bar"><button class="chip" type="button" id="tk-find" disabled>find my composer</button><span class="readout" id="tk-read" aria-live="polite"></span></div>
+    </div>
+    <p class="try"><strong>Try:</strong> give each composer twenty seconds or so. After five or six choices, the bars show what you seem to like (to the right) and avoid (to the left), and <strong>find my composer</strong> plays the best match. Hush keeps nothing: the choices stay on this page.</p>
+  </section>
+
   <footer>
-    <span>The loops lesson follows Alex Bainter's <a href="https://medium.com/@alexbainter/introduction-to-generative-music-91e00e4dba11">Introduction to Generative Music</a>; for more, Tero Parviainen's <a href="https://teropa.info/loop/">How Generative Music Works</a>.</span>
+    <span>The loops lesson follows Alex Bainter's <a href="https://medium.com/@alexbainter/introduction-to-generative-music-91e00e4dba11">Introduction to Generative Music</a>; for more, Tero Parviainen's <a href="https://teropa.info/loop/">How Generative Music Works</a>. Lessons 9 to 12 follow Agostino Di Scipio, "Compositional Models in Xenakis's Electroacoustic Music", <em>Perspectives of New Music</em> 36(2), 1998. Lessons 13 to 16 follow Arne Eigenfeldt, "Exploring Moment-form in Generative Music" (2016); Emmanuel Deruty and Maarten Grachten, "Insights on Harmonic Tones from a Generative Music Experiment" (2024); "Generative Music as a Framework for Cinema"; Dorien Herremans and Abhinaba Roy, "Aligning Generative Music AI with Human Preferences" (2025); Ibáñez-Martínez, Batlle-Roca, Serra and Rocamora, "MusGU+" (AIMC 2026); and Vélez Vásquez, Pouw, Burgoyne and Zuidema, "Exploring the Inner Mechanisms of Large Generative Music Models" (ISMIR 2024).</span>
     <a href="./">Playground</a>
     <a href="https://github.com/charlfourie/hush-engine">Source on GitHub</a>
   </footer>
@@ -549,6 +752,500 @@ $('sim').addEventListener('click', async () => {
   requestAnimationFrame(() => document.querySelectorAll('#sim-out .fill').forEach((f) => { f.style.width = f.dataset.w + '%'; }));
   btn.disabled = false;
 });
+// ---------- shared: phrases the page writes, played by the engine as cues ----------
+// The engine's own melody is all but silent (classic composer, no density, every section resting),
+// and the page hands it eight notes at a time. Each note is reported when it sounds.
+const quiet = (root, mode, style) => ({ composer: 'classic', places: { p: { name: 'Page', root, mode, style, density: 0, breath: 1, tempo: 66, noise: 0.15 } }, mix: { wind: 0.5 } });
+const streams = {};
+function stream(id, next, onNote) {
+  clearTimeout(streams[id]);
+  const e = lessons[id].engine;
+  if (current !== id || !e || !e.playing) return;
+  let info = null;
+  const grab = (d) => { info = d; };
+  const off = e.on('cue', grab);
+  const degs = next();
+  e.cue(degs, { over: 'home', spacing: 2, at: 'beat', level: 1.2 });
+  off();
+  if (!info) return;
+  const gap = info.degrees.length > 1 ? (info.end - info.time) / (info.degrees.length - 1) : 1;
+  degs.forEach((d, k) => setTimeout(() => current === id && onNote(d, k, info.time + k * gap), Math.max(0, (info.time + k * gap - ctx.currentTime) * 1000)));
+  streams[id] = setTimeout(() => stream(id, next, onNote), Math.max(200, (info.end + gap - ctx.currentTime - 0.5) * 1000));
+}
+
+// ---------- 9. random walks within walls ----------
+const DISTS = { // every one has the same median step, 0.8 of a scale degree; only the tails differ
+  uniform: () => (Math.random() * 2 - 1) * 1.6,
+  normal: () => 1.2 * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()),
+  exponential: () => (Math.random() < 0.5 ? -1 : 1) * -1.15 * Math.log(1 - Math.random()),
+  Cauchy: () => 0.8 * Math.tan(Math.PI * (Math.random() - 0.5)),
+};
+let dist = 'normal', room = 8, walkX = 3, walk = [], bounces = 0, bigJump = 0, walked = 0;
+const wallsOf = () => [3 - room / 2, 3 + room / 2];
+function reflect(x) { // the elastic barrier: fold anything past a wall back inside, as often as needed
+  const [lo, hi] = wallsOf(), w = hi - lo;
+  if (x >= lo && x <= hi) return [x, false];
+  const y = (((x - lo) % (2 * w)) + 2 * w) % (2 * w);
+  return [lo + (y <= w ? y : 2 * w - y), true];
+}
+function walkPhrase() {
+  const out = [];
+  for (let k = 0; k < 8; k++) {
+    const was = Math.round(walkX), [x, hit] = reflect(walkX + DISTS[dist]());
+    walkX = x; const d = Math.round(x);
+    bigJump = Math.max(bigJump, Math.abs(d - was)); walked++; if (hit) bounces++;
+    out.push(d); walk.push({ d, hit, t: null });
+  }
+  return out;
+}
+lesson('walls', () => make({ seed: 9, ...quiet('D', 'dorian', 'glass') }), () => {
+  walk = []; bounces = 0; bigJump = 0; walked = 0;
+  stream('walls', walkPhrase, (d, k, t) => { const w = walk.find((x) => x.t == null); if (w) w.t = t; readWalls(); });
+});
+Object.keys(DISTS).forEach((id) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = id; b.dataset.dist = id;
+  b.setAttribute('aria-pressed', String(id === dist));
+  b.addEventListener('click', () => {
+    dist = id; bounces = 0; bigJump = 0; walked = 0;
+    document.querySelectorAll('[data-dist]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    if (current !== 'walls') start('walls'); readWalls();
+  });
+  $('dist-chips').appendChild(b);
+});
+$('walls-in').addEventListener('input', (ev) => { room = +ev.target.value; $('walls-val').textContent = room + ' notes'; walkX = reflect(walkX)[0]; bounces = 0; walked = 0; });
+function readWalls() {
+  $('walls-read').innerHTML = `<strong>${dist}</strong>` + (walked ? ` · biggest jump so far <strong>${bigJump}</strong> note${bigJump === 1 ? '' : 's'} · bounced off a wall <strong>${bounces}</strong> time${bounces === 1 ? '' : 's'} in ${walked} notes` : ' · press play');
+}
+readWalls();
+(function drawWalls() {
+  const cv = $('walls-cv'), g = cv.getContext('2d'), d = fit(cv), W = cv.width, Hh = cv.height;
+  g.clearRect(0, 0, W, Hh);
+  const lo = -5, hi = 11, y = (v) => Hh - 10 * d - ((v - lo) / (hi - lo)) * (Hh - 20 * d), now = ctx ? ctx.currentTime : 0, span = 40;
+  const [a, b] = wallsOf();
+  g.setLineDash([5 * d, 5 * d]); g.strokeStyle = '#f2c48d'; g.lineWidth = 1 * d;
+  for (const v of [a, b]) { g.beginPath(); g.moveTo(0, y(v)); g.lineTo(W, y(v)); g.stroke(); }
+  g.setLineDash([]);
+  walk = walk.filter((p) => p.t == null || p.t > now - span - 2);
+  let prev = null;
+  for (const p of walk) {
+    if (p.t == null || p.t > now) break;
+    const x = W - ((now - p.t) / span) * W, yy = y(p.d);
+    if (prev) { g.strokeStyle = 'rgba(201,184,255,0.35)'; g.lineWidth = 1.5 * d; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, yy); g.stroke(); }
+    g.fillStyle = '#c9b8ff'; g.beginPath(); g.arc(x, yy, 3.5 * d, 0, Math.PI * 2); g.fill();
+    if (p.hit) { g.strokeStyle = '#f2c48d'; g.lineWidth = 1.5 * d; g.beginPath(); g.arc(x, yy, 8 * d, 0, Math.PI * 2); g.stroke(); }
+    prev = [x, yy];
+  }
+  requestAnimationFrame(drawWalls);
+})();
+
+// ---------- 10. a Markov chain over the melody ----------
+const MK = { root: 'A', mode: 'dorian', style: 'harp', density: 0.8, tempo: 58 }, MK_SEED = 12;
+const mkScale = H.SCALES.dorian, mkL = mkScale.length, mkNames = mkScale.map((i) => NAMES[(9 + i) % 12]);
+const counts = Array.from({ length: mkL }, () => new Array(mkL).fill(0));
+let mkMode = 'listen', mkMoves = 0, mkLast = null, mkPrev = null, mkCur = 4, mkPrimed = false, order = 50;
+const pcOf = (d) => ((d % mkL) + mkL) % mkL;
+function learnPhrase(degs) { for (let i = 1; i < degs.length; i++) { counts[pcOf(degs[i - 1])][pcOf(degs[i])]++; mkMoves++; } }
+function prime() { // the first twenty minutes, heard silently, so the table starts full
+  if (mkPrimed) return; mkPrimed = true;
+  const c = new MockAudioContext();
+  const e = H.create({ seed: MK_SEED, context: c, autoUpdate: false, samples: false, worker: false, places: { p: { name: 'Markov', ...MK } } });
+  e.on('phrase', (d) => { if (d.played && d.degrees.length > 1) learnPhrase(d.degrees); });
+  e.start(); advance(c, e, 1200); e.dispose();
+}
+function rowP(i) { // the learned row, sharpened towards order or flattened towards disorder
+  const c = counts[i], tot = c.reduce((a, b) => a + b, 0);
+  let p = tot ? c.map((x) => x / tot) : c.map(() => 1 / mkL);
+  if (order < 50) {
+    const k = 50 / Math.max(order, 0.5), m = Math.max(...p);
+    p = p.map((x) => (x ? Math.pow(x / m, k) : 0)); const s = p.reduce((a, b) => a + b, 0); p = p.map((x) => x / s);
+  } else if (order > 50) { const w = (order - 50) / 50; p = p.map((x) => (1 - w) * x + w / mkL); }
+  return p;
+}
+function entropy() { // bits per note: each row's entropy, weighted by how often the chain is in that row
+  const P = counts.map((_, i) => rowP(i));
+  let pi = new Array(mkL).fill(1 / mkL);
+  for (let n = 0; n < 60; n++) { const q = new Array(mkL).fill(0); P.forEach((row, i) => row.forEach((p, j) => { q[j] += pi[i] * p; })); pi = q; }
+  return P.reduce((h, row, i) => h + pi[i] * row.reduce((a, p) => a - (p > 1e-9 ? p * Math.log2(p) : 0), 0), 0);
+}
+function tablePhrase() {
+  const out = [];
+  for (let k = 0; k < 8; k++) {
+    const p = rowP(pcOf(mkCur)); let r = Math.random(), j = 0;
+    while (j < mkL - 1 && (r -= p[j]) > 0) j++;
+    // the nearest octave of that note to the last one, kept to a singable range
+    let best = null; for (let o = -1; o <= 2; o++) { const d = j + o * mkL; if (d >= -3 && d <= 10 && (best == null || Math.abs(d - mkCur) < Math.abs(best - mkCur))) best = d; }
+    out.push(best); mkCur = best;
+  }
+  return out;
+}
+lesson('markov', () => {
+  if (mkMode === 'table') return make({ seed: MK_SEED, ...quiet(MK.root, MK.mode, MK.style) });
+  const e = make({ seed: MK_SEED, places: { p: { name: 'Markov', ...MK } } });
+  e.on('phrase', (d) => {
+    if (!d.played || d.degrees.length < 2) return;
+    d.degrees.forEach((x, k) => setTimeout(() => {
+      if (current !== 'markov') return;
+      if (k) { counts[pcOf(d.degrees[k - 1])][pcOf(x)]++; mkMoves++; mkLast = [pcOf(d.degrees[k - 1]), pcOf(x)]; paintMarkov(); }
+    }, Math.max(0, (d.time + k * 0.4 - ctx.currentTime) * 1000)));
+  });
+  return e;
+}, () => {
+  prime(); paintMarkov();
+  if (mkMode === 'table') stream('markov', tablePhrase, (d) => { mkLast = [mkPrev ?? pcOf(d), pcOf(d)]; mkPrev = pcOf(d); paintMarkov(); });
+});
+document.querySelectorAll('[data-mk]').forEach((b) => b.addEventListener('click', () => {
+  mkMode = b.dataset.mk; mkLast = null; mkPrev = null;
+  document.querySelectorAll('[data-mk]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  remake('markov'); if (current !== 'markov') start('markov');
+}));
+$('order-in').addEventListener('input', (ev) => {
+  order = +ev.target.value;
+  $('order-val').textContent = order < 8 ? 'order' : order > 92 ? 'disorder' : Math.abs(order - 50) < 6 ? 'as learned' : order < 50 ? 'more orderly' : 'less orderly';
+  paintMarkov();
+});
+function paintMarkov() {
+  const c0 = 52, r0 = 26, sz = 30;
+  let s = `<text x="${c0 + 3.5 * sz}" y="12" fill="var(--muted)" font-family="var(--mono)" font-size="10" text-anchor="middle">next note →</text>`;
+  mkNames.forEach((n, i) => {
+    s += `<text x="${c0 + i * sz + sz / 2}" y="${r0 - 4}" fill="var(--muted)" font-family="var(--mono)" font-size="10" text-anchor="middle">${n}</text>`;
+    s += `<text x="${c0 - 8}" y="${r0 + i * sz + sz / 2 + 3}" fill="var(--muted)" font-family="var(--mono)" font-size="10" text-anchor="end">${n}</text>`;
+    const p = rowP(i);
+    p.forEach((v, j) => {
+      const on = mkLast && mkLast[0] === i && mkLast[1] === j;
+      s += `<rect x="${c0 + j * sz + 1}" y="${r0 + i * sz + 1}" width="${sz - 2}" height="${sz - 2}" rx="3" fill="rgba(201,184,255,${(0.06 + 0.94 * Math.sqrt(v)).toFixed(3)})" stroke="${on ? 'var(--accent-2)' : 'none'}" stroke-width="2.5"/>`;
+      if (v >= 0.15) s += `<text x="${c0 + j * sz + sz / 2}" y="${r0 + i * sz + sz / 2 + 3}" fill="var(--bg)" font-family="var(--mono)" font-size="9" text-anchor="middle">${Math.round(v * 100)}</text>`;
+    });
+  });
+  $('mk-grid').innerHTML = s;
+  const h = entropy();
+  $('mk-read').innerHTML = (mkMoves ? `learned from <strong>${mkMoves}</strong> note-to-note moves · ` : 'press play · ') +
+    `entropy <strong>${h.toFixed(2)}</strong> bits a note (0 is a machine, ${Math.log2(mkL).toFixed(2)} is a die)` +
+    (current === 'markov' ? ` · <strong>${mkMode === 'table' ? 'the table is playing' : 'Hush is playing'}</strong>` : '');
+}
+paintMarkov();
+
+// ---------- 11. storm and calm: the form, and the tension through it ----------
+let stormSeed = 12, stormForms = [], stormOffset = null, stormRead = 0;
+const CALM = { intro: 1, statement: 1, breakdown: 1, coda: 1 };
+function planStorm() { // play three forms silently and keep each phrase's role and tension
+  const c = new MockAudioContext();
+  const e = H.create({ seed: stormSeed, context: c, autoUpdate: false, samples: false, worker: false, place: 'harbour' });
+  const forms = [];
+  e.on('form', (d) => forms.push({ start: d.time, sections: d.sections, ph: [] }));
+  e.on('phrase', (d) => { const f = forms[forms.length - 1]; if (f) f.ph.push({ t: d.time, role: d.role, v: e.state.tension, cad: e.state.form && e.state.form.cadence }); });
+  e.start(); advance(c, e, 1800); e.dispose();
+  forms.forEach((f, i) => { f.end = forms[i + 1] ? forms[i + 1].start : f.ph[f.ph.length - 1].t + 8; });
+  stormForms = forms.slice(0, -1).length ? forms.slice(0, -1) : forms;
+  $('storm-seed-val').textContent = stormSeed;
+}
+planStorm();
+lesson('storm', () => {
+  stormOffset = null;
+  const e = make({ seed: stormSeed, place: 'harbour' });
+  e.on('form', (d) => { if (stormOffset == null) stormOffset = d.time - stormForms[0].start; });
+  return e;
+});
+$('storm-seed').addEventListener('click', () => { stormSeed = 1 + Math.floor(Math.random() * 99999); planStorm(); remake('storm'); });
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+(function drawStorm() {
+  const cv = $('storm-cv'), g = cv.getContext('2d'), d = fit(cv), W = cv.width, Hh = cv.height;
+  g.clearRect(0, 0, W, Hh);
+  const e = lessons.storm.engine, playing = e && e.playing && current === 'storm' && stormOffset != null;
+  const now = playing ? ctx.currentTime - stormOffset : null;
+  const f = stormForms.find((x) => now != null && now >= x.start && now < x.end) || stormForms[0];
+  const x = (t) => 8 * d + ((t - f.start) / (f.end - f.start)) * (W - 16 * d), top = 8 * d, bandH = 30 * d, y0 = top + bandH + 16 * d, y1 = Hh - 18 * d;
+  // the sections, calm in teal, stormy in amber
+  let t = f.start; const perPh = (f.end - f.start) / f.sections.reduce((a, s) => a + s.phrases, 0);
+  g.font = `${10 * d}px ui-monospace, monospace`; g.textBaseline = 'middle';
+  for (const s of f.sections) {
+    const a = x(t), b = x(t + s.phrases * perPh);
+    g.fillStyle = CALM[s.role] ? 'rgba(143,211,199,0.22)' : s.role === 'return' ? 'rgba(201,184,255,0.25)' : 'rgba(242,196,141,0.32)';
+    g.fillRect(a + 1 * d, top, b - a - 2 * d, bandH);
+    g.fillStyle = '#e6e8ec'; g.textAlign = 'center';
+    const label = b - a > 64 * d ? s.role : b - a > 26 * d ? s.role.slice(0, 3) : '';
+    g.fillText(label, (a + b) / 2, top + bandH / 2);
+    t += s.phrases * perPh;
+  }
+  // tension, 0 to 1
+  g.strokeStyle = '#262c35'; g.lineWidth = 1 * d;
+  for (const v of [0, 0.5, 1]) { const yy = y1 - v * (y1 - y0); g.beginPath(); g.moveTo(8 * d, yy); g.lineTo(W - 8 * d, yy); g.stroke(); }
+  g.fillStyle = '#8d95a3'; g.textAlign = 'right'; g.fillText('tension ↑', W - 8 * d, y0 - 8 * d);
+  g.strokeStyle = '#c9b8ff'; g.lineWidth = 2 * d; g.beginPath();
+  f.ph.forEach((p, i) => { const xx = x(p.t), yy = y1 - p.v * (y1 - y0); i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); });
+  g.stroke();
+  g.fillStyle = '#8d95a3'; g.textAlign = 'right'; g.fillText(mmss(f.end - f.start), W - 8 * d, Hh - 7 * d); g.textAlign = 'left'; g.fillText(`form ${stormForms.indexOf(f) + 1}`, 8 * d, Hh - 7 * d);
+  if (playing) {
+    const xx = x(now); g.strokeStyle = '#8fd3c7'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(xx, top); g.lineTo(xx, y1); g.stroke();
+    if (performance.now() - stormRead > 500) {
+      stormRead = performance.now();
+      const s = e.state, fm = s.form;
+      $('storm-read').innerHTML = fm ? `<strong>${fm.role}</strong> · phrase ${fm.phrase} of ${fm.phrases} · tension <strong>${Math.round(100 * s.tension)}%</strong> · heading for a <strong>${fm.cadence}</strong> cadence · ${mmss(now - f.start)} into the form` : '';
+    }
+  } else if (performance.now() - stormRead > 500) {
+    stormRead = performance.now();
+    const sw = f.sections.filter((s) => !CALM[s.role] && s.role !== 'return').length;
+    $('storm-read').innerHTML = `this seed's form: <strong>${f.sections.map((s) => s.role).join(' · ')}</strong> · ${sw} stormy section${sw === 1 ? '' : 's'} in ${mmss(f.end - f.start)}`;
+  }
+  requestAnimationFrame(drawStorm);
+})();
+
+// ---------- 12. memory and personality ----------
+let memSeed = 8, mem = [], memRecalls = 0, memPhrases = 0;
+const TRAITS = [['swing', 0.2, 'how much it swings'], ['rubato', 1, 'how it bends time'], ['adventure', 1, 'adventurous harmony'], ['answer', 0.8, 'answers itself'], ['space', 1, 'likes silence']];
+lesson('memory', () => {
+  const e = make({ seed: memSeed, place: 'river' });
+  e.on('phrase', (d) => {
+    if (!d.played || d.degrees.length < 2) return;
+    setTimeout(() => {
+      memPhrases++; if (d.recall) memRecalls++;
+      mem.unshift({ degrees: d.degrees, recall: d.recall, theme: d.theme, role: d.role }); mem.length = Math.min(mem.length, 7);
+      paintMem();
+    }, Math.max(0, (d.time - ctx.currentTime) * 1000));
+  });
+  paintTraits(e);
+  return e;
+});
+function paintTraits(e) {
+  const p = e.state.persona;
+  $('mem-traits').innerHTML = TRAITS.map(([k, max, label]) => `<div class="res"><span>${label}</span><span class="track"><span class="fill" style="width:${Math.min(100, 100 * p[k] / max).toFixed(0)}%"></span></span><span>${p[k] ? Math.round(100 * p[k] / max) : 0}%</span></div>`).join('') +
+    `<span class="readout">favourite form: <strong>${p.form.split(' ').join(' · ')}</strong></span>`;
+}
+{ const e = H.create({ seed: memSeed, context: new MockAudioContext(), autoUpdate: false, samples: false, worker: false, place: 'river' }); paintTraits(e); e.dispose(); }
+$('mem-seed').addEventListener('click', () => {
+  memSeed = 1 + Math.floor(Math.random() * 99999); $('mem-seed-val').textContent = memSeed;
+  mem = []; memRecalls = 0; memPhrases = 0; paintMem();
+  remake('memory'); if (current !== 'memory') start('memory');
+  paintTraits(lessons.memory.engine);
+});
+const HOW = { transposed: 'moved up or down', augmented: 'slowed down', fragment: 'a fragment', retrograde: 'backwards', inverted: 'upside down' };
+function paintMem() {
+  $('mem-list').innerHTML = mem.map((p) => {
+    const n = p.degrees.length, lo = Math.min(...p.degrees), hi = Math.max(...p.degrees, lo + 4);
+    const col = p.recall ? 'var(--accent-2)' : p.theme ? 'var(--accent)' : '#5b6372';
+    const dots = p.degrees.map((dg, k) => `<circle cx="${12 + (k / Math.max(1, n - 1)) * 270}" cy="${28 - ((dg - lo) / (hi - lo)) * 22}" r="3.5" fill="${col}"/>`).join('');
+    const tag = p.recall ? `<span class="tag recall">back, ${HOW[p.recall]}</span>` : p.theme ? `<span class="tag theme">theme, ${p.theme}</span>` : `<span class="tag new">${p.role || 'new'}</span>`;
+    return `<div class="phrase">${tag}<svg viewBox="0 0 300 34" preserveAspectRatio="xMinYMid meet">${dots}</svg></div>`;
+  }).join('') || '<span class="readout">press play; phrases appear here as they sound</span>';
+  $('mem-read').innerHTML = memPhrases ? `<strong>${memRecalls}</strong> of ${memPhrases} phrases so far brought back something it had played before` : '';
+}
+paintMem();
+// ---------- 13. moment form: a plan of static moments in 3:2 proportions, with tendency masks ----------
+const MOM_STYLES = ['glass', 'felt', 'tape', 'choir', 'chime', 'deep', 'vibes', 'crystal', 'nocturne', 'airports', 'harp', 'kalimba'];
+let momPlan = [], momT0 = null, momTimers = [], momAt = -1;
+const rr = (a, b) => a + Math.random() * (b - a);
+function planMoments() {
+  const out = []; let len = rr(30, 45), style = null, t = 0;
+  const n = 5 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    if (i) { const up = len < 30 ? true : len > 70 ? false : Math.random() < 0.5; len = up ? len * 1.5 : len / 1.5; }
+    let s; do s = MOM_STYLES[Math.floor(Math.random() * MOM_STYLES.length)]; while (s === style); style = s;
+    // a mask is a mean and a range; half the time the mean slides across the moment, half it holds
+    const mask = (lo, hi) => { const a = rr(lo, hi), b = Math.random() < 0.5 ? a : rr(lo, hi), r = rr(0.05, 0.15); return { a, b, r, va: clamp01(a + rr(-r, r)), vb: clamp01(b + rr(-r, r)) }; };
+    out.push({ t, len, style, ratio: i ? (out[i - 1].len < len ? '3:2' : '2:3') : '', bright: mask(0.15, 0.85), density: mask(0.05, 0.7), space: rr(0.2, 0.9) });
+    t += len;
+  }
+  return out;
+}
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+momPlan = planMoments();
+function applyMoment(i) {
+  const e = lessons.moments.engine; if (!e || current !== 'moments') return;
+  if (i >= momPlan.length) { // the piece breaks off without a cadence, and the next one is already playing
+    momPlan = planMoments(); momT0 = ctx.currentTime; scheduleMoments(); return;
+  }
+  const m = momPlan[i]; momAt = i;
+  e.setMood({ style: m.style, bright: m.bright.va, density: m.density.va, space: m.space }, { settle: 0 });
+  if (m.bright.vb !== m.bright.va || m.density.vb !== m.density.va) e.setMood({ bright: m.bright.vb, density: m.density.vb }, { over: m.len });
+}
+function scheduleMoments() {
+  momTimers.forEach(clearTimeout);
+  momTimers = momPlan.map((m, i) => setTimeout(() => applyMoment(i), Math.max(0, (momT0 + m.t - ctx.currentTime) * 1000)));
+  momTimers.push(setTimeout(() => applyMoment(momPlan.length), Math.max(0, (momT0 + momPlan.at(-1).t + momPlan.at(-1).len - ctx.currentTime) * 1000)));
+}
+lesson('moments', () => make({ seed: 13, composer: 'classic', places: { p: { name: 'Moments', root: 'E', mode: 'lydian', style: momPlan[0].style, density: 0.3, tempo: 60 } } }), () => {
+  momT0 = ctx.currentTime; momAt = -1; scheduleMoments();
+});
+$('mom-new').addEventListener('click', () => { momPlan = planMoments(); if (current === 'moments') { momT0 = ctx.currentTime; scheduleMoments(); } });
+(function drawMoments() {
+  const cv = $('mom-cv'), g = cv.getContext('2d'), d = fit(cv), W = cv.width, Hh = cv.height;
+  g.clearRect(0, 0, W, Hh);
+  const total = momPlan.at(-1).t + momPlan.at(-1).len, x = (t) => 6 * d + (t / total) * (W - 12 * d);
+  const top = 24 * d, bot = Hh - 22 * d, y = (v) => bot - v * (bot - top);
+  g.font = `${10 * d}px ui-monospace, monospace`; g.textBaseline = 'middle';
+  const playing = current === 'moments' && momT0 != null, now = playing ? ctx.currentTime - momT0 : null;
+  momPlan.forEach((m, i) => {
+    const a = x(m.t), b = x(m.t + m.len);
+    g.fillStyle = i === momAt && playing ? '#1d222a' : '#12161b'; g.fillRect(a + 1 * d, top, b - a - 2 * d, bot - top);
+    for (const [k, col] of [['bright', '201,184,255'], ['density', '143,211,199']]) {
+      const M = m[k];
+      g.fillStyle = `rgba(${col},0.16)`; g.beginPath();
+      g.moveTo(a + 1 * d, y(clamp01(M.a + M.r))); g.lineTo(b - 1 * d, y(clamp01(M.b + M.r))); g.lineTo(b - 1 * d, y(clamp01(M.b - M.r))); g.lineTo(a + 1 * d, y(clamp01(M.a - M.r))); g.fill();
+      g.strokeStyle = `rgb(${col})`; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(a + 1 * d, y(M.va)); g.lineTo(b - 1 * d, y(M.vb)); g.stroke();
+    }
+    g.fillStyle = '#e6e8ec'; g.textAlign = 'center';
+    if (b - a > 44 * d) g.fillText(m.style, (a + b) / 2, top - 11 * d);
+    g.fillStyle = '#8d95a3'; if (m.ratio && b - a > 26 * d) g.fillText(m.ratio, (a + b) / 2, bot - 9 * d);
+  });
+  g.textAlign = 'left'; g.fillStyle = '#c9b8ff'; g.fillText('bright', 8 * d, Hh - 6 * d); g.fillStyle = '#8fd3c7'; g.fillText('density', 60 * d, Hh - 6 * d);
+  g.fillStyle = '#8d95a3'; g.textAlign = 'right'; g.fillText(mmss(total), W - 8 * d, Hh - 6 * d);
+  if (playing && now <= total) { const xx = x(now); g.strokeStyle = '#f2c48d'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(xx, top); g.lineTo(xx, bot); g.stroke(); }
+  const m = momPlan[momAt];
+  $('mom-read').innerHTML = playing && m ? `moment <strong>${momAt + 1}</strong> of ${momPlan.length} · <strong>${m.style}</strong> · ${Math.round(m.len)} s${m.ratio ? ` · ${m.ratio} to the moment before` : ''} · next change in ${Math.max(0, Math.round(m.t + m.len - now))} s`
+    : `${momPlan.length} moments in ${mmss(total)}, each ${momPlan.slice(1).map((p) => p.ratio).join(', ')} to the one before`;
+  requestAnimationFrame(drawMoments);
+})();
+
+// ---------- 14. a melody in the harmonics of one note (its own little synthesiser) ----------
+const HM_NAMES = ['', 'A', 'A', 'E', 'A', 'C♯', 'E', 'G↓', 'A', 'B', 'C♯', 'D♯↓', 'E'];
+const hmOpt = { spot: true, weak: false, odd: false };
+let hmSpot = 8, hmGains = new Array(13).fill(0);
+function hmTargets() {
+  const out = [0];
+  for (let k = 1; k <= 12; k++) {
+    let a = 0.5 / k;
+    if (hmOpt.odd && k % 2 === 0) a = 0;
+    if (hmOpt.weak && k === 1) a *= 0.08;
+    if (hmOpt.weak && k === 2) a *= 0.3;
+    if (hmOpt.spot && k === hmSpot) a = 0.55;
+    out.push(a);
+  }
+  return out;
+}
+function hmPath() { return hmOpt.odd ? [5, 7, 9, 11] : [6, 7, 8, 9, 10, 12]; }
+lesson('harmonics', () => {
+  const ac = audio(), out = ac.createGain(), env = ac.createGain(), oscs = [], gains = [];
+  out.gain.value = 0.22; env.gain.value = 0; env.connect(out); out.connect(ac.destination);
+  for (let k = 1; k <= 12; k++) { const o = ac.createOscillator(), gn = ac.createGain(); o.frequency.value = 55 * k; gn.gain.value = 0; o.connect(gn).connect(env); oscs.push(o); gains.push(gn); }
+  let timer = null, nextBeat = 0, beat = 0, on = false, started = false;
+  const beatLen = 0.75;
+  const apply = (t) => { hmGains = hmTargets(); gains.forEach((gn, i) => gn.gain.setTargetAtTime(hmGains[i + 1], t, 0.03)); paintHm(); };
+  function tick() {
+    const t = ac.currentTime;
+    while (nextBeat < t + 0.3) {
+      env.gain.setValueAtTime(0.0001, nextBeat); env.gain.linearRampToValueAtTime(1, nextBeat + 0.012); env.gain.setTargetAtTime(0.25, nextBeat + 0.05, 0.25);
+      if (beat % 2 === 0 && hmOpt.spot) { // the spotlight takes a step of its random walk every two beats
+        const P = hmPath(); let i = P.indexOf(hmSpot); if (i < 0) i = Math.floor(P.length / 2);
+        const r = Math.random(); i = Math.max(0, Math.min(P.length - 1, i + (r < 0.4 ? -1 : r < 0.8 ? 1 : 0)));
+        hmSpot = P[i]; const at = nextBeat; setTimeout(() => on && apply(at), Math.max(0, (at - t) * 1000 - 20));
+      }
+      nextBeat += beatLen; beat++;
+    }
+  }
+  return {
+    get playing() { return on; },
+    start() { if (!started) { oscs.forEach((o) => o.start()); started = true; } on = true; nextBeat = ac.currentTime + 0.05; apply(ac.currentTime); timer = setInterval(tick, 100); tick(); },
+    stop() { on = false; clearInterval(timer); env.gain.cancelScheduledValues(ac.currentTime); env.gain.setTargetAtTime(0, ac.currentTime, 0.05); paintHm(); },
+    dispose() { this.stop(); setTimeout(() => { oscs.forEach((o) => { try { o.stop(); } catch (e) { /* not started */ } }); out.disconnect(); }, 300); },
+    refresh() { if (on) apply(ac.currentTime); },
+  };
+});
+document.querySelectorAll('[data-hm]').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.hm; hmOpt[k] = !hmOpt[k]; b.setAttribute('aria-pressed', String(hmOpt[k]));
+  if (!hmPath().includes(hmSpot)) hmSpot = hmPath()[1];
+  if (current !== 'harmonics') start('harmonics'); else lessons.harmonics.engine.refresh();
+  hmGains = hmTargets(); paintHm();
+}));
+function paintHm() {
+  const playing = current === 'harmonics', G = playing ? hmGains : hmTargets();
+  let s = '';
+  for (let k = 1; k <= 12; k++) {
+    const x = 8 + (k - 1) * 26, h = Math.min(1, G[k] / 0.55) * 78, lit = hmOpt.spot && k === hmSpot;
+    s += `<rect x="${x}" y="${92 - h}" width="18" height="${Math.max(1, h)}" rx="2" fill="${lit ? 'var(--accent-2)' : 'var(--accent)'}" opacity="${playing ? 1 : 0.5}"/>`;
+    s += `<text x="${x + 9}" y="104" fill="var(--muted)" font-family="var(--mono)" font-size="8" text-anchor="middle">${k}</text>`;
+    s += `<text x="${x + 9}" y="115" fill="${lit ? 'var(--accent-2)' : 'var(--muted)'}" font-family="var(--mono)" font-size="8" text-anchor="middle">${HM_NAMES[k]}</text>`;
+  }
+  $('hm-bars').innerHTML = s;
+  const oct = Math.floor(Math.log2(hmSpot));
+  $('hm-read').innerHTML = !playing ? 'press play: one low A, 55 Hz, and its harmonics'
+    : hmOpt.spot ? `spotlight on harmonic <strong>${hmSpot}</strong>: listen for a <strong>${HM_NAMES[hmSpot]}</strong>, ${oct === 1 ? 'an octave' : oct + ' octaves'} and a bit above the bass`
+      : 'no spotlight: the harmonics blend into one buzzy A';
+}
+paintHm();
+
+// ---------- 15. the bouncing screensaver, scored by Hush ----------
+const DVD_COLS = ['#c9b8ff', '#8fd3c7', '#f2c48d', '#f29db0', '#9fc6ff', '#e6e8ec'];
+let dvd = { x: 30, y: 30, vx: 1, vy: 0.72, col: 0, bounces: 0, corners: 0, last: '' }, dvdSpeed = 1, dvdT = null;
+lesson('cinema', () => make({ seed: 15, ...quiet('G', 'lydian', 'chime') }));
+$('dvd-in').addEventListener('input', (ev) => { dvdSpeed = ev.target.value / 100; $('dvd-val').textContent = +dvdSpeed.toFixed(2) + '×'; });
+function dvdHit(wall, frac, corner) {
+  dvd.bounces++; dvd.col = (dvd.col + 1 + Math.floor(Math.random() * (DVD_COLS.length - 1))) % DVD_COLS.length;
+  const e = lessons.cinema.engine; if (!e || current !== 'cinema') return;
+  if (corner) { dvd.corners++; e.cue('secret', { at: 'now' }); dvd.last = 'a corner! the secret cue'; return; }
+  // where it hits picks the note: across the floor and ceiling, up the walls; the ceiling an octave up
+  const deg = Math.round(frac * 6) + (wall === 'top' ? 7 : wall === 'left' || wall === 'right' ? 2 : 0);
+  e.cue([deg], { at: 'now', over: 'home', level: 1.3 });
+  dvd.last = `${wall} wall, degree ${deg}`;
+}
+(function drawDvd(ts) {
+  const cv = $('dvd-cv'), g = cv.getContext('2d'), d = fit(cv), W = cv.width, Hh = cv.height;
+  const bw = 92 * d, bh = 42 * d, dt = dvdT == null ? 0 : Math.min(0.05, (ts - dvdT) / 1000); dvdT = ts;
+  if (current === 'cinema') {
+    const sp = 110 * d * dvdSpeed;
+    dvd.x += dvd.vx * sp * dt; dvd.y += dvd.vy * sp * dt;
+    let hx = null, hy = null; const tol = 2.5 * d;
+    if (dvd.x <= 0) { dvd.x = -dvd.x; dvd.vx = Math.abs(dvd.vx); hx = 'left'; } else if (dvd.x + bw >= W) { dvd.x = 2 * (W - bw) - dvd.x; dvd.vx = -Math.abs(dvd.vx); hx = 'right'; }
+    if (dvd.y <= 0) { dvd.y = -dvd.y; dvd.vy = Math.abs(dvd.vy); hy = 'top'; } else if (dvd.y + bh >= Hh) { dvd.y = 2 * (Hh - bh) - dvd.y; dvd.vy = -Math.abs(dvd.vy); hy = 'bottom'; }
+    const nearX = dvd.x < tol || dvd.x + bw > W - tol, nearY = dvd.y < tol || dvd.y + bh > Hh - tol;
+    if ((hx && (hy || nearY)) || (hy && nearX)) dvdHit(hx || hy, 0, true);
+    else if (hx) dvdHit(hx, 1 - (dvd.y + bh / 2) / Hh, false);
+    else if (hy) dvdHit(hy, (dvd.x + bw / 2) / W, false);
+  }
+  g.clearRect(0, 0, W, Hh);
+  const c = DVD_COLS[dvd.col];
+  g.strokeStyle = c; g.lineWidth = 2 * d; g.beginPath(); g.roundRect ? g.roundRect(dvd.x + d, dvd.y + d, bw - 2 * d, bh - 2 * d, 10 * d) : g.rect(dvd.x + d, dvd.y + d, bw - 2 * d, bh - 2 * d); g.stroke();
+  g.fillStyle = c; g.font = `600 ${20 * d}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('hush', dvd.x + bw / 2, dvd.y + bh / 2 + 1 * d);
+  $('dvd-read').innerHTML = current === 'cinema' ? `<strong>${dvd.bounces}</strong> bounce${dvd.bounces === 1 ? '' : 's'} · <strong>${dvd.corners}</strong> corner${dvd.corners === 1 ? '' : 's'}${dvd.last ? ' · last: ' + dvd.last : ''}` : 'press play to set it moving';
+  requestAnimationFrame(drawDvd);
+})(performance.now());
+
+// ---------- 16. learning a listener's taste from pairwise choices ----------
+const TK = [['swing', 0.2, 'straight', 'swings'], ['rubato', 1, 'steady time', 'bends time'], ['adventure', 1, 'plain harmony', 'adventurous harmony'], ['answer', 0.8, 'rarely answers itself', 'answers itself'], ['space', 1, 'busy', 'likes silence']];
+const tkCache = new Map();
+function traitsOf(seed) { // a seed's persona, centred on zero: -0.5 to 0.5 for each trait
+  if (!tkCache.has(seed)) {
+    const e = H.create({ seed, context: new MockAudioContext(), autoUpdate: false, samples: false, worker: false, place: 'harbour' });
+    const p = e.state.persona; e.dispose();
+    tkCache.set(seed, TK.map(([k, max]) => Math.min(1, p[k] / max) - 0.5));
+  }
+  return tkCache.get(seed);
+}
+const newSeed = () => 1 + Math.floor(Math.random() * 99999);
+let tk = { a: newSeed(), b: newSeed(), on: 'a', w: [0, 0, 0, 0, 0], n: 0 };
+lesson('taste', () => make({ seed: tk[tk.on], place: 'harbour' }));
+function tkListen(which) {
+  tk.on = which; document.querySelectorAll('[data-tk]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tk === which)));
+  remake('taste'); if (current !== 'taste') start('taste'); paintTaste();
+}
+document.querySelectorAll('[data-tk]').forEach((b) => b.addEventListener('click', () => tkListen(b.dataset.tk)));
+function tkPick(win) {
+  // one step of logistic regression on the difference between the two (a Bradley–Terry model, as
+  // reward models for preference tuning use), with a little pull back towards zero
+  const fw = traitsOf(tk[win]), fl = traitsOf(tk[win === 'a' ? 'b' : 'a']), diff = fw.map((v, i) => v - fl[i]);
+  const p = 1 / (1 + Math.exp(-tk.w.reduce((s, w, i) => s + w * diff[i], 0)));
+  tk.w = tk.w.map((w, i) => w + 2.5 * (1 - p) * diff[i] - 0.03 * w);
+  tk.n++;
+  tk.a = tk[win]; tk.b = newSeed(); // the winner stays; a new challenger
+  $('tk-find').disabled = tk.n < 3;
+  tkListen('b');
+}
+$('tk-pick-a').addEventListener('click', () => tkPick('a'));
+$('tk-pick-b').addEventListener('click', () => tkPick('b'));
+$('tk-find').addEventListener('click', () => {
+  let best = null, bestS = -Infinity; const from = newSeed();
+  for (let s = from; s < from + 1000; s++) { const f = traitsOf(s), v = f.reduce((a, x, i) => a + x * tk.w[i], 0); if (v > bestS) { bestS = v; best = s; } }
+  tk.a = best; tkListen('a');
+  $('tk-read').innerHTML = `best match of 1000 seeds: <strong>${best}</strong>, now playing as A`;
+});
+const describe = (seed) => { const f = traitsOf(seed); return TK.map((t, i) => [Math.abs(f[i]), f[i] > 0 ? t[3] : t[2]]).sort((a, b) => b[0] - a[0]).slice(0, 2).map((x) => x[1]).join(', '); };
+function paintTaste() {
+  const m = Math.max(1, ...tk.w.map(Math.abs));
+  $('tk-traits').innerHTML = TK.map((t, i) => {
+    const v = tk.w[i] / m, wd = Math.abs(v) * 50;
+    return `<div class="res"><span>${t[0] === 'answer' ? 'answering' : t[0]}</span><span class="track" style="position:relative"><span style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)"></span><span class="fill" style="position:absolute;top:0;bottom:0;${v < 0 ? `right:50%;background:var(--warm)` : 'left:50%'};width:${wd.toFixed(1)}%"></span></span><span>${tk.n ? (tk.w[i] > 0 ? '+' : '') + tk.w[i].toFixed(1) : '·'}</span></div>`;
+  }).join('');
+  if (!$('tk-read').innerHTML || tk.n) $('tk-read').innerHTML = `${tk.n} choice${tk.n === 1 ? '' : 's'} · A (seed ${tk.a}): ${describe(tk.a)} · B (seed ${tk.b}): ${describe(tk.b)}`;
+}
+paintTaste();
 </script>
 </body>
 </html>
