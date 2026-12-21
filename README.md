@@ -321,6 +321,51 @@ From 1.1 the deep composer follows a written ruleset, the Hush model, which turn
 
 None of it depends on quality, samples or the voice budget, so a seed plays the same notes on every device, live or rendered. Over 30 minutes of three places and six seeds, against classic: twice as many different phrase shapes (52% of phrases against 29%), a shorter longest repeat (9 notes against 13), 18 different chords (counting sevenths, ninths and inversions) against 5 chord degrees, a bass that moves 30% less between chords, and about 18% more notes, counting the answering voices.
 
+## Plug-ins
+
+From 1.3 an instrument or effect can live outside the engine and follow its music. The engine knows nothing about what a plug-in is: it hands it the audio context, an output into Hush's mix (so volume, fades, ducking and the limiter all apply, after the master tone filter so a plug-in's own tone controls aren't darkened twice), every event, and the harmony as plain numbers. The first one is [Hush Drone](https://github.com/charlfourie/hush-drone), a heavy modelled drone guitar.
+
+```js
+import { create } from 'hush-engine';
+import { drone } from 'hush-drone';
+
+const hush = create({
+  places: {
+    hold: { root: 'A', mode: 'aeolian', tempo: 34, plugins: { guitar: { drive: 0.9 } } },
+    deck: { root: 'D', mode: 'dorian', plugins: { guitar: false } },   // silent here
+  },
+  plugins: [drone()],
+});
+hush.setParams('guitar', { howl: 0.5 });   // by hand; null hands it back to the place
+hush.setMix({ guitar: 0.8 });
+```
+
+A plug-in is a plain object, so a tool such as Hush Studio can list it and draw its controls:
+
+```js
+const shimmer = {
+  id: 'shimmer', name: 'Shimmer',
+  params: { amount: { value: 0.5, min: 0, max: 1, label: 'Amount' } },
+  room: 0.3,                                // how much goes to Hush's own reverb (0–1, default 0)
+  setup(host) {                             // may return a promise, e.g. to load an AudioWorklet
+    const osc = host.context.createOscillator(), g = host.context.createGain();
+    osc.connect(g).connect(host.output); osc.start();
+    host.on('harmony', (h) => {             // every chord and key step, as numbers
+      if (h.reason === 'chord') osc.frequency.setValueAtTime(host.mtof(72 + h.chord.root), h.time);
+    });
+    return {
+      set: (changes, time) => { if ('amount' in changes) g.gain.setTargetAtTime(changes.amount * 0.05, time, 0.5); },
+      start: (time) => {}, stop: (time) => {}, dispose: () => osc.stop(),
+    };
+  },
+};
+```
+
+- **`harmony` event** (and `engine.harmony`, `host.harmony`): `{ time, reason: 'chord' | 'key' | 'start', key: { root, name, mode, modeName, scale }, chord: { root, degree, tones, name } }`. Roots and tones are pitch classes (0 is C) and `scale` lists every pitch class in key, so a plug-in never has to read names. After a key step, tones that left the key are gone from the chord, as they are from the pads. It comes ahead of time like every event, so schedule at `h.time`.
+- **The host** gives `context`, `output`, `params` (as they are now), `harmony`, `playing`, `state`, `on(event, fn)` (removed for you on `dispose()`), `random()` (a seeded stream of the plug-in's own: the same seed and id always draw the same, and a plug-in never changes the notes), `mtof` and `NOTE_NAMES`.
+- **Loading.** Plug-ins load at the first `start()` or `preload()`, so `render()` waits for them. `use(plugin)` adds one later; `use(id)` resolves with an instance once loaded (null if it failed, with a `loaderror` event `{ plugin, error }`). A plug-in added to music already playing comes in on the chord sounding.
+- **Parameters** are numbers within each one's range: a place's `plugins` settings, then any set by hand with `setParams()`, which win until handed back with `null`. `set(changes, time)` only ever gets what changed. `plugins` lists every plug-in with its state, parameters, ranges and level.
+
 ## The music theory inside
 
 | | |
@@ -416,7 +461,8 @@ None of it depends on quality, samples or the voice budget, so a seed plays the 
 | `setDrift(value)` · `drift` | How much the motifs move on, 0–1, from the next form. |
 | `setLoopLengths(lengths \| null)` · `loops` | Retime the tape loops (null: from the seed again) · each loop's `{ period, degree, pan, plays }`. |
 | `addPlace(id, place)` | Add or replace a place at runtime. |
-| `setVolume(v, { over })` · `setMix({ layer: level })` | Levels glide; `over` fades the volume on a smooth curve over that many seconds. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`, `loops`. |
+| `setVolume(v, { over })` · `setMix({ layer: level })` | Levels glide; `over` fades the volume on a smooth curve over that many seconds. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`, `loops`, and each plug-in by its id. |
+| `use(plugin \| id)` · `setParams(id, values)` · `plugins` · `harmony` | [Plug-ins](#plug-ins): add one · set its parameters by hand · list them · the harmony as numbers. |
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
@@ -435,7 +481,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `key` | One step of a key change: `{ from, to, remaining }` |
 | `tempo` | The tempo arrived: `{ tempo }` |
 | `room` | The room changed: `{ room }` |
-| `load` · `loaderror` | An instrument's samples arrived · couldn't load: `{ instrument }` · `{ instrument, error }` |
+| `load` · `loaderror` | An instrument's samples or a plug-in arrived · couldn't load: `{ instrument }` or `{ plugin }` · with `error` |
 | `section` · `phrase` | `{ section, phrase, rest, role? }` · `{ section, phrase, answer, played, degrees, rest?, theme?, role?, recall?, voices? }` (`role`, `recall` and `voices` from the deep composer) |
 | `form` | The deep composer starts a form: `{ form, sections: [{ role, section, phrases }] }` |
 | `meter` | A new time signature began, with a new phrase: `{ meter, beats }` (`meter` like `'3/4'`) |
@@ -445,7 +491,8 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `swell` | A reversed note swelling into a chord: `{ note }` |
 | `drift` | The motifs moved on: `{ cycle, changed: [{ letter, how }] }` |
 | `weather` | The weather took a step: `{ value, amount }` (value −1 to 1) |
-| `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home. With colour harmony also `{ name, bass, colour, progression, sus? }`, `sus` being `{ note, resolves, at }`; with the deep composer `{ name, bass }`, and `cadence` on the chord a section ends on |
+| `chord` | `{ notes, duration, degree, root }`: MIDI notes; degree 0 is home; `root` the chord's root as a pitch class (0 is C). With colour harmony also `{ name, bass, colour, progression, sus? }`, `sus` being `{ note, resolves, at }`; with the deep composer `{ name, bass }`, and `cadence` on the chord a section ends on |
+| `harmony` | With every chord, every key step and at start, the harmony as numbers for [plug-ins](#plug-ins): `{ reason, key: { root, name, mode, modeName, scale }, chord: { root, degree, tones, name } }` |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
 | `intensity` | Intensity arrived at its target: `{ intensity }` |
