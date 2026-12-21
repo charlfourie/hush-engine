@@ -103,8 +103,8 @@ A written ruleset that turns the lessons into Hush's own model. Four of its rule
 
 ## 1.2: moments (now)
 
-- [ ] **Moments**: a second kind of form, for sleep, focus and long listening. Still states with tendency masks, in 3:2 proportions, no cadences, starting mid-stream
-- [ ] **A layer budget**: no more than about five layers sounding at once; the quietest step back
+- [x] **Moments**: a second kind of form, for sleep, focus and long listening. Still states with tendency masks, in 3:2 proportions, no cadences, starting mid-stream
+- [x] **A layer budget**: no more than about five layers sounding at once; the quietest step back
 
 ## 1.3: styles as plug-ins
 

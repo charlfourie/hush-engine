@@ -71,6 +71,11 @@ void now;
 
 const sounds: SoundName[] = Object.keys(SOUNDS) as SoundName[];
 const meters: (3 | 4 | 5)[] = METERS;
+const still = create({ form: 'moments', budget: 4 });
+still.setMood({ form: 'journey' });
+const kinds: ('journey' | 'moments')[] = HushEngine.FORM_KINDS;
+const back: string[] = still.state.layers.back;
+const kind: 'journey' | 'moments' | undefined = still.state.form?.kind;
 const harmonies: ('plain' | 'colour')[] = HARMONIES;
 void sounds; void meters; void harmonies; void THEMES.glass; void PROGRESSIONS.royal.name; void STYLES.felt.lead;
 const v: string = VERSION;

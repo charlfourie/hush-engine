@@ -1,4 +1,4 @@
-/*! Hush Engine 1.1.1 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 1.2.0 · MIT · https://github.com/charlfourie/hush-engine */
 (function (global) {
 'use strict';
 /*
@@ -31,7 +31,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -373,6 +373,14 @@ function meterOf(v, id) {
   if (!METERS.includes(m)) throw new TypeError(`Hush Engine: ${id} has unknown meter "${v}". Use 3, 4 or 5 (or '3/4', '4/4', '5/4').`);
   return m;
 }
+// The kind of form the deep composer writes: a journey (sections with roles, heading for cadences)
+// or moments (still states in 3:2 proportions, no cadences, for sleep, focus and long listening).
+const FORM_KINDS = ['journey', 'moments'];
+function formOf(v, id) {
+  if (v == null) return null;
+  if (!FORM_KINDS.includes(v)) throw new TypeError(`Hush Engine: ${id} has unknown form "${v}". Use 'journey' or 'moments'.`);
+  return v;
+}
 // Polymeter: the melody's cell repeats every `cycle` eighth notes, against the steps of a phrase. 0 is off.
 function cycleOf(v, id) {
   if (v == null || v === 0 || v === false) return 0;
@@ -443,6 +451,7 @@ function definePlace(id, p) {
     echoes: echoesOf(p.echoes, who),
     cycle: cycleOf(p.cycle, who),
     meter: meterOf(p.meter, who),
+    form: formOf(p.form, who),
     breath: num(who, 'breath', p.breath ?? 0),
     width: num(who, 'width', p.width ?? 1, 0, 2),
     weather: num(who, 'weather', p.weather ?? 0.5),
@@ -554,6 +563,9 @@ function noiseBuffer(ctx, seconds, rnd) {
  *                so that no two are in a simple ratio
  *   unfold       seconds over which the layers come in when the music starts, drone first and melody
  *                later (default 0: everything fades in together over four seconds)
+ *   form         the deep composer's kind of form: 'journey' (default) or 'moments' (still states with
+ *                no cadences, for sleep, focus and long listening). A place or setMood() too.
+ *   budget       most layers sounding at once before the least heard step back (default 5, 0 off)
  *   harmony      'plain' (default, the chords every version to 0.6 played) or 'colour': progressions
  *                from each style's bank, borrowed chords when the mood rises, open voicings with
  *                sixths, sevenths and ninths, suspensions that resolve and a pedal that moves to the
@@ -580,6 +592,8 @@ const ROLES = {
   breakdown: { letter: 'C', tension: [0.2, 0.15], density: 0.5, lift: -2, len: 4, swing: 0.5, sec: 0.8, cadence: ['plagal', 'half'] },
   return: { letter: 'A', tension: [0.5, 0.3], density: 1.1, lift: 0, len: 8, swing: 1, sec: 1.05, cadence: ['authentic', 'deceptive'] },
   coda: { letter: 'A', tension: [0.2, 0.05], density: 0.45, lift: 0, len: 4, swing: 0.6, sec: 0.75, cadence: ['plagal', 'authentic'] },
+  // a moment (1.2): a still state. Its tension, density and register come from its tendency mask
+  moment: { letter: 'A', tension: [0.2, 0.2], density: 0.7, lift: 0, len: 6, swing: 0.7, sec: 0.85, cadence: ['none'] },
 };
 // The shapes a whole form can take. A seed prefers one; later forms vary it (an intro only once).
 // the entropy of phrase shapes (bits, over the last 8 phrases) that calm and stormy sections aim for
@@ -604,6 +618,9 @@ function create(opts = {}) {
   const AUTO = opts.autoUpdate !== false;
   const HARMONY = harmonyOf(opts.harmony, 'create()') ?? 'plain';
   const METER = meterOf(opts.meter, 'create()') ?? 4;
+  const FORM_KIND = formOf(opts.form, 'create()') ?? 'journey';
+  // the layer budget (1.2): how many layers may sound at once before the quietest step back (0: no limit)
+  const BUDGET = opts.budget == null ? 5 : Math.round(num('create()', 'budget', opts.budget, 0, LAYERS.length));
   const GENTLE = opts.gentle == null ? 0 : num('create()', 'gentle', opts.gentle);
   const THEME = themeOf(opts.theme, 'create()') ?? false, ARC = opts.arc == null ? 0 : num('create()', 'arc', opts.arc);
   // The composer (1.0): 'deep' (memory, functional harmony, form, voice leading and the rest; see
@@ -729,6 +746,7 @@ function create(opts = {}) {
       echoes: o.echoes ?? p.echoes ?? STYLES[o.style ?? p.style].echoes,
       cycle: o.cycle ?? p.cycle, breath: o.breath ?? p.breath,
       meter: o.meter ?? p.meter ?? METER,
+      form: o.form ?? p.form ?? FORM_KIND,
       width: o.width ?? p.width, weather: o.weather ?? p.weather,
       harmony: o.harmony ?? p.harmony ?? HARMONY,
       theme: o.theme ?? p.theme ?? THEME, arc: o.arc ?? p.arc ?? ARC,
@@ -772,7 +790,8 @@ function create(opts = {}) {
 
   // Layer levels: each layer bus has a base level; mix multiplies it.
   const BASE = { drone: 0.07, pad: 0.11, bells: 1, blips: 1, pulse: 1 };
-  const layerLevel = (k) => {
+  const layerLevel = (k) => rawLevel(k) * (back.has(k) ? BACK : 1);
+  function rawLevel(k) {
     const S = T.S;
     // noise² so the default (about 0.35) is a hint of air and only high values are windy; divided by
     // the style's loudness trim so the wind stays the same whichever style is playing
@@ -785,7 +804,27 @@ function create(opts = {}) {
     if (k === 'pulse') return arpAmount() * mix.pulse;
     if (k === 'loops') return T.loops * mix.loops;
     return BASE[k] * mix[k];
-  };
+  }
+  // The layer budget (1.2), after ambient practice: fewer than about five things at once. Each layer's
+  // level against its usual one, weighted by how much it carries (the melody most, the motion hum
+  // least), says how much it is heard; past the budget the least heard step back to a third, gently,
+  // and come forward again when there's room. Levels only: no note changes.
+  const USUAL = { drone: 0.07, pad: 0.11, bells: 1, wind: 0.011, motion: 0.07, blips: 1, pulse: 1, texture: 0.5, loops: 1 };
+  const CARRIES = { bells: 3, pad: 2, drone: 2, loops: 1.5, pulse: 1.2, wind: 1, texture: 0.8, motion: 0.8, blips: 0.6 };
+  const BACK = 0.33;
+  let back = new Set(), sounding = [];
+  function heardAs(k) {
+    if (k === 'bells') return resting ? 0 : mix.bells * CARRIES.bells;
+    if (k === 'blips') return T.blips * mix.blips * CARRIES.blips;
+    return (rawLevel(k) / USUAL[k]) * CARRIES[k];
+  }
+  function layerBudget(t, tc = 3) {
+    const h = LAYERS.map((k) => [k, heardAs(k)]).filter(([, x]) => x > 0.15).sort((a, b) => b[1] - a[1]);
+    sounding = h.map(([k]) => k);
+    const next = new Set(BUDGET ? sounding.slice(BUDGET) : []), moved = LAYERS.filter((k) => next.has(k) !== back.has(k));
+    back = next;
+    if (N) for (const k of moved) busOf(k).gain.setTargetAtTime(layerLevel(k), t, tc);
+  }
   const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus, loops: N.loopBus })[k];
   const revLevel = () => (0.15 + 0.6 * T.space) * (1 + 0.25 * wx()) * (DEEP ? 1.12 - 0.24 * tensS : 1);
   // stereo width: the side signal's level (1 is as mixed); the weather opens it out and draws it in
@@ -1033,6 +1072,7 @@ function create(opts = {}) {
     n.sources.push(puls, ...n.eng);
 
     N = n;
+    layerBudget(0);
     for (const k of LAYERS) busOf(k).gain.value = layerLevel(k);
     loadStyle(T.S);
     n.leadDry.gain.value = 1 - 0.5 * T.S.echo; n.leadEcho.gain.value = 0.55 * T.S.echo; n.wow.gain.value = T.S.wow * 9;
@@ -1041,6 +1081,7 @@ function create(opts = {}) {
   // A new target: glide the colour at once; harmony and tempo follow at their own pace.
   function applyColour(t, tc) {
     const S = T.S;
+    layerBudget(t, Math.max(tc, 2));
     setRoom(t);
     loadStyle(S);
     N.makeup.gain.setTargetAtTime(MAKEUP * S.gain, t, tc);
@@ -1756,7 +1797,7 @@ function create(opts = {}) {
     const b = BR(), was = resting;
     resting = T.breath > 0 && phraseNo > 0 && phraseNo - lastRest > SECTION && b < T.breath;
     if (resting) lastRest = phraseNo;
-    if (N && was !== resting) N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, 5);
+    if (N && was !== resting) { layerBudget(t); N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, 5); }
   }
 
   // ---------- the deep composer (1.0) ----------
@@ -1942,11 +1983,49 @@ function create(opts = {}) {
     });
     return Object.assign(out, { tilt });
   }
+  // Moments (1.2), after Stockhausen's moment form and Eigenfeldt's tendency masks: five to seven
+  // still states, each a few phrases long and in 3:2 or 2:3 to the one before. A moment doesn't
+  // develop or head anywhere: its tension, density and register are drawn, phrase by phrase, between
+  // the edges of a mask that drift slowly from where the moment starts to where it ends. No intro,
+  // no cadences, no coda: it starts mid-stream and stops without arriving.
+  function momentsPlan(i) {
+    const n = 5 + ((hash(301, i) * 3) | 0), out = [];
+    let len = [3, 4, 6][(hash(302, i) * 3) | 0];
+    for (let j = 0; j < n; j++) {
+      if (j > 0) {
+        const opts = [Math.round(len * 1.5), Math.round(len / 1.5)].filter((x) => x >= 2 && x <= 12);
+        if (hash(303 + j, i) > 0.8 || !opts.length) opts.push(len);
+        len = opts[(hash(320 + j, i) * opts.length) | 0];
+      }
+      const h = (k) => hash(340 + j * 8 + k, i);
+      const t0 = 0.08 + 0.27 * h(0), t1 = clamp(t0 + (h(1) - 0.5) * 0.2, 0.05, 0.4), w0 = 0.03 + 0.1 * h(2), w1 = 0.03 + 0.1 * h(3);
+      const d0 = 0.35 + 0.6 * h(4), d1 = clamp(d0 + (h(5) - 0.5) * 0.4, 0.25, 1);
+      out.push({
+        role: 'moment', letter: 'ABC'[(h(6) * 3) | 0], len,
+        mask: { tension: [[t0 - w0, t0 + w0], [t1 - w1, t1 + w1]], density: [[d0 - 0.1, d0 + 0.1], [d1 - 0.1, d1 + 0.1]], lift: [-2, -1, 0, 0, 1][(h(7) * 5) | 0] },
+      });
+    }
+    return out;
+  }
+  // a value between the mask's edges at this point in the moment, the same each time it is asked for
+  const maskAt = (f, k) => {
+    const [[a0, b0], [a1, b1]] = f.mask[k], lo = a0 + (a1 - a0) * f.x, hi = b0 + (b1 - b0) * f.x;
+    return lo + (hi - lo) * hash(360 + f.k, f.form * 64 + f.sec);
+  };
+  // a section's role, with a moment's mask drawn in
+  const roleOf = (f) => (f.mask ? { ...ROLES.moment, density: maskAt(f, 'density'), lift: f.mask.lift } : ROLES[f.role]);
+  // A change between a journey and moments waits for the next section, then starts a new form there.
+  function reform(p) {
+    const f = formAt(p), fm = forms[f.form];
+    if (f.k !== 0 || fm.kind === T.form) return;
+    if (f.sec === 0) forms.length = fm.i;
+    else { fm.sections = fm.sections.slice(0, f.sec); fm.end = p; forms.length = fm.i + 1; }
+  }
   function formAt(p) {
     p = Math.max(0, p);
     while (!forms.length || forms[forms.length - 1].end <= p) {
-      const i = forms.length, start = i ? forms[i - 1].end : 0, sections = formPlan(i);
-      forms.push({ i, start, end: start + sections.reduce((a, s) => a + s.len, 0), sections, tilt: sections.tilt });
+      const i = forms.length, start = i ? forms[i - 1].end : 0, kind = T.form, sections = kind === 'moments' ? momentsPlan(i) : formPlan(i);
+      forms.push({ i, kind, start, end: start + sections.reduce((a, s) => a + s.len, 0), sections, tilt: sections.tilt || null });
     }
     let fm = forms[forms.length - 1];
     for (let i = forms.length - 1; i >= 0 && forms[i].start > p; i--) fm = forms[i - 1];
@@ -1956,13 +2035,14 @@ function create(opts = {}) {
     return { ...s, k: q, sec, of: fm.sections.length, form: fm.i, last: q === s.len - 1, x: s.len > 1 ? q / (s.len - 1) : 1 };
   }
   let formNow = DEEP ? formAt(0) : null, cadence = 'authentic', tens = 0.25, tensS = 0.25, chordTens = 0.1, chordAt = -1;
-  const formTension = (f) => { const [a, b] = ROLES[f.role].tension; return a + (b - a) * f.x; };
+  const formTension = (f) => { if (f.mask) return maskAt(f, 'tension'); const [a, b] = ROLES[f.role].tension; return a + (b - a) * f.x; };
 
   // Functional harmony: chords as tonic, predominant and dominant, walking by tension, and cadences
   // planned for the end of each section (authentic, plagal, half or deceptive, by role and seed).
   const FUNC = { 0: 'T', 5: 'T', 2: 'T', 3: 'PD', 1: 'PD', 4: 'D', 6: 'D' };
   const FUNC_DEG = { T: [0, 5, 2], PD: [3, 1], D: [4] };
   function pickCadence(role) {
+    if (role === 'moment') return 'none';
     const opts_ = ROLES[role].cadence, w = opts_.map((c) => persona.cadence[c]);
     let r = KR() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < opts_.length; i++) if ((r -= w[i]) < 0) return opts_[i];
@@ -1970,8 +2050,9 @@ function create(opts = {}) {
   }
   // phrases per chord: about 26 seconds of music, fewer as a swell builds
   const phraseSecs = () => 4 * meter * stepLen;
-  const harmonicRhythm = (f) => Math.max(1, clamp(Math.round(26 / phraseSecs()), 1, 4) - (f.role === 'swell' && f.x > 0.4 ? 1 : 0));
-  const chordSlot = (f) => { const hr = harmonicRhythm(f); return f.last ? 'last' : f.k + hr >= f.len - 1 ? 'penult' : 'walk'; };
+  // (a moment's chords last twice as long, and never make a cadence)
+  const harmonicRhythm = (f) => Math.max(1, clamp(Math.round(26 / phraseSecs()), 1, 4) - (f.role === 'swell' && f.x > 0.4 ? 1 : 0)) * (f.mask ? 2 : 1);
+  const chordSlot = (f) => { if (f.mask) return 'walk'; const hr = harmonicRhythm(f); return f.last ? 'last' : f.k + hr >= f.len - 1 ? 'penult' : 'walk'; };
   function deepDegree(f) {
     const L = H.scale.length, ok = (d) => d < L, slot = chordSlot(f);
     if (homeNext) { homeNext = false; return 0; }
@@ -2076,7 +2157,7 @@ function create(opts = {}) {
     const roleM = f.role === 'swell' ? -0.08 * f.x : f.role === 'breakdown' || f.role === 'coda' ? 0.1 : 0;
     const rit = f.last ? 0.35 * x * x : 0;
     timeLean = stepLen * persona.rubato * (wave + roleM + rit);
-    swingNow = persona.swing * ROLES[f.role].swing * (meter === 4 ? 1 : meter === 3 ? 0.7 : 0.5);
+    swingNow = persona.swing * roleOf(f).swing * (meter === 4 ? 1 : meter === 3 ? 0.7 : 0.5);
   }
   const offbeat = (at) => (at % 2 === 1 ? swingNow * stepLen : 0);
   // (a phrase's downbeat stays on the beat: the lean grows into the phrase and comes back for the next)
@@ -2133,20 +2214,20 @@ function create(opts = {}) {
 
   function composeDeep(t) {
     phraseNo++;
-    const f = formAt(phraseNo), role = ROLES[f.role], letter = f.letter, answer = phraseNo % 2 === 1, L = H.scale.length;
+    const f = formAt(phraseNo), role = roleOf(f), letter = f.letter, answer = phraseNo % 2 === 1, L = H.scale.length;
     formNow = f;
     budget = Math.min(2, budget + 0.12 + 0.3 * persona.adventure);
     if (f.k === 0) {
       if (f.sec === 0) {
         // once each whole form has gone by, the motifs move on a little
         if (f.form > 0 && drift > 0) driftAll(t);
-        emit('form', { time: t, form: f.form, sections: forms[f.form].sections.map((s) => ({ role: s.role, section: s.letter, phrases: s.len })), ...(forms[f.form].tilt ? { tilt: forms[f.form].tilt } : {}) });
+        emit('form', { time: t, form: f.form, kind: forms[f.form].kind, sections: forms[f.form].sections.map((s) => ({ role: s.role, section: s.letter, phrases: s.len })), ...(forms[f.form].tilt ? { tilt: forms[f.form].tilt } : {}) });
       }
       // breath: as in classic, but never in a swell or a return, which carry the form
       const b = BR(), was = resting;
       resting = T.breath > 0 && phraseNo > 0 && phraseNo - lastRest > 8 && !was && b < T.breath && f.role !== 'swell' && f.role !== 'return';
       if (resting) lastRest = phraseNo;
-      if (N && was !== resting) N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, 5);
+      if (N && was !== resting) { layerBudget(t); N.padBus.gain.setTargetAtTime(layerLevel('pad'), t, 5); }
       emit('section', { time: t, section: letter, phrase: phraseNo, rest: resting, role: f.role });
     }
     const own = P[scene.place].motif;
@@ -2165,7 +2246,7 @@ function create(opts = {}) {
     if (th) { m = themeMotif(th, letter, answer, f.k, f.form); how = m.how; }
     else {
       // (more disordered than the section wants: fewer changed memories; more orderly: more)
-      const want = { intro: 0.3, statement: 0.12, contrast: 0.35, swell: 0.4, breakdown: 0.45, return: 0.15, coda: 0.5 }[f.role] * (0.6 + 0.8 * persona.answer) * clamp(1 - 2 * disorder(), 0.2, 2);
+      const want = { intro: 0.3, statement: 0.12, contrast: 0.35, swell: 0.4, breakdown: 0.45, return: 0.15, coda: 0.5, moment: 0.2 }[f.role] * (0.6 + 0.8 * persona.answer) * clamp(1 - 2 * disorder(), 0.2, 2);
       if (memory.length >= 3 && KR() < want) { m = recall(letter); if (m) { how = m.how; recalled = true; } }
       // (each section's first motif from a stream of its own, so it is the same whatever the mood)
       if (!m) m = (motifs[letter] ||= deepMotif(undefined, mulberry((seed ^ 0xd5e4) + letter.charCodeAt(0) * 7919)));
@@ -2174,7 +2255,7 @@ function create(opts = {}) {
     const seq = answer || stated ? 0 : [0, 1, -1, 2][(KR() * 4) | 0];
     let shift = Math.round(role.lift * (f.role === 'swell' ? 0.5 + f.x : 1)) + seq + Math.round(2 * intensity);
     const top = Math.max(...m.deg) + shift;
-    if (top + L <= 11 && surprise(1.2, 0.12 + 0.1 * persona.adventure)) { shift += L; stir(f); } // a phrase an octave up
+    if (!f.mask && top + L <= 11 && surprise(1.2, 0.12 + 0.1 * persona.adventure)) { shift += L; stir(f); } // a phrase an octave up
     const crowdNow = crowd(t), over_ = clamp(crowdNow - 1, 0, 1);
     const heard = th ? (stated ? 2.2 : 1.3) : recalled ? 1.25 : 1;
     const pPlay = clamp(T.density * T.S.density * 1.0 * role.density * (1 + 1.4 * intensity) * heard * clamp(1.35 - 0.45 * crowdNow, 0.55, 1.3) * (0.8 + 0.4 * noise(3, phraseNo / 6)), 0.06, 0.97);
@@ -2220,10 +2301,11 @@ function create(opts = {}) {
   function stepDeep(t, inPhrase) {
     if (inPhrase === 0) {
       if (T.meter !== meter) { meter = T.meter; emit('meter', { time: t, meter: `${meter}/4`, beats: meter }); }
+      reform(phraseNo + 1);
       const f = formAt(phraseNo + 1);
       formNow = f;
       if (f.k === 0) cadence = pickCadence(f.role);
-      if ((f.k === 0 || chordAt < 0 || phraseNo + 1 - chordAt >= harmonicRhythm(f) || f.last || t >= padNext) && t - lastPad >= 6) {
+      if ((f.k === 0 || chordAt < 0 || phraseNo + 1 - chordAt >= harmonicRhythm(f) || (f.last && !f.mask) || t >= padNext) && t - lastPad >= 6) {
         chordAt = phraseNo + 1; padNext = Infinity; pad(t);
       }
       composeDeep(t);
@@ -2551,7 +2633,7 @@ function create(opts = {}) {
   function moodOver(m, base) {
     const o = { ...base };
     for (const [k, v] of Object.entries(m || {})) {
-      if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter', 'gentle'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme, arc, meter or gentle.`);
+      if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter', 'gentle', 'form'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme, arc, meter, gentle or form.`);
       if (v == null) { delete o[k]; continue; }
       if (k === 'key') o.key = rootOf(v, 'setMood key');
       else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
@@ -2560,6 +2642,7 @@ function create(opts = {}) {
       else if (k === 'echoes') o.echoes = echoesOf(v, 'setMood');
       else if (k === 'cycle') o.cycle = cycleOf(v, 'setMood');
       else if (k === 'meter') o.meter = meterOf(v, 'setMood');
+      else if (k === 'form') o.form = formOf(v, 'setMood');
       else if (k === 'harmony') o.harmony = harmonyOf(v, 'setMood');
       else if (k === 'theme') o.theme = themeOf(v, 'setMood');
       else if (k === 'tempo') o.tempo = num('setMood', k, v, ...TEMPO_RANGE);
@@ -2830,6 +2913,7 @@ function create(opts = {}) {
         mix[k] = clamp(+v || 0, 0, 2);
         if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
+      layerBudget(ctx ? ctx.currentTime : 0, 1);
     },
     /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'cue', 'transition', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'arc', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
@@ -2845,7 +2929,7 @@ function create(opts = {}) {
       return {
         key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
         samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc, meter: T.meter, gentle: T.gentle },
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc, meter: T.meter, gentle: T.gentle, form: T.form },
         glide: glide && ctx ? { fields: Object.fromEntries(Object.entries(glide.fields).map(([k, [, b]]) => [k, b])), progress: +clamp((ctx.currentTime - glide.t0) / Math.max(1e-6, glide.t1 - glide.t0), 0, 1).toFixed(3), ends: glide.t1 } : null,
         resting, drifts, weather: +weatherV.toFixed(3), width: T.width, unfolding: !!ctx && ctx.currentTime < unfoldEnd,
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
@@ -2856,7 +2940,8 @@ function create(opts = {}) {
         quality: QUALITY, clock: clock ? 'worker' : timer ? 'timer' : 'manual',
         intensity: +intensity.toFixed(3), duck: duckLevel,
         composer: COMPOSER,
-        form: DEEP ? { role: formNow.role, section: formNow.sec + 1, of: formNow.of, phrase: formNow.k + 1, phrases: formNow.len, number: formNow.form + 1, cadence } : null,
+        layers: { sounding: sounding.filter((k) => !back.has(k)), back: LAYERS.filter((k) => back.has(k)), budget: BUDGET },
+        form: DEEP ? { role: formNow.role, section: formNow.sec + 1, of: formNow.of, phrase: formNow.k + 1, phrases: formNow.len, number: formNow.form + 1, kind: forms[formNow.form].kind, cadence: formNow.mask ? null : cadence } : null,
         tension: DEEP ? +tensS.toFixed(3) : null,
         entropy: DEEP && entropyNow != null ? { now: +entropyNow.toFixed(2), want: +entropyWant().toFixed(2) } : null,
         persona: DEEP ? { swing: persona.swing, rubato: persona.rubato, adventure: persona.adventure, answer: persona.answer, space: persona.space, form: FORMS[persona.form].join(' ') } : null,
@@ -3092,7 +3177,7 @@ async function renderWav(opts = {}) {
 
 
 
-const HushEngine = { create, simple, render, renderWav, toWav, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, METERS, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+const HushEngine = { create, simple, render, renderWav, toWav, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, METERS, FORM_KINDS, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
 if (typeof module !== 'undefined' && module.exports) module.exports = HushEngine;
 global.HushEngine = HushEngine;
 })(typeof window !== 'undefined' ? window : globalThis);
