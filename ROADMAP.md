@@ -106,16 +106,16 @@ A written ruleset that turns the lessons into Hush's own model. Four of its rule
 - [x] **Moments**: a second kind of form, for sleep, focus and long listening. Still states with tendency masks, in 3:2 proportions, no cadences, starting mid-stream
 - [x] **A layer budget**: no more than about five layers sounding at once; the quietest step back
 
-## 1.3: styles as plug-ins (now)
+## 1.3: styles as plug-ins
 
 - [x] **Plug-ins.** Layers and instruments become modules with a small, documented interface, so anyone can add their own (a plucked string, granular textures from samples)
 - [x] **Hush Drone, the first plug-in**: modelled guitar strings, amps and tape echo that follow Hush's chords, in its own repo with its own page
 - [x] **Harmonic voices**: a line carried in the loud upper harmonic of a drone
 
-## 1.4: tools for musicians
+## 1.4: tools for musicians (now)
 
-- [ ] **Stems.** The same render, one WAV per layer.
-- [ ] **MIDI out.** Send the notes to a DAW or hardware synth.
+- [x] **Stems.** The same render, one WAV per layer.
+- [x] **MIDI out.** Send the notes to a DAW or hardware synth.
 
 ## 1.5: more sound
 

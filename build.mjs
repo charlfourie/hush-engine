@@ -19,7 +19,7 @@ const body = src
 const iife = `${banner}(function (global) {
 'use strict';
 ${body}
-const HushEngine = { create, simple, render, renderWav, toWav, SOUNDS, HARMONIES, PROGRESSIONS, THEMES, definePlace, modulationPath, longestRepeat, PRESETS, SCALES, METERS, FORM_KINDS, STYLES, ROOMS, STINGERS, DEFAULT_SAMPLES, LAYERS, NOTE_NAMES, TEMPO_RANGE, VERSION };
+const HushEngine = ${src.match(/^export default (\{.*\});$/m)[1]};
 if (typeof module !== 'undefined' && module.exports) module.exports = HushEngine;
 global.HushEngine = HushEngine;
 })(typeof window !== 'undefined' ? window : globalThis);
