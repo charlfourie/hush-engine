@@ -1,4 +1,4 @@
-// Type definitions for Hush Engine 1.1.0, for require() and the HushEngine global.
+// Type definitions for Hush Engine 1.1.1, for require() and the HushEngine global.
 // Written by build.mjs from hush.d.mts: edit that file instead.
 
 export = HushEngine;

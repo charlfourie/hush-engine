@@ -1,4 +1,4 @@
-/*! Hush Engine 1.1.0 · MIT · https://github.com/charlfourie/hush-engine */
+/*! Hush Engine 1.1.1 · MIT · https://github.com/charlfourie/hush-engine */
 (function (global) {
 'use strict';
 /*
@@ -31,7 +31,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -625,6 +625,10 @@ function create(opts = {}) {
   let ctx = opts.context || null;
   const ownCtx = !opts.context;
   let N = null, running = false, timer = null, clock = null, analyser = null, disposed = false;
+  // A stopped engine on a shared context is "parked" once its fade is done: the mix is cut off from
+  // the output, so nothing pulls the sources, reverbs and echoes and they cost nothing. Left joined,
+  // a silent engine convolves and filters at full cost, and a page with a few of them crackles.
+  let parked = false, parkTok = 0;
   const voices = []; // melody notes still ringing: { end, out }
   let skipped = 0, stolen = 0, lastTick = 0;
   const startPlace = opts.place ?? Object.keys(P)[0];
@@ -2593,7 +2597,8 @@ function create(opts = {}) {
       // iOS 16.4+: 'playback' lets the music play with the ringer switch on silent, like any music app
       if (!offline && ownCtx && opts.audioSession !== false && nav.audioSession) { try { nav.audioSession.type = 'playback'; } catch (e) { /* not allowed here */ } }
       if (ctx.state !== 'running' && ctx.resume && !offline) ctx.resume().catch?.(() => {});
-      running = true;
+      running = true; parkTok++;
+      if (parked) { N.master.connect(N.widthIn); parked = false; }
       const t = ctx.currentTime;
       nextT = t + 0.1; padNext = t + 0.1; droneNext = t + 15 + R() * 15; revoiceNext = t + 50 + R() * 30; keyNext = t;
       // the loops start turning from now, each from its own point in its cycle
@@ -2619,7 +2624,7 @@ function create(opts = {}) {
       tick();
       emit('start', { time: t });
     },
-    /** Fade out over two seconds. An engine-owned audio context is suspended afterwards. */
+    /** Fade out over two seconds. Afterwards an engine-owned audio context is suspended, and on a shared one the engine is cut off from its output so it costs nothing until start(). */
     stop() {
       if (!N || !running) return;
       running = false; stopClock();
@@ -2628,6 +2633,10 @@ function create(opts = {}) {
       N.master.gain.setValueAtTime(N.master.gain.value, t);
       N.master.gain.linearRampToValueAtTime(0, t + 2);
       if (ownCtx) setTimeout(() => { if (!running && !disposed && ctx.suspend) ctx.suspend(); }, 2300);
+      else if (typeof ctx.startRendering !== 'function') {
+        const tok = ++parkTok;
+        setTimeout(() => { if (tok === parkTok && !running && !disposed && !parked) { N.master.disconnect(N.widthIn); parked = true; } }, 2300);
+      }
       emit('stop', { time: t });
     },
     /**
