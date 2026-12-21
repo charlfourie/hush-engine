@@ -39,6 +39,13 @@ h.setMood({ bright: 0.2, tempo: 36, gentle: 1 }, { over: 2700 });
 h.setVolume(0, { over: 60 });
 h.on('glide', (e) => e.fields.length);
 const g: number = h.state.target.gentle; void g;
+const deep: Engine = create({ composer: 'classic' }); void deep;
+// @ts-expect-error not a composer
+create({ composer: 'fancy' });
+h.on('form', (e) => e.sections.map((s) => s.role + s.phrases));
+h.on('chord', (e) => e.cadence === 'deceptive');
+h.on('phrase', (e) => e.recall ?? e.voices?.includes('counter'));
+const where = h.state.form?.role, tense: number | null = h.state.tension, swing = h.state.persona?.swing; void where; void tense; void swing;
 h.clearMood();
 h.addPlace('tower', { style: 'cathedral' }).setPlace('tower');
 const off = h.on('chord', (e) => { const n: string | undefined = e.name; const at: number | undefined = e.sus?.resolves; void n; void at; });

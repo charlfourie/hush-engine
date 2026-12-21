@@ -188,9 +188,9 @@ test('setMood fields can be handed back to the place', () => {
   assert.deepEqual(hush.mood, {});
 });
 
-test('the composer: answers come home, sections follow the form, chords return to the tonic, notes stay near the beat', () => {
+test('the classic composer: answers come home, sections follow the form, chords return to the tonic, notes stay near the beat', () => {
   const ctx = new MockAudioContext();
-  const hush = create({ seed: 11, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.6 } } });
+  const hush = create({ composer: 'classic', seed: 11, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.6 } } });
   const phrases = [], sections = [], chords = [], bells = [];
   hush.on('phrase', (d) => phrases.push(d));
   hush.on('section', (d) => sections.push(d.section));
@@ -414,11 +414,12 @@ test('the clock is a page timer in Node and manual with autoUpdate: false', () =
 });
 
 test('intensity: busier, higher, more tension and an arpeggio rising in, same key', () => {
-  const run = (level) => {
+  const run = (level, composer = 'classic') => {
     const ctx = new MockAudioContext();
-    const hush = create({ seed: 12, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.3, style: 'glass' } } });
-    const notes = [], chords = [], pulses = [];
+    const hush = create({ composer, seed: 12, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.3, style: 'glass' } } });
+    const notes = [], chords = [], pulses = [], melody = [];
     hush.on('bell', (d) => notes.push(d.note));
+    hush.on('phrase', (d) => melody.push(...d.degrees));
     hush.on('chord', (d) => chords.push(d.degree));
     hush.on('pulse', () => pulses.push(1));
     hush.start();
@@ -426,7 +427,7 @@ test('intensity: busier, higher, more tension and an arpeggio rising in, same ke
     advance(ctx, hush, 600);
     const scale = hush.places.p.scale;
     for (const m of notes) assert.ok(scale.includes(((m - 2) % 12 + 12) % 12), `note ${m} out of D Dorian`);
-    return { n: notes.length, mean: notes.reduce((a, b) => a + b, 0) / notes.length, home: chords.filter((c) => c === 0).length / chords.length, pulses: pulses.length, chords: chords.length };
+    return { n: notes.length, mean: notes.reduce((a, b) => a + b, 0) / notes.length, home: chords.filter((c) => c === 0).length / chords.length, pulses: pulses.length, chords: chords.length, melody: melody.reduce((a, b) => a + b, 0) / melody.length };
   };
   const calm = run(0), tense = run(1);
   assert.ok(tense.n > calm.n * 1.5, `notes ${calm.n} → ${tense.n}`);
@@ -435,6 +436,13 @@ test('intensity: busier, higher, more tension and an arpeggio rising in, same ke
   assert.equal(calm.pulses, 0);
   assert.ok(tense.pulses > 100, 'the arpeggio rises in');
   assert.ok(tense.chords > calm.chords, 'chords change more often');
+  // the deep composer: the same, but its chords follow the form, so only busier, higher and the arpeggio
+  const dc = run(0, 'deep'), dt = run(1, 'deep');
+  assert.ok(dt.n > dc.n * 1.5, `deep: notes ${dc.n} → ${dt.n}`);
+  // (the melody: the answering and counter voices below it come in more as the music gets busier)
+  assert.ok(dt.melody > dc.melody + 1, `deep: register ${dc.melody.toFixed(1)} → ${dt.melody.toFixed(1)} degrees`);
+  assert.equal(dc.pulses, 0);
+  assert.ok(dt.pulses > 100, 'deep: the arpeggio rises in');
 });
 
 test('intensity eases rather than jumping', () => {
@@ -523,12 +531,12 @@ test('ducking: by hand, and following a dialogue signal', () => {
 import { readFileSync } from 'node:fs';
 import { longestRepeat } from '../dist/hush.mjs';
 
-test('compatibility: with drift off, the same seed gives exactly the notes 0.4 gave', () => {
+test('compatibility: the classic composer with drift off gives exactly the notes 0.4 gave', () => {
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/v0.4-notes.json', import.meta.url), 'utf8'));
   for (const [k, want] of Object.entries(fixture)) {
     const [seed, place] = k.split(':');
     const ctx = new MockAudioContext();
-    const hush = create({ seed: +seed, context: ctx, autoUpdate: false, samples: false, place, drift: 0 });
+    const hush = create({ composer: 'classic', seed: +seed, context: ctx, autoUpdate: false, samples: false, place, drift: 0 });
     const log = [];
     hush.on('bell', (d) => log.push(['bell', +d.time.toFixed(3), d.note]));
     hush.on('chord', (d) => log.push(['chord', +d.time.toFixed(3), d.notes.join(',')]));
@@ -561,8 +569,8 @@ const familiar = (ph, early, from) => {
 
 test('drift: the motifs move on after each full form, so the second hour is not the first again', () => {
   const seeds = [1, 42, 777];
-  const still = seeds.map((s) => familiar(shapes(s, 7200, { drift: 0 }), 1800, 5400));
-  const moving = seeds.map((s) => familiar(shapes(s, 7200), 1800, 5400));
+  const still = seeds.map((s) => familiar(shapes(s, 7200, { drift: 0, composer: 'classic' }), 1800, 5400));
+  const moving = seeds.map((s) => familiar(shapes(s, 7200, { composer: 'classic' }), 1800, 5400));
   const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   assert.ok(avg(still) > 0.8, `without drift most late phrases are old ones (${avg(still).toFixed(2)})`);
   assert.ok(avg(moving) < 0.6, `with drift most late phrases are new (${avg(moving).toFixed(2)})`);
@@ -1025,7 +1033,7 @@ test('colour harmony: pentatonic places borrow chords from their parent scale; c
     assert.ok(p.scale.includes(pcOf(b.note - p.root)) || (ch && ch.colour), 'the melody stays pentatonic, but for borrowed notes');
   }
   const custom = colourRun({ places: { x: { root: 'C', mode: [0, 2, 3, 7, 8] } } }, 200).chords;
-  assert.ok(custom.length && custom.every((c) => c.name === undefined), 'a custom scale keeps plain harmony');
+  assert.ok(custom.length && custom.every((c) => c.colour === undefined && c.progression === undefined), 'a custom scale keeps plain harmony');
 });
 
 test('colour harmony never touches plain: the same seed plays the same notes with harmony plain', () => {
@@ -1069,7 +1077,7 @@ test('themes: off by default, checked, and every A section opens with the theme'
   const ctx = new MockAudioContext();
   assert.throws(() => create({ context: ctx, theme: { head: [[0, 1]], tail: [[0, 0], [4, 1]] } }), /theme must be/);
   assert.throws(() => definePlace('x', { theme: { head: [[4, 1], [2, 0]], tail: [[0, 0], [4, 1]] } }), /positions rising/);
-  const { phrases } = themeRun({ place: 'harbour', theme: true, drift: 0 }, 1200);
+  const { phrases } = themeRun({ place: 'harbour', theme: true, drift: 0, composer: 'classic' }, 1200);
   const { THEMES } = require('../dist/hush.js');
   const head = THEMES.felt.head.map((n) => n[1]);
   const opens = phrases.filter((p) => p.section === 'A' && p.phrase % 8 === 0 && !p.rest);
@@ -1618,4 +1626,129 @@ test('setVolume { over } fades the master on a smooth curve; without it, as befo
   for (let i = 1; i < c.length; i++) assert.ok(c[i] <= c[i - 1] + 1e-9, 'falls steadily');
   hush.setVolume(0.5);
   assert.equal(ctx.nodes.flatMap((n) => n.gain.events.filter(([m]) => m === 'setValueCurveAtTime')).length, 1, 'no curve without over');
+});
+
+// ---------- 1.0: the deep composer ----------
+
+function deepRun(o = {}, seconds = 900) {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: o.seed ?? 7, context: ctx, autoUpdate: false, samples: false, ...o });
+  const ev = { form: [], section: [], phrase: [], chord: [], bell: [], tension: [] };
+  for (const k of ['form', 'section', 'phrase', 'chord', 'bell']) hush.on(k, (d) => ev[k].push(d));
+  hush.start();
+  for (let t = 0; t < seconds; t += 5) { advance(ctx, hush, 5); ev.tension.push([hush.state.form.role, hush.state.tension]); }
+  return { hush, ctx, ...ev };
+}
+
+test('deep composer: the default, checked, and classic is a switch away', () => {
+  const h = create({ samples: false, context: new MockAudioContext(), autoUpdate: false });
+  assert.equal(h.state.composer, 'deep');
+  assert.throws(() => create({ composer: 'fancy', context: new MockAudioContext() }), /composer must be/);
+  const c = create({ composer: 'classic', samples: false, context: new MockAudioContext(), autoUpdate: false });
+  assert.equal(c.state.composer, 'classic');
+  assert.equal(c.state.form, null); assert.equal(c.state.persona, null); assert.equal(c.state.tension, null);
+});
+
+test('deep composer: each seed is its own composer, and the same seed is always the same one', () => {
+  const p = (seed) => create({ seed, samples: false, context: new MockAudioContext(), autoUpdate: false }).state.persona;
+  assert.deepEqual(p(5), p(5));
+  const all = [1, 2, 3, 4, 5, 6, 7, 8].map(p);
+  assert.ok(new Set(all.map((x) => JSON.stringify(x))).size === 8, 'eight seeds, eight personalities');
+  assert.ok(new Set(all.map((x) => x.form)).size >= 2, 'more than one favourite form');
+  assert.ok(all.some((x) => x.swing === 0) && all.some((x) => x.swing > 0), 'some swing, some play it straight');
+  for (const x of all) for (const k of ['rubato', 'adventure', 'answer', 'space']) assert.ok(x[k] >= 0 && x[k] <= 1, k);
+});
+
+test('deep composer: phrases make sections with roles, sections make forms, and forms vary', () => {
+  const { form, section, hush } = deepRun({}, 1500);
+  assert.ok(form.length >= 2, `${form.length} forms`);
+  assert.equal(form[0].sections[0].role, 'intro', 'the first form opens with an intro');
+  assert.ok(form.slice(1).every((f) => f.sections.every((s) => s.role !== 'intro')), 'later forms do not');
+  // the sections played are the sections planned, in order
+  const planned = form.flatMap((f) => f.sections.map((s) => s.role));
+  assert.deepEqual(section.map((s) => s.role), planned.slice(0, section.length));
+  assert.ok(section.every((s) => ['A', 'B', 'C'].includes(s.section)));
+  assert.ok(new Set(planned).size >= 6, 'statement, contrast, swell, breakdown, return and coda all come');
+  const st = hush.state.form;
+  assert.ok(st.section >= 1 && st.section <= st.of && st.phrase >= 1 && st.phrase <= st.phrases && st.number >= 2);
+});
+
+test('deep composer: tension follows the form, and the timbre follows the tension', () => {
+  const { tension } = deepRun({ seed: 3 }, 1500);
+  const avg = (role) => { const v = tension.filter(([r]) => r === role).map(([, x]) => x); return v.reduce((a, b) => a + b, 0) / v.length; };
+  assert.ok(avg('swell') > avg('breakdown') + 0.1, `swell ${avg('swell').toFixed(2)} over breakdown ${avg('breakdown').toFixed(2)}`);
+  assert.ok(avg('swell') > avg('intro'), 'and over the intro');
+  assert.ok(tension.every(([, x]) => x >= 0 && x <= 1));
+});
+
+test('deep composer: functional harmony with cadences planned at the ends of sections', () => {
+  let cadences = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    for (const place of ['harbour', 'attic', 'dawn']) {
+      const { chord, phrase } = deepRun({ seed, place }, 900);
+      assert.equal(chord[0].degree, 0, 'the first chord is home');
+      assert.ok(chord.every((c) => !c.name.includes('°')), `no diminished chords (${place})`);
+      for (const c of chord.filter((x) => x.cadence)) {
+        cadences++;
+        if (c.cadence === 'authentic' || c.cadence === 'plagal') assert.equal(c.degree, 0, `${c.cadence} lands home`);
+        if (c.cadence === 'half') assert.notEqual(c.degree, 0, 'a half cadence stays away');
+        if (c.cadence === 'deceptive') assert.notEqual(c.degree, 0, 'a deceptive cadence turns away from home');
+      }
+      // chords change at the top of a phrase (or when a key arrives)
+      const tops = new Set(phrase.map((p) => p.time.toFixed(4)));
+      assert.ok(chord.filter((c) => tops.has(c.time.toFixed(4))).length >= chord.length - 1, 'on the phrase');
+    }
+  }
+  assert.ok(cadences > 20, `${cadences} cadences`);
+});
+
+test('deep composer: voice leading in the pads, and voices that answer the melody', () => {
+  const { chord, phrase } = deepRun({ seed: 2, place: 'harbour' }, 1500);
+  const moves = chord.slice(1).map((c, i) => Math.abs(c.bass - chord[i].bass));
+  assert.ok(moves.reduce((a, b) => a + b, 0) / moves.length <= 5, 'the bass moves a short way');
+  for (const c of chord) {
+    const up = c.notes.slice(1);
+    for (let i = 1; i < up.length; i++) assert.ok(up[i] - up[i - 1] >= 3 || c.name.includes('/'), `${c.notes}: voices apart`);
+    for (let i = 0; i < c.notes.length; i++) for (let j = i + 1; j < c.notes.length; j++) assert.notEqual(((c.notes[j] - c.notes[i]) % 12 + 12) % 12, 1, `no semitone in ${c.notes}`);
+  }
+  const voices = new Set(phrase.flatMap((p) => p.voices || []));
+  assert.ok(voices.has('answer') && voices.has('counter'), `answers and counter-melodies: ${[...voices]}`);
+  // every played answer still ends on a tone of home
+  for (const p of phrase.filter((x) => x.answer && x.played && !x.motif && x.degrees.length)) assert.ok([0, 2, 4].includes(((p.degrees.at(-1) % 7) + 7) % 7));
+});
+
+test('deep composer: it remembers its own motifs and brings them back changed', () => {
+  const { phrase } = deepRun({ seed: 4 }, 1800);
+  const kinds = new Set(phrase.filter((p) => p.recall).map((p) => p.recall));
+  assert.ok(kinds.size >= 4, `recalled as ${[...kinds]}`);
+  assert.ok(phrase.findIndex((p) => p.recall) > 3, 'only once it has something to remember');
+});
+
+test('deep composer: humanised time floats the melody, but the beat stays exact', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 6, context: ctx, autoUpdate: false, samples: false, places: { p: { root: 'D', mode: 'dorian', density: 0.8, tempo: 50 } } });
+  const bells = [], phrases = [];
+  hush.on('bell', (d) => bells.push(d)); hush.on('phrase', (d) => phrases.push(d));
+  hush.start(); advance(ctx, hush, 900);
+  const step = 30 / 50;
+  for (let k = 1; k < phrases.length; k++) assert.ok(Math.abs(phrases[k].time - phrases[k - 1].time - 16 * step) < 1e-6, 'phrases on the grid');
+  const offs = bells.map((b) => { const x = (b.time - 0.1) / step; return (x - Math.round(x)) * step; });
+  assert.ok(offs.every((o) => o > -0.42 * step && o < 0.62 * step), 'never far from the beat');
+  assert.ok(offs.filter((o) => Math.abs(o) > 0.013).length > bells.length / 4, 'but not stuck to it');
+  // the cue grid is untouched
+  const t0 = hush.cue('discover', { at: 'bar' });
+  assert.ok(Math.abs(((t0 - 0.1) / step) % 8) < 1e-6 || Math.abs(((t0 - 0.1) / step) % 8 - 8) < 1e-6, 'cues still land on the bar');
+});
+
+test('deep composer: a sparse place is never silent for long, and wide leaps are rationed', () => {
+  const { bell, section } = deepRun({ seed: 8, places: { p: { root: 'C', density: 0.05 } } }, 1200);
+  const rests = section.filter((s) => s.rest).map((s) => s.time);
+  const t = bell.map((b) => b.time);
+  const gaps = t.slice(1).map((x, i) => [t[i], x - t[i]]).filter(([at]) => !rests.some((r) => at > r - 1 && at < r + 120));
+  assert.ok(Math.max(...gaps.map((g) => g[1])) < 30, `longest silence ${Math.max(...gaps.map((g) => g[1])).toFixed(1)} s`);
+  // leaps of a fourth or more inside a motif: some, but far fewer than steps
+  let steps = 0, leaps = 0;
+  const phrase = [1, 2, 3].flatMap((seed) => deepRun({ seed, places: { p: { root: 'C', density: 0.6 } } }, 900).phrase.filter((p) => !p.recall && !p.theme));
+  for (const p of phrase) for (let i = 1; i < p.degrees.length; i++) { const d = Math.abs(p.degrees[i] - p.degrees[i - 1]); if (d >= 3) leaps++; else steps++; }
+  assert.ok(leaps > 0 && leaps < steps / 2, `${leaps} leaps, ${steps} steps`);
 });

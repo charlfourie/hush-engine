@@ -42,7 +42,8 @@ It's small, dependency-free and built to live inside games: give it your audio c
 
 | | |
 |---|---|
-| 🎼 **Composed, not random** | Chord progressions from film and anime scores in open voicings with sixths, sevenths and ninths, motifs in question-and-answer phrases, bars and beats, and a rondo form. Tension builds and resolves home. |
+| 🎼 **Composed, not random** | Chord progressions from film and anime scores in open voicings with sixths, sevenths and ninths, motifs in question-and-answer phrases, bars and beats. Tension builds and resolves home. |
+| 🧠 **A composer with a memory** | Each seed is its own composer. It remembers its motifs and brings them back changed, plans cadences for the end of each section, shapes sections into a form (intro, statement, contrast, swell, breakdown, return, coda), lets voices answer and move against the melody, and breathes in time. [No extra controls](#the-deep-composer). |
 | 🔑 **Musical transitions** | The shortest one-note-at-a-time route between any two keys and modes. Tempo eases. Echoes cross-fade to the new beat. |
 | 🌫️ **Sound and space** | A slow seeded "weather" that moves light, reverb and stereo width together over minutes, layers that unfold one by one, mid-side width, and a mix kept clean: 80 Hz high-passes, a reverb free of low end, pre-delay in every room. |
 | ⏳ **Hours, not minutes** | Eno-style tape loops whose lengths never line up, motifs that drift after each full form, sections that rest, polymeter and free tape echoes. A built-in check measures how repetitive it gets over simulated hours. |
@@ -53,7 +54,7 @@ It's small, dependency-free and built to live inside games: give it your audio c
 | 🎮 **Made for games** | Your own `AudioContext` and mixer, your own game loop, scene changes that wait for the camera to settle, events on the audio clock. |
 | 🌱 **Deterministic** | The same seed and the same calls give the same music, so a saved game sounds the same when it loads. |
 | 🛡️ **Built to keep running** | A Web Worker clock that keeps time in background tabs, recovery from stalls without a burst of notes, a voice budget, a light mode for weak phones, iOS silent-switch handling, and every style checked in Chromium, Firefox and WebKit on every change. |
-| 🪶 **Small** | One file, no dependencies, about 24 KB gzipped (62 KB minified). Instruments load on demand. TypeScript types included. |
+| 🪶 **Small** | One file, no dependencies, about 34 KB gzipped (87 KB minified). Instruments load on demand. TypeScript types included. |
 
 ## Quick start
 
@@ -287,6 +288,22 @@ hush.setMood({ bright: 0.1, density: 0.05, tempo: 34, gentle: 1 }, { over: 45 * 
 setTimeout(() => hush.setVolume(0, { over: 300 }), 40 * 60 * 1000);
 ```
 
+## The deep composer
+
+From 1.0 the composer goes deeper, with no new controls: everything comes from the seed and from the music itself. `composer: 'classic'` on `create()` plays exactly the notes 0.9 played, for anyone who needs a saved seed to sound the same.
+
+- **A composer per seed.** The seed sets a personality: favourite rhythms and intervals, how much it swings and bends time, how adventurous its harmony is, how often it answers itself, how much silence it likes, the cadences it reaches for and the shape of its forms. `state.persona` shows it (read only).
+- **Memory and motifs.** The melody remembers the cells it has played and, later, brings one back transposed, slowed down, broken into a fragment and sequenced, backwards or upside down. The `phrase` event says so: `recall: 'retrograde'`.
+- **Functional harmony and tension.** Chords move as tonic, predominant and dominant, by the music's tension, and change on the phrase. Each section heads for a cadence chosen by its role and the seed: authentic or plagal (home), half (on the dominant) or deceptive (away, as a surprise). Under the second half of a swell the drone holds a dominant pedal. No diminished chords, so Lydian's predominant is II. The `chord` event carries `name` and, at the end of a section, `cadence`.
+- **Form.** Phrases make sections, and sections with roles (intro, statement, contrast, swell, breakdown, return, coda) make a form of five to ten minutes. Each new form is the seed's favourite shape again with changes, and the motifs drift between forms. A `form` event lists the sections; `state.form` says where you are.
+- **Voice leading between layers.** Pad chords move each voice the shortest way, the bass by the smallest step (the root at cadences), never a semitone between voices; the melody ends on the nearest chord tone and avoids parallel octaves and fifths with the bass; a lower voice answers when the melody stops early, and a counter-melody moves against it in swells and returns.
+- **Timbre that follows the tension.** The music's own tension (`state.tension`, from the form and the chord) brightens the filters, widens the pad's detune, adds shimmer to the bells and dries the reverb a little as it builds; it darkens and opens out as it settles.
+- **Better randomness.** Dynamics, how often the melody plays and its timing follow slow seeded noise instead of a fresh dice roll per note. New motifs are drawn from a Markov chain of steps learned from what the melody has played. Surprises (a wide leap, a deceptive cadence, a phrase an octave up) spend from a budget that refills slowly, so they never cluster.
+- **Space and density.** The composer counts the notes of the last ten seconds: a crowded mix leaves more notes out, plays fewer phrases and holds back its answering voices; a quiet one gets a note before the silence runs on past the seed's taste. Each melody note leans away from where the last few sat in the stereo field.
+- **Humanised time.** The beat stays exact, so cues, transitions and anything a game syncs to land on it; the melody floats around it, leaning ahead in a swell, settling back in a breakdown, broadening into the end of a section, swinging its offbeats by the seed's amount (less in 3/4 and 5/4).
+
+None of it depends on quality, samples or the voice budget, so a seed plays the same notes on every device, live or rendered. Over 30 minutes of three places and six seeds, against classic: twice as many different phrase shapes (52% of phrases against 29%), a shorter longest repeat (9 notes against 13), 18 different chords (counting sevenths, ninths and inversions) against 5 chord degrees, a bass that moves 30% less between chords, and about 18% more notes, counting the answering voices.
+
 ## The music theory inside
 
 | | |
@@ -297,7 +314,7 @@ setTimeout(() => hush.setVolume(0, { over: 300 }), 40 * 60 * 1000);
 | **Rhythm & meter** | Bars of four beats, phrases of two bars. Every note lands on the grid. |
 | **Tension & resolution** | Phrases come in pairs: a question ends on a tone of the current chord, often away from home; the answer comes home to the tonic chord. |
 | **Repetition & contrast** | Sections restate their motif, varied by sequence (moved up or down the scale) and by leaving notes out. New sections bring new motifs in a new register. |
-| **Form** | Sections of eight phrases in a rondo: A A B A C A. Sections can rest. Motifs drift once each full form has gone by. |
+| **Form** | Sections with roles (intro, statement, contrast, swell, breakdown, return, coda) of two to ten phrases, in forms that vary each time round; `composer: 'classic'` keeps eight-phrase sections in a rondo, A A B A C A. Sections can rest. Motifs drift once each full form has gone by. |
 | **Texture, dynamics & timbre** | Nine layers through one shared reverb. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Styles set the timbre. |
 
 ## Concepts
@@ -338,7 +355,8 @@ setTimeout(() => hush.setVolume(0, { over: 300 }), 40 * 60 * 1000);
 
 | Option | Default | |
 |---|---|---|
-| `seed` | 1 | The same seed and the same calls give the same music |
+| `seed` | 1 | The same seed and the same calls give the same music; each seed is also [its own composer](#the-deep-composer) |
+| `composer` | `'deep'` | `'classic'` plays exactly the notes 0.9 played |
 | `places` | `PRESETS.hush` | `{ id: place }` |
 | `place` | the first | Starting place |
 | `volume` | 0.5 | 0–1 |
@@ -385,7 +403,7 @@ setTimeout(() => hush.setVolume(0, { over: 300 }), 40 * 60 * 1000);
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, transition, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, transition, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding, composer, form, tension, persona }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
@@ -401,7 +419,8 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `tempo` | The tempo arrived: `{ tempo }` |
 | `room` | The room changed: `{ room }` |
 | `load` · `loaderror` | An instrument's samples arrived · couldn't load: `{ instrument }` · `{ instrument, error }` |
-| `section` · `phrase` | `{ section, phrase, rest }` · `{ section, phrase, answer, played, degrees, rest?, theme? }` |
+| `section` · `phrase` | `{ section, phrase, rest, role? }` · `{ section, phrase, answer, played, degrees, rest?, theme?, role?, recall?, voices? }` (`role`, `recall` and `voices` from the deep composer) |
+| `form` | The deep composer starts a form: `{ form, sections: [{ role, section, phrases }] }` |
 | `meter` | A new time signature began, with a new phrase: `{ meter, beats }` (`meter` like `'3/4'`) |
 | `glide` | A long glide arrived: `{ done: true, fields }` |
 | `arc` | The mood's slow arc moved on: `{ stage, level, seconds }` (stage `calm`, `building`, `peak`, `release`, or `off`) |
@@ -409,7 +428,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `swell` | A reversed note swelling into a chord: `{ note }` |
 | `drift` | The motifs moved on: `{ cycle, changed: [{ letter, how }] }` |
 | `weather` | The weather took a step: `{ value, amount }` (value −1 to 1) |
-| `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home. With colour harmony also `{ name, bass, colour, progression, sus? }`, `sus` being `{ note, resolves, at }` |
+| `chord` | `{ notes, duration, degree }`: MIDI notes; degree 0 is home. With colour harmony also `{ name, bass, colour, progression, sus? }`, `sus` being `{ note, resolves, at }`; with the deep composer `{ name, bass }`, and `cadence` on the chord a section ends on |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |
 | `intensity` | Intensity arrived at its target: `{ intensity }` |

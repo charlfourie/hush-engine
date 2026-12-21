@@ -87,6 +87,21 @@ From ambient production practice: movement over minutes, not seconds, a clean lo
 - [x] **Long glides.** `setMood(fields, { over })` over minutes or hours on the audio clock, and `setVolume(v, { over })` fades.
 - [ ] **Battery saver.** A lighter engine while the screen is off: one reverb, fewer voices.
 
+## 1.0: depth, not dials (now)
+
+Deeper music with no new controls: it all comes from the seed and the music itself. `composer: 'classic'` keeps 0.9's notes.
+
+- [x] **A composer per seed**: rhythms, intervals, swing, rubato, harmonic adventure, answers, silence, cadences and forms
+- [x] **Memory**: motifs remembered and brought back transposed, augmented, fragmented, backwards or inverted
+- [x] **Functional harmony**: tonic, predominant and dominant by tension; cadences planned per section; a dominant pedal in swells
+- [x] **Form**: sections with roles, forms that vary each time round
+- [x] **Voice leading between layers**: smallest-step pads, parallels avoided, answering voices and counter-melodies
+- [x] **Timbre that follows the tension**
+- [x] **Better randomness**: slow seeded noise, a Markov chain learned from the melody, a surprise budget
+- [x] **Space and density awareness**, in time and across the stereo field
+- [x] **Humanised time** around an exact beat
+- [x] **Signals for Hush Studio**: the form, tension, cadence, chord and phrase are events and state, ready to be patched as cables carrying musical ideas
+
 ## Beyond
 
 - [ ] **Ports.** The composer is pure logic, so it can be shared: Unity (C#) and Godot first, driving their own audio.
