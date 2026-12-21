@@ -38,6 +38,14 @@ It's small, dependency-free and built to live inside games: give it your audio c
 
 **Free forever.** Hush Engine is MIT-licensed and will never be paid, freemium or "pro". Its recorded instruments are public domain (CC0). Music you make with it is yours: use it in anything, commercial or not, with no royalties and no credit required.
 
+## Made for musicians, not instead of them
+
+Hush Engine is an instrument. It will never replace producers, composers or musicians, and it isn't trying to. Somebody still has to choose the places, shape the sound and decide what it should feel like.
+
+Use it to find ideas, build textures, score a world that never stops moving, or play along with. If your project can hire a composer, hire one, and give them Hush to work with.
+
+Hush isn't trained on anyone's music. It's written rules, synthesis and public domain recordings.
+
 ## Why it's different
 
 | | |
