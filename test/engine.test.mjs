@@ -790,7 +790,7 @@ test('unfold: the drone first, then each layer in turn; start({ unfold }) on a l
   // entry gains are the gains that get a linear ramp to 1: one per layer that waits its turn
   const ramps = ctx.nodes.filter((n) => n.kind === 'Gain').map((n) => n.gain.events.find(([m, v]) => m === 'linearRampToValueAtTime' && v === 1)).filter(Boolean);
   const ends = ramps.map(([, , at]) => +(at - t0).toFixed(3)).sort((a, b) => a - b);
-  assert.deepEqual(ends, [12 + 30, 20 + 30, 35 + 30, 50 + 30, 70 + 30], 'pad, texture, loops, melody, pulse');
+  assert.deepEqual(ends, [12 + 30, 20 + 30, 25 + 30, 35 + 30, 50 + 30, 70 + 30], 'pad, texture, overtones, loops, melody, pulse');
   assert.equal(hush.state.unfolding, true);
   advance(ctx, hush, 110);
   assert.equal(hush.state.unfolding, false);
@@ -809,7 +809,7 @@ test('mix: an 80 Hz high-pass on every layer but the low ones, a clean reverb, p
   const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false });
   hush.start();
   const hp = ctx.nodes.filter((n) => n.kind === 'BiquadFilter' && n.type === 'highpass');
-  assert.equal(hp.filter((n) => n.frequency.value === 80).length, 7, 'pad, melody, blips, pulse, loops, texture, wind');
+  assert.equal(hp.filter((n) => n.frequency.value === 80).length, 8, 'pad, melody, blips, pulse, loops, texture, wind, overtones');
   assert.equal(hp.filter((n) => n.frequency.value === 120).length, 1, 'into the reverb');
   for (const [name, room] of Object.entries(ROOMS)) assert.ok(room.pre >= 0.012, `${name} has pre-delay`);
 });
@@ -1864,4 +1864,38 @@ test('the Hush model, 1.2: no more than the budget of layers sound at once; the 
   const on = run(5), off = run(0);
   assert.deepEqual(off.back, []);
   assert.deepEqual(on.n, off.n, 'levels only, never notes');
+});
+
+test('harmonic voices: a line in the drone\'s harmonics, always in key, that never moves anything else', () => {
+  const play = (overtones) => {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed: 11, context: ctx, autoUpdate: false, samples: false, places: { a: { root: 'A', mode: 'aeolian', style: 'deep', ...(overtones != null ? { overtones } : {}) }, b: { root: 'E', mode: 'dorian', style: 'deep' } } });
+    const ot = [], notes = [];
+    hush.on('overtone', (e) => ot.push(e));
+    for (const ev of ['bell', 'chord', 'loop']) hush.on(ev, (e) => notes.push([ev, +e.time.toFixed(3), e.note ?? e.notes]));
+    hush.on('key', (e) => notes.push(['key', +e.time.toFixed(3)]));
+    hush.start(); advance(ctx, hush, 240);
+    hush.setPlace('b'); advance(ctx, hush, 120);
+    return { ot, notes, hush };
+  };
+  const { ot, notes, hush } = play();
+  assert.equal(hush.state.target.overtones, 0.8, 'deep sings by default');
+  assert.ok(ot.length > 12, `moves: ${ot.length}`);
+  const hs = new Set(ot.map((e) => e.harmonic));
+  assert.ok(hs.size >= 3, `uses several harmonics: ${[...hs]}`);
+  for (const e of ot) {
+    assert.ok([3, 4, 5, 6, 8, 9, 10, 12, 15, 16].includes(e.harmonic));
+    assert.ok(e.frequency >= 150 && e.frequency <= 1300, `${e.frequency} Hz`);
+  }
+  // mostly steps: a move skips more than one harmonic in the list only now and then
+  // and every note sounding is in the key of its moment (checked on the last place, E Dorian)
+  const last = ot.filter((e) => e.time > 330), dorianE = [4, 6, 7, 9, 11, 1, 2];
+  assert.ok(last.length);
+  for (const e of last) assert.ok(dorianE.includes(((Math.round(e.note) % 12) + 12) % 12), `${e.note} out of E Dorian`);
+  // the walk has its own stream: the music around it is the same with it silent
+  assert.deepEqual(play(0).notes, notes);
+  assert.equal(hush.state.overtone.harmonic, ot.at(-1).harmonic);
+  assert.throws(() => hush.setMood({ overtones: 'loud' }), /overtones/);
+  hush.setMix({ overtones: 0.5 });
+  assert.equal(hush.mix.overtones, 0.5);
 });

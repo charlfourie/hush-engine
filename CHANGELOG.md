@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased (1.3): plug-ins
+## 1.3.0 · 21 December 2026
 
-Instruments and effects that live outside the engine and follow its music; the first is [Hush Drone](https://github.com/charlfourie/hush-drone). Every seed plays the same notes as before.
+Plug-ins, and harmonic voices. Every seed plays the same notes as in 1.2; `deep` and `choir` gain a new voice on top.
+
+- **Harmonic voices** (rule 5 of the Hush model, after Deruty and Grachten): a new `overtones` layer sings a slow line inside the drone, one in-key harmonic of its root at a time (3rd to 16th, never the 7th, 11th or 13th, 150 Hz to 1.3 kHz), walking every two to four bars, leaning with the tension and reflecting off its walls, and following key changes. On in `deep` (0.8) and `choir` (0.5); `overtones` on a place or `setMood()`, `setMix({ overtones })`, the `overtone` event and `state.overtone`. Its own random stream, so nothing else moves.
 
 - **Plug-ins.** `create({ plugins })`, `use(plugin | id)`, `setParams(id, values)`, `plugins`. A plug-in is a plain object (`id`, `name`, `params` with ranges and labels, `room`/`echo` sends, `setup(host)`), so a tool can list it and draw its controls. It gets its own bus into Hush's mix, set like a layer with `setMix({ [id]: level })`, and a seeded random stream of its own.
 - **Places set plug-ins.** `plugins: { guitar: { drive: 0.9 } }` on a place, or `{ guitar: false }` to silence one there; values glide in with the place and are clamped to each parameter's range.

@@ -4,7 +4,7 @@
 
 export type ModeName = 'lydian' | 'ionian' | 'mixolydian' | 'dorian' | 'aeolian' | 'majpenta' | 'minpenta';
 export type NoteName = 'C' | 'C#' | 'Db' | 'D' | 'D#' | 'Eb' | 'E' | 'F' | 'F#' | 'Gb' | 'G' | 'G#' | 'Ab' | 'A' | 'A#' | 'Bb' | 'B';
-export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture' | 'loops';
+export type Layer = 'drone' | 'pad' | 'bells' | 'wind' | 'motion' | 'blips' | 'pulse' | 'texture' | 'loops' | 'overtones';
 export type StyleName = 'glass' | 'felt' | 'tape' | 'choir' | 'chime' | 'deep' | 'pulse' | 'kalimba' | 'harp' | 'vibes' | 'cathedral' | 'crystal' | 'nocturne' | 'airports';
 export type StingerName = 'discover' | 'arrive' | 'success' | 'reward' | 'danger' | 'fail' | 'pickup' | 'levelup' | 'secret';
 /** Cue names: every stinger, and the nouns people reach for first. */
@@ -63,6 +63,8 @@ export interface Place {
   motif?: number[] | true;
   /** How much of the tape-loop layer, 0–1. Default: the style's (0, or 1 for 'airports'). */
   loops?: number;
+  /** How loud the harmonic voice is, 0–1: a line sung in the drone's upper harmonics. Default: the style's (0; 0.8 for 'deep', 0.5 for 'choir'). */
+  overtones?: number;
   /** 'beat': echoes timed to the tempo; 'free': long tape echoes that drift against it. Default: the style's. */
   echoes?: 'beat' | 'free';
   /** Polymeter: the melody cell repeats every this many eighth notes (5–15), against the phrase. 0 is off. */
@@ -113,6 +115,7 @@ export interface Mood {
   space?: number | null;
   tempo?: number | null;
   loops?: number | null;
+  overtones?: number | null;
   echoes?: 'beat' | 'free' | null;
   cycle?: number | null;
   meter?: Meter | MeterName | null;
@@ -199,11 +202,13 @@ export interface State {
   room: RoomName;
   /** Loading state of each sampled instrument asked for so far. */
   samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
-  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter; gentle: number; form: FormKind };
+  target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; overtones: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter; gentle: number; form: FormKind };
   /** A setMood(…, { over }) glide in progress: where its fields are going, how far along (0–1), and the audio time it ends. */
-  glide: { fields: Partial<Record<'bright' | 'density' | 'noise' | 'space' | 'tempo' | 'loops' | 'breath' | 'width' | 'weather' | 'arc' | 'gentle', number>>; progress: number; ends: number } | null;
+  glide: { fields: Partial<Record<'bright' | 'density' | 'noise' | 'space' | 'tempo' | 'loops' | 'overtones' | 'breath' | 'width' | 'weather' | 'arc' | 'gentle', number>>; progress: number; ends: number } | null;
   /** The melody is resting for this section. */
   resting: boolean;
+  /** The harmonic voice: which harmonic of the drone's root it sings, and its pitch as a MIDI number (not a whole one: harmonics are in just intonation). */
+  overtone: { harmonic: number; note: number };
   /** How many times the motifs have drifted. */
   drifts: number;
   /** The echoes sounding now. */
@@ -260,6 +265,8 @@ export interface Events {
   form: { time: number; form: number; kind: FormKind; sections: { role: SectionRole; section: 'A' | 'B' | 'C'; phrases: number }[]; tilt?: 'storm' };
   meter: { time: number; meter: MeterName; beats: Meter };
   arc: { time: number; stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; level: number; seconds?: number };
+  /** The harmonic voice moved to another harmonic of the drone's root. */
+  overtone: { time: number; harmonic: number; note: number; frequency: number };
   loop: { time: number; voice: number; note: number; period: number; slow: boolean };
   swell: { time: number; note: number };
   /** A setMood(…, { over }) glide has arrived. */
@@ -422,7 +429,7 @@ export const PRESETS: {
   chartedDark: Record<string, Place>;
 };
 export const SCALES: Record<ModeName, number[]>;
-export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'hum' | 'dark'; leadSample?: InstrumentName; padSample?: InstrumentName; loopSample?: InstrumentName; loops: number; echoes: 'beat' | 'free'; reverse: number; slow: number; room?: RoomName; gain: number; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
+export interface Style { lead: 'bell' | 'piano' | 'whistle' | 'gamelan'; pad: 'saw' | 'organ' | 'choir' | 'hum' | 'dark'; leadSample?: InstrumentName; padSample?: InstrumentName; loopSample?: InstrumentName; loops: number; overtones: number; echoes: 'beat' | 'free'; reverse: number; slow: number; room?: RoomName; gain: number; drone: number; padLevel: number; leadLevel: number; density: number; octave: number; echo: number; tone: number; wow: number; crackle: number; arp: number }
 export const STYLES: Record<StyleName, Style>;
 export const ROOMS: Record<RoomName, { secs: number; damp: number; pre: number; early: number }>;
 export const DEFAULT_SAMPLES: string;
