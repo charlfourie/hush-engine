@@ -1,4 +1,4 @@
-// Type definitions for Hush Engine 1.1.1, for require() and the HushEngine global.
+// Type definitions for Hush Engine 1.2.0, for require() and the HushEngine global.
 // Written by build.mjs from hush.d.mts: edit that file instead.
 
 export = HushEngine;
@@ -72,6 +72,8 @@ declare namespace HushEngine {
     cycle?: number;
     /** Beats in a bar: 3, 4 or 5 ('3/4', '4/4', '5/4' too). Changes wait for the next phrase. Default: create()'s, or 4. */
     meter?: Meter | MeterName;
+    /** Deep composer: 'journey' (sections heading for cadences) or 'moments' (still states, no cadences). Changes wait for the next section. Default: create()'s, or 'journey'. */
+    form?: FormKind;
     /** How often a whole section rests, 0–1. Default 0. */
     breath?: number;
     /** Stereo width, 0 (mono) to 2 (very wide). Default 1. */
@@ -117,6 +119,7 @@ declare namespace HushEngine {
     echoes?: 'beat' | 'free' | null;
     cycle?: number | null;
     meter?: Meter | MeterName | null;
+    form?: FormKind | null;
     breath?: number | null;
     width?: number | null;
     weather?: number | null;
@@ -129,7 +132,9 @@ declare namespace HushEngine {
 
   export type Composer = 'deep' | 'classic';
   /** What a section does in the deep composer's form. */
-  export type SectionRole = 'intro' | 'statement' | 'contrast' | 'swell' | 'breakdown' | 'return' | 'coda';
+  export type SectionRole = 'intro' | 'statement' | 'contrast' | 'swell' | 'breakdown' | 'return' | 'coda' | 'moment';
+  /** The kind of form the deep composer writes: a journey heading for cadences, or moments (still states with no cadences, for sleep, focus and long listening). */
+  export type FormKind = 'journey' | 'moments';
   export type Cadence = 'authentic' | 'plagal' | 'half' | 'deceptive';
 
   export interface Options {
@@ -181,6 +186,10 @@ declare namespace HushEngine {
     meter?: Meter | MeterName;
     /** Plug-ins to add: instruments or effects that follow the music (see Plugin). Each one's level can be set in mix by its id. */
     plugins?: Plugin[];
+    /** The deep composer's form for every place that doesn't choose: 'journey' (default) or 'moments'. */
+    form?: FormKind;
+    /** The layer budget: how many layers may sound at once before the least heard step back to a third (levels only, never notes). Default 5; 0 is no limit. */
+    budget?: number;
     /** Where the sampled instruments live (default DEFAULT_SAMPLES), false for synth only, or your own loader. */
     samples?: string | false | { baseUrl?: string; fetch?: (url: string) => Promise<{ ok: boolean; status?: number; json(): Promise<any>; arrayBuffer(): Promise<ArrayBuffer> }> };
   }
@@ -193,7 +202,7 @@ declare namespace HushEngine {
     room: RoomName;
     /** Loading state of each sampled instrument asked for so far. */
     samples: Partial<Record<InstrumentName, 'loading' | 'ready' | 'failed' | 'off'>>;
-    target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter; gentle: number };
+    target: { key: string; mode: string; tempo: number; style: StyleName; room: RoomName; bright: number; density: number; noise: number; space: number; loops: number; echoes: 'beat' | 'free'; cycle: number; breath: number; width: number; weather: number; harmony: Harmony; theme: boolean; arc: number; meter: Meter; gentle: number; form: FormKind };
     /** A setMood(…, { over }) glide in progress: where its fields are going, how far along (0–1), and the audio time it ends. */
     glide: { fields: Partial<Record<'bright' | 'density' | 'noise' | 'space' | 'tempo' | 'loops' | 'breath' | 'width' | 'weather' | 'arc' | 'gentle', number>>; progress: number; ends: number } | null;
     /** The melody is resting for this section. */
@@ -230,7 +239,9 @@ declare namespace HushEngine {
     duck: number;
     composer: Composer;
     /** Deep composer: where the form is (section n of `of`, phrase n of `phrases`, form `number`) and the cadence the section is heading for. */
-    form: { role: SectionRole; section: number; of: number; phrase: number; phrases: number; number: number; cadence: Cadence } | null;
+    form: { role: SectionRole; section: number; of: number; phrase: number; phrases: number; number: number; kind: FormKind; cadence: Cadence | null } | null;
+    /** The layers sounding now, most heard first, the ones stepped back to keep within the budget, and the budget. */
+    layers: { sounding: Layer[]; back: Layer[]; budget: number };
     /** Deep composer: the music's own tension, 0–1, from the form and the chord; the timbre follows it. */
     tension: number | null;
     /** Deep composer: how unpredictable the melody's phrase shapes have been (bits, over the last 8 phrases; 0 is one shape over and over, 3 all different) and what the section wants. The music steers towards it. Null until 8 phrases have played. */
@@ -249,7 +260,7 @@ declare namespace HushEngine {
     phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean; theme?: 'statement' | 'varied' | 'sequence' | 'inverted' | 'augmented'; role?: SectionRole; recall?: 'transposed' | 'augmented' | 'fragment' | 'retrograde' | 'inverted'; voices?: ('answer' | 'counter')[] };
     /** The deep composer starts a new form: its sections, in order. */
     /** `tilt: 'storm'` when striking moments in the form before (deceptive cadences, phrases thrown up an octave) made this one stormier. */
-    form: { time: number; form: number; sections: { role: SectionRole; section: 'A' | 'B' | 'C'; phrases: number }[]; tilt?: 'storm' };
+    form: { time: number; form: number; kind: FormKind; sections: { role: SectionRole; section: 'A' | 'B' | 'C'; phrases: number }[]; tilt?: 'storm' };
     meter: { time: number; meter: MeterName; beats: Meter };
     arc: { time: number; stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; level: number; seconds?: number };
     loop: { time: number; voice: number; note: number; period: number; slow: boolean };
@@ -427,6 +438,7 @@ declare namespace HushEngine {
   export type Meter = 3 | 4 | 5;
   export type MeterName = '3/4' | '4/4' | '5/4';
   export const METERS: Meter[];
+  export const FORM_KINDS: FormKind[];
   export const THEMES: Partial<Record<StyleName, Theme>>;
   export const PROGRESSIONS: Record<ProgressionName, { name: string; degrees?: number[]; colour?: { major: [number, string][]; minor: [number, string][] } }>;
 
