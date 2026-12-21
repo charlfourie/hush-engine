@@ -88,6 +88,8 @@ declare namespace HushEngine {
     arc?: number;
     /** 0–1: even, soft dynamics for sleep and quiet listening (no note much louder than the rest, softer high notes, attacks, accents and cues). Default: create()'s, or 0. */
     gentle?: number;
+    /** Plug-in settings in this place: { drone: { drive: 0.9 } }, or { drone: false } to silence one here. Clamped to each parameter's range. */
+    plugins?: Record<string, Record<string, number> | false>;
   }
 
   /** A theme: a head (question) and a tail (answer), each 2–8 [eighth-note position 0–15, scale degree] pairs. */
@@ -182,6 +184,8 @@ declare namespace HushEngine {
     gentle?: number;
     /** Beats in a bar for every place that doesn't choose: 3, 4 (default) or 5. */
     meter?: Meter | MeterName;
+    /** Plug-ins to add: instruments or effects that follow the music (see Plugin). Each one's level can be set in mix by its id. */
+    plugins?: Plugin[];
     /** The deep composer's form for every place that doesn't choose: 'journey' (default) or 'moments'. */
     form?: FormKind;
     /** The layer budget: how many layers may sound at once before the least heard step back to a third (levels only, never notes). Default 5; 0 is no limit. */
@@ -269,7 +273,8 @@ declare namespace HushEngine {
     chord: { time: number; notes: number[]; duration: number; degree: number; name?: string; bass?: number; colour?: boolean; progression?: string | null; sus?: { note: number; resolves: number; at: number }; cadence?: Cadence };
     bell: { time: number; note: number; level: number; pan: number; instrument: 'bell' | 'piano' | 'whistle' | 'gamelan' | InstrumentName };
     room: { time: number; room: RoomName };
-    load: { instrument: InstrumentName };
+    /** A sampled instrument, or a plug-in, has loaded. */
+    load: { instrument?: InstrumentName; plugin?: string };
     skip: { time: number; steps: number };
     intensity: { time: number; intensity: number };
     stinger: { time: number; name: StingerName | 'custom'; degrees: number[] };
@@ -277,7 +282,9 @@ declare namespace HushEngine {
     transition: { stage: 'start' | 'arrive'; time: number; from: string; to: string; steps?: number; at?: CueTime; cue?: number };
     motif: { time: number; place: string; degrees: number[] };
     duck: { time: number; level: number };
-    loaderror: { instrument: InstrumentName; error: string };
+    loaderror: { instrument?: InstrumentName; plugin?: string; error: string };
+    /** The harmony as numbers, with every chord, every key step and at start: what plug-ins follow. */
+    harmony: HarmonyNow;
     pulse: { time: number; note: number };
     drone: { time: number; notes: number[] };
     blip: { time: number };
@@ -286,6 +293,62 @@ declare namespace HushEngine {
   }
 
   export interface Loop { period: number; degree: number; pan: number; plays: number; next: number }
+
+  /** The harmony as numbers: pitch classes, 0 = C. */
+  export interface HarmonyNow {
+    time: number;
+    reason: 'chord' | 'key' | 'start';
+    /** The key sounding: root, mode id (or a custom scale's semitones joined), its display name, and the pitch classes in key. */
+    key: { root: number; name: string; mode: string; modeName: string; scale: number[] };
+    /** The chord: its root, scale degree over home, its pitch classes, and its name when the composer gives one. */
+    chord: { root: number; degree: number; tones: number[]; name: string | null; duration?: number };
+  }
+
+  /** What a plug-in is handed when it is set up. */
+  export interface PluginHost {
+    id: string;
+    context: BaseAudioContext;
+    /** Connect your sound here: a bus into Hush's mix, so volume, ducking, fades and the limiter apply. */
+    output: AudioNode;
+    seed: number;
+    /** The plug-in's own seeded random stream, 0–1. */
+    random: () => number;
+    readonly params: Record<string, number>;
+    readonly harmony: HarmonyNow | null;
+    readonly playing: boolean;
+    readonly state: State;
+    /** Listen to an engine event; removed for you when the engine is disposed. */
+    on<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): () => void;
+    mtof(midi: number): number;
+    NOTE_NAMES: string[];
+  }
+
+  export interface PluginInstance {
+    /** Parameters that changed, already clamped, and the audio time they change at. */
+    set?(changes: Record<string, number>, time: number): void;
+    start?(time: number): void;
+    stop?(time: number): void;
+    dispose?(): void;
+  }
+
+  /** An instrument or effect that follows the music. A plain object, so a tool can list it and draw its controls. */
+  export interface Plugin {
+    /** Lower case letters, digits and dashes; also its name in setMix() and in a place's plugins. */
+    id: string;
+    name?: string;
+    params?: Record<string, { value?: number; min?: number; max?: number; label?: string }>;
+    /** How much of it goes to Hush's own reverb and echoes, 0–1. Default 0: it brings its own. */
+    room?: number;
+    echo?: number;
+    setup(host: PluginHost): PluginInstance | void | Promise<PluginInstance | void>;
+  }
+
+  export interface PluginInfo {
+    id: string; name: string; state: 'waiting' | 'loading' | 'ready' | 'failed'; error?: string;
+    params: Record<string, number>;
+    ranges: Record<string, { min: number; max: number; value: number; label?: string }>;
+    level: number;
+  }
 
   export interface Engine {
     /** How much the motifs move on after each full form, 0–1, from the next form. */
@@ -324,7 +387,14 @@ declare namespace HushEngine {
     addPlace(id: string, place: Place): Engine;
     /** options.over: seconds to get there on a smooth curve (e.g. a five-minute fade). */
     setVolume(volume: number, options?: { over?: number }): void;
-    setMix(levels: Partial<Record<Layer, number>>): void;
+    setMix(levels: Partial<Record<Layer, number>> & Record<string, number>): void;
+    /** Add a plug-in, or name one already added. Resolves with its instance once loaded (at the first start() or preload()), or null if it failed. */
+    use(plugin: Plugin | string): Promise<PluginInstance | null>;
+    /** Set a plug-in's parameters by hand; null hands one back to the place. Returns them all. */
+    setParams(id: string, values: Record<string, number | null>): Record<string, number>;
+    readonly plugins: PluginInfo[];
+    /** The latest harmony as numbers, or null before the first. */
+    readonly harmony: HarmonyNow | null;
     on<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): () => void;
     off<E extends keyof Events>(event: E, fn: (data: Events[E]) => void): void;
     analyser(): AnalyserNode | null;
@@ -339,7 +409,7 @@ declare namespace HushEngine {
     readonly mood: Mood;
     readonly pending: Scene | null;
     readonly places: Record<string, Required<Omit<Place, 'mode' | 'root'>> & { id: string; root: number; scale: number[]; mode: string; modeName: string }>;
-    readonly mix: Record<Layer, number>;
+    readonly mix: Record<Layer, number> & Record<string, number>;
   }
 
   export interface PathStep { root: number; mode: string; scale: number[] }

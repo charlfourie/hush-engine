@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased (1.3): plug-ins
+
+Instruments and effects that live outside the engine and follow its music; the first is [Hush Drone](https://github.com/charlfourie/hush-drone). Every seed plays the same notes as before.
+
+- **Plug-ins.** `create({ plugins })`, `use(plugin | id)`, `setParams(id, values)`, `plugins`. A plug-in is a plain object (`id`, `name`, `params` with ranges and labels, `room`/`echo` sends, `setup(host)`), so a tool can list it and draw its controls. It gets its own bus into Hush's mix, set like a layer with `setMix({ [id]: level })`, and a seeded random stream of its own.
+- **Places set plug-ins.** `plugins: { guitar: { drive: 0.9 } }` on a place, or `{ guitar: false }` to silence one there; values glide in with the place and are clamped to each parameter's range.
+- **The harmony as numbers.** A new `harmony` event (and `engine.harmony`) with every chord, key step and start: the key's root and every pitch class in key, and the chord's root, degree and tones. `chord` events now carry `root` too.
+- The master tone filter now sits before the master gain instead of after the width and ducking stages, so plug-ins can join after it. The layers pass through the same stages as before.
+- Types for all of it.
+
 ## 1.2.0 · 21 December 2026
 
 Moments and the layer budget, two more rules of the Hush model. A journey (the default) plays the same notes as in 1.1.

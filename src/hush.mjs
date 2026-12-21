@@ -456,7 +456,25 @@ export function definePlace(id, p) {
     theme: themeOf(p.theme, who),
     arc: p.arc == null ? null : num(who, 'arc', p.arc),
     gentle: p.gentle == null ? null : num(who, 'gentle', p.gentle),
+    plugins: pluginPlaceOf(p.plugins, who),
   };
+}
+
+// A place's settings for plug-ins: { id: { param: number } }, or { id: false } to silence one there.
+function pluginPlaceOf(v, who) {
+  if (v == null) return null;
+  if (typeof v !== 'object' || Array.isArray(v)) throw new TypeError(`Hush Engine: ${who} plugins must be an object of { pluginId: { param: number } }.`);
+  const out = {};
+  for (const [id, ps] of Object.entries(v)) {
+    if (ps === false) { out[id] = false; continue; }
+    if (!ps || typeof ps !== 'object' || Array.isArray(ps)) throw new TypeError(`Hush Engine: ${who} plugins.${id} must be an object of numbers, or false.`);
+    out[id] = {};
+    for (const [k, x] of Object.entries(ps)) {
+      if (typeof x !== 'number' || !Number.isFinite(x)) throw new TypeError(`Hush Engine: ${who} plugins.${id}.${k} must be a number.`);
+      out[id][k] = x;
+    }
+  }
+  return out;
 }
 
 const bits = (root, scale) => scale.reduce((b, iv) => b | (1 << pc(root + iv)), 0);
@@ -939,15 +957,18 @@ export function create(opts = {}) {
       mid.connect(mg, 0, 0); mid.connect(mg, 0, 1); n.side.connect(mg, 0, 0); inv.connect(mg, 0, 1);
       mg.connect(n.duck);
     }
-    n.master.connect(n.widthIn); n.duck.connect(n.tone); n.tone.connect(n.comp); n.comp.connect(n.makeup); n.makeup.connect(n.limit); n.limit.connect(n.out); n.out.connect(opts.destination || ctx.destination);
+    // The layers meet in `pre` and pass the master tone filter on the way into `master`; plug-ins join
+    // at `master`, after it, so an instrument with its own tone controls isn't darkened twice.
+    n.pre = ctx.createGain(); n.pre.connect(n.tone); n.tone.connect(n.master);
+    n.master.connect(n.widthIn); n.duck.connect(n.comp); n.comp.connect(n.makeup); n.makeup.connect(n.limit); n.limit.connect(n.out); n.out.connect(opts.destination || ctx.destination);
 
     // shared effects
-    n.dry = ctx.createGain(); n.dry.gain.value = 0.8; n.dry.connect(n.master);
+    n.dry = ctx.createGain(); n.dry.gain.value = 0.8; n.dry.connect(n.pre);
     // Two reverbs: when the room changes, the idle one takes the new space and they cross-fade.
     // Nothing below 120 Hz goes into the reverb: a long tail of low end is mud under the drone.
     n.rev = ctx.createGain();
     n.revHP = ctx.createBiquadFilter(); n.revHP.type = 'highpass'; n.revHP.frequency.value = 120; n.revHP.Q.value = 0.5; n.rev.connect(n.revHP);
-    n.revOut = ctx.createGain(); n.revOut.gain.value = revLevel(); n.revOut.connect(n.master);
+    n.revOut = ctx.createGain(); n.revOut.gain.value = revLevel(); n.revOut.connect(n.pre);
     // Each reverb has its own input, so the idle one can be cut off once its fade is done: a
     // convolver with nothing coming in goes quiet after its tail and costs nothing, where a fed one
     // keeps convolving at full cost even at zero volume (on a phone, enough to crackle).
@@ -961,7 +982,7 @@ export function create(opts = {}) {
     // to it, while the old one's echoes ring out: no pitch warble. With free echoes, the idle one
     // takes long tape-echo times that don't follow the beat, and more feedback, as in Discreet Music.
     n.dIn = ctx.createGain();
-    n.dOut = ctx.createGain(); n.dOut.gain.value = 0.5; n.dOut.connect(n.master); n.dOut.connect(n.rev);
+    n.dOut = ctx.createGain(); n.dOut.gain.value = 0.5; n.dOut.connect(n.pre); n.dOut.connect(n.rev);
     const free = T.echoes === 'free';
     n.delays = [0, 1].map((i) => {
       const inG = ctx.createGain(), dl = ctx.createDelay(12), dr = ctx.createDelay(12), fb = ctx.createGain(), dlp = ctx.createBiquadFilter(), mg = ctx.createChannelMerger(2);
@@ -1072,6 +1093,7 @@ export function create(opts = {}) {
     layerBudget(0);
     for (const k of LAYERS) busOf(k).gain.value = layerLevel(k);
     loadStyle(T.S);
+    for (const pl of plugs) setupPlugin(pl);
     n.leadDry.gain.value = 1 - 0.5 * T.S.echo; n.leadEcho.gain.value = 0.55 * T.S.echo; n.wow.gain.value = T.S.wow * 9;
   }
 
@@ -1108,6 +1130,7 @@ export function create(opts = {}) {
     travel = null;
     if (N) { applyColour(t, tr && tr.over != null ? Math.max(0.3, tr.over / 3) : placeChanged ? 6 : 9); lastApply = t; keyNext = Math.min(keyNext, t); }
     else if (route.length) { H = { ...route[route.length - 1], modeName: T.modeName }; route = []; droneRoot = 36 + H.root; }
+    if (plugs.length) pluginsSync(t, tr && tr.over != null ? Math.max(0.3, tr.over / 3) : 3);
     emit('change', { description: api.describe(), target: describeKey(T), scene: { ...scene }, from: from.place, steps: route.length, time: t });
     if (tr) {
       travel = { from: from.place, to: scene.place, cue: tr.cue, cueOpts: tr.cueOpts };
@@ -1141,6 +1164,7 @@ export function create(opts = {}) {
     if (!route.length) homeNext = true; // arriving in a new key: confirm it with the home chord
     keyNext = t + keyGap;
     emit('key', { time: t, from: describeKey(prev), to: describeKey(H), remaining: route.length });
+    harmonyOut(t, 'key');
     if (!route.length && travel) arrive(t);
   }
 
@@ -1222,7 +1246,7 @@ export function create(opts = {}) {
     const kind = T.S.pad;
     // a slight strum: voices enter a few tens of milliseconds apart, as a player's hands would
     notes.forEach((m, k) => padVoice(t + k * 0.035, kind === 'dark' ? m - 12 : m, dur, v, kind));
-    emit('chord', { time: t, notes, duration: dur, degree: chordDeg });
+    chordOut({ time: t, notes, duration: dur, degree: chordDeg, root: pc(notes[0]) });
     // now and then a reversed note swells in on the chord's root (its own random stream)
     if (T.S.reverse && TR() < T.S.reverse) reverseSwell(t, notes[0] + 12);
   }
@@ -1370,8 +1394,8 @@ export function create(opts = {}) {
     if (sus) name += 'sus' + sus.key;
     if (bass.k === '3') name += '/3'; else if (bass.k === '5') name += '/5';
     chordName = name; lastRoot = ch.root; lastSus = !!sus;
-    emit('chord', {
-      time: t, notes, duration: dur, degree: chordDeg, name, bass: bass.m, colour: ch.colour,
+    chordOut({
+      time: t, notes, duration: dur, degree: chordDeg, root: rootPc, name, bass: bass.m, colour: ch.colour,
       progression: prog ? PROGRESSIONS[prog.name].name : null,
       ...(sus ? { sus: { note: susNote, resolves: resNote, at: t + 10 } } : {}),
       ...(DEEP && chordSlot(formNow) === 'last' && (ch.root === 0) === (cadence === 'authentic' || cadence === 'plagal') ? { cadence } : {}),
@@ -2123,7 +2147,7 @@ export function create(opts = {}) {
     if (ups.includes('7')) name += '7'; else if (ups.includes('9')) name += 'add9';
     if (bass.k === '3') name += '/3';
     chordName = name;
-    emit('chord', { time: t, notes, duration: dur, degree: chordDeg, name, bass: bass.m, ...(slot === 'last' ? { cadence } : {}) });
+    chordOut({ time: t, notes, duration: dur, degree: chordDeg, root: pcs.root, name, bass: bass.m, ...(slot === 'last' ? { cadence } : {}) });
     if (T.S.reverse && TR() < T.S.reverse) reverseSwell(t, notes[0] + 12);
   }
 
@@ -2649,6 +2673,130 @@ export function create(opts = {}) {
     return o;
   }
 
+
+  // ---------------------------------------------------------------------------------------------
+  // Plug-ins (1.3): instruments and effects that live outside the engine and follow its music.
+  //
+  // A plug-in is a plain object, so a tool like Hush Studio can list it and draw its controls:
+  //   { id, name, params: { drive: { value: 0.7, min: 0, max: 1, label: 'Distortion' } },
+  //     room: 0–1 (send to Hush's reverb, default 0), echo: 0–1 (send to its echoes, default 0),
+  //     setup(host) → instance or a promise of one }
+  // The instance can have set(changes, time), start(time), stop(time) and dispose(). The host hands
+  // it the audio context, an output to connect to (its own bus into Hush's mix, so volume, ducking,
+  // fades and the limiter all apply), the engine's events, the harmony as numbers, and a random
+  // stream of its own so the same seed always plays the same. Nothing in the engine knows what any
+  // plug-in is.
+  const plugs = [];
+  const PLUGIN_ID = /^[a-z][a-z0-9-]{0,31}$/;
+  // The harmony as numbers: key root and chord root as pitch classes (0 = C), the scale as the
+  // pitch classes that are in key, the chord's tones likewise. Emitted as 'harmony' with every
+  // chord and every key step, so a plug-in never has to work it out from names.
+  let lastChord = null, harmonyNow = null;
+  const keyInfo = () => ({ root: H.root, name: NOTE_NAMES[H.root], mode: H.mode, modeName: H.modeName, scale: H.scale.map((x) => pc(H.root + x)).sort((a, b) => a - b) });
+  function harmonyOut(t, reason) {
+    const key = keyInfo();
+    let chord = lastChord;
+    if (!chord) chord = { root: H.root, degree: 0, tones: [H.root, pc(H.root + H.scale[Math.min(2, H.scale.length - 1)]), pc(H.root + 7)].filter((x, i, a) => key.scale.includes(x) && a.indexOf(x) === i), name: 'I' };
+    else if (reason === 'key') {
+      // after a key step the pads let go of any tone that left the key; so does the harmony
+      const tones = chord.tones.filter((x) => key.scale.includes(x));
+      chord = { ...chord, tones: tones.length ? tones : [key.root], root: key.scale.includes(chord.root) ? chord.root : key.root };
+      lastChord = chord;
+    }
+    harmonyNow = { time: t, reason, key, chord };
+    emit('harmony', harmonyNow);
+  }
+  function chordOut(data) {
+    emit('chord', data);
+    lastChord = { root: data.root, degree: data.degree, tones: [...new Set((data.bass != null ? [data.bass, ...data.notes] : data.notes).map(pc))], name: data.name ?? null, duration: data.duration };
+    harmonyOut(data.time, 'chord');
+  }
+  // What a plug-in plays with: its defaults, then the place's settings, then any set by hand.
+  function pluginParams(pl) {
+    const place = P[scene.place]?.plugins?.[pl.id], out = { ...pl.defaults };
+    // a place's settings are clamped to each parameter's range; names the plug-in doesn't have are left out
+    for (const [k, v] of Object.entries(place || {})) { const d = pl.def.params?.[k]; if (d) out[k] = clamp(v, d.min ?? 0, d.max ?? 1); }
+    return Object.assign(out, pl.manual);
+  }
+  function pluginLevel(pl) {
+    const place = P[scene.place]?.plugins?.[pl.id];
+    return place === false ? 0 : mix[pl.id] ?? 1;
+  }
+  function checkParams(pl, values, who) {
+    const out = {};
+    for (const [k, v] of Object.entries(values || {})) {
+      const d = pl.def.params?.[k];
+      if (!d) throw new TypeError(`Hush Engine: plug-in "${pl.id}" has no "${k}". Use ${Object.keys(pl.def.params || {}).join(', ') || 'none'}.`);
+      out[k] = num(who, k, v, d.min ?? 0, d.max ?? 1);
+    }
+    return out;
+  }
+  // Send any parameters that changed to a ready plug-in, and glide its level.
+  function pluginSync(pl, t, tc = 2) {
+    const want = pluginParams(pl), changes = {};
+    for (const [k, v] of Object.entries(want)) if (pl.sent[k] !== v) changes[k] = v;
+    if (pl.inst && Object.keys(changes).length) { Object.assign(pl.sent, changes); try { pl.inst.set?.(changes, t); } catch (e) { setTimeout(() => { throw e; }); } }
+    if (pl.bus) pl.bus.gain.setTargetAtTime(pluginLevel(pl), t, tc);
+  }
+  function pluginsSync(t, tc) { for (const pl of plugs) pluginSync(pl, t, tc); }
+  function addPlugin(def) {
+    if (!def || typeof def !== 'object') throw new TypeError('Hush Engine: a plug-in must be an object with an id and a setup(host) function.');
+    if (!PLUGIN_ID.test(def.id || '')) throw new TypeError(`Hush Engine: a plug-in id must be lower case letters, digits and dashes (got "${def.id}").`);
+    if (LAYERS.includes(def.id) || plugs.some((x) => x.id === def.id)) throw new TypeError(`Hush Engine: there is already a layer or plug-in called "${def.id}".`);
+    if (typeof def.setup !== 'function') throw new TypeError(`Hush Engine: plug-in "${def.id}" needs a setup(host) function.`);
+    const defaults = {};
+    for (const [k, d] of Object.entries(def.params || {})) {
+      if (!d || typeof d !== 'object') throw new TypeError(`Hush Engine: plug-in "${def.id}" param "${k}" must be { value, min, max }.`);
+      defaults[k] = num(`plug-in "${def.id}"`, k, d.value ?? d.min ?? 0, d.min ?? 0, d.max ?? 1);
+    }
+    let h = 2166136261; for (const c of def.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    const pl = { id: def.id, def, defaults, manual: {}, sent: {}, state: 'waiting', inst: null, bus: null, ready: null, offs: [], error: null, rnd: mulberry(seed ^ (h >>> 0)) };
+    pl.loaded = new Promise((r) => { pl.done = r; });
+    plugs.push(pl);
+    if (!(def.id in mix)) mix[def.id] = 1;
+    if (N) setupPlugin(pl);
+    return pl;
+  }
+  function setupPlugin(pl) {
+    if (pl.ready) return pl.ready;
+    const def = pl.def;
+    pl.bus = ctx.createGain(); pl.bus.gain.value = pluginLevel(pl); pl.bus.connect(N.master);
+    if (def.room) { const g = ctx.createGain(); g.gain.value = clamp(+def.room, 0, 1); pl.bus.connect(g); g.connect(N.rev); }
+    if (def.echo) { const g = ctx.createGain(); g.gain.value = clamp(+def.echo, 0, 1); pl.bus.connect(g); g.connect(N.dIn); }
+    pl.state = 'loading';
+    const host = {
+      id: pl.id, context: ctx, output: pl.bus, seed,
+      /** The plug-in's own seeded random stream, 0–1. */
+      random: pl.rnd,
+      /** Its parameters as they are now. */
+      get params() { return pluginParams(pl); },
+      /** The latest harmony (see the 'harmony' event), or null before the first one. */
+      get harmony() { return harmonyNow; },
+      get playing() { return running; },
+      get state() { return api.state; },
+      /** Listen to any engine event; removed for you when the engine is disposed. */
+      on(ev, fn) { const off = api.on(ev, fn); pl.offs.push(off); return off; },
+      mtof, NOTE_NAMES,
+    };
+    pl.ready = Promise.resolve().then(() => def.setup(host)).then((inst) => {
+      if (disposed) { try { inst?.dispose?.(); } catch (e) { /* ignore */ } pl.done(null); return null; }
+      pl.inst = inst || {}; pl.state = 'ready';
+      const t = ctx.currentTime;
+      pl.sent = {}; pluginSync(pl, t, 0.05);
+      if (running) { try { pl.inst.start?.(t); } catch (e) { setTimeout(() => { throw e; }); } }
+      emit('load', { plugin: pl.id });
+      pl.done(pl.inst);
+      return pl.inst;
+    }, (e) => {
+      pl.state = 'failed'; pl.error = String(e && e.message || e);
+      emit('loaderror', { plugin: pl.id, error: pl.error });
+      pl.done(null);
+      return null;
+    });
+    return pl.ready;
+  }
+  const pluginCall = (fn, t) => { for (const pl of plugs) if (pl.inst) { try { pl.inst[fn]?.(t); } catch (e) { setTimeout(() => { throw e; }); } } };
+
   const api = {
     /**
      * Load the sampled instruments for some styles (default: the current one) before they're needed,
@@ -2662,7 +2810,8 @@ export function create(opts = {}) {
       const list = [].concat(styles ?? T.style).map((st) => { styleOf(st, 'preload'); return STYLES[st]; });
       // build each style's reverb now too, so switching to it later doesn't stop to compute one
       for (const st of list) roomImpulse(st.room ?? 'hall');
-      return Promise.all(list.map(loadStyle)).then(() => api.state.samples);
+      // plug-ins load here too (an AudioWorklet module, say), so a render waits for them
+      return Promise.all([...list.map(loadStyle), ...plugs.map(setupPlugin)]).then(() => api.state.samples);
     },
     /**
      * Fade in and start playing. Call from a user gesture (browser autoplay rules).
@@ -2701,6 +2850,8 @@ export function create(opts = {}) {
       N.master.gain.setValueAtTime(N.master.gain.value, t);
       N.master.gain.linearRampToValueAtTime(vol, t + 4);
       startClock();
+      harmonyOut(t, 'start');
+      pluginCall('start', t); // after the harmony, so a plug-in starting has it to play
       tick();
       emit('start', { time: t });
     },
@@ -2712,6 +2863,7 @@ export function create(opts = {}) {
       N.master.gain.cancelScheduledValues(t);
       N.master.gain.setValueAtTime(N.master.gain.value, t);
       N.master.gain.linearRampToValueAtTime(0, t + 2);
+      pluginCall('stop', t);
       if (ownCtx) setTimeout(() => { if (!running && !disposed && ctx.suspend) ctx.suspend(); }, 2300);
       else if (typeof ctx.startRendering !== 'function') {
         const tok = ++parkTok;
@@ -2906,14 +3058,56 @@ export function create(opts = {}) {
     /** Per-layer levels, 0–2 (1 is the default): { drone, pad, bells, wind, motion, blips }. Glides over about a second. */
     setMix(levels) {
       for (const [k, v] of Object.entries(levels || {})) {
-        if (!(k in mix)) throw new TypeError(`Hush Engine: unknown layer "${k}". Layers: ${LAYERS.join(', ')}.`);
+        if (!(k in mix)) throw new TypeError(`Hush Engine: unknown layer "${k}". Layers: ${LAYERS.join(', ')}${plugs.length ? `; plug-ins: ${plugs.map((x) => x.id).join(', ')}` : ''}.`);
         mix[k] = clamp(+v || 0, 0, 2);
-        if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
+        const pl = plugs.find((x) => x.id === k);
+        if (pl) { if (pl.bus) pl.bus.gain.setTargetAtTime(pluginLevel(pl), ctx.currentTime, 0.4); }
+        else if (N) busOf(k).gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.4);
       }
       layerBudget(ctx ? ctx.currentTime : 0, 1);
     },
-    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'cue', 'transition', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'arc', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'cue', 'transition', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'arc', 'harmony', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
+    /**
+     * Add a plug-in (an instrument or effect that follows the music; see "Plug-ins" in the README).
+     * Resolves with its instance once it has loaded (it loads at the first start() or preload()), or
+     * null if it failed ('loaderror' says why). Given an id, the promise of a plug-in already added,
+     * e.g. one given up front: create({ plugins: [drone()] }), then use('drone').
+     */
+    use(plugin) {
+      alive();
+      if (typeof plugin === 'string') {
+        const pl = plugs.find((x) => x.id === plugin);
+        if (!pl) throw new TypeError(`Hush Engine: no plug-in called "${plugin}".`);
+        return pl.loaded;
+      }
+      return addPlugin(plugin).loaded;
+    },
+    /**
+     * Set a plug-in's parameters by hand, e.g. setParams('drone', { drive: 0.9 }). These win over the
+     * place's own settings until you hand them back with null: setParams('drone', { drive: null }).
+     */
+    setParams(id, values) {
+      alive();
+      const pl = plugs.find((x) => x.id === id);
+      if (!pl) throw new TypeError(`Hush Engine: no plug-in called "${id}".`);
+      const clear = Object.keys(values || {}).filter((k) => values[k] == null);
+      const set = Object.fromEntries(Object.entries(values || {}).filter(([, v]) => v != null));
+      Object.assign(pl.manual, checkParams(pl, set, `setParams("${id}")`));
+      for (const k of clear) { if (!pl.def.params?.[k]) checkParams(pl, { [k]: 0 }, ''); delete pl.manual[k]; }
+      if (N) pluginSync(pl, ctx.currentTime, 0.3);
+      return pluginParams(pl);
+    },
+    /** Every plug-in: its id, name, whether it has loaded, its parameters (with their ranges) and level. */
+    get plugins() {
+      return plugs.map((pl) => ({
+        id: pl.id, name: pl.def.name || pl.id, state: pl.state, ...(pl.error ? { error: pl.error } : {}),
+        params: pluginParams(pl), ranges: Object.fromEntries(Object.entries(pl.def.params || {}).map(([k, d]) => [k, { min: d.min ?? 0, max: d.max ?? 1, value: pl.defaults[k], ...(d.label ? { label: d.label } : {}) }])),
+        level: pluginLevel(pl),
+      }));
+    },
+    /** The latest harmony as numbers: { time, reason, key: { root, name, mode, scale }, chord: { root, degree, tones, name } }. */
+    get harmony() { return harmonyNow; },
     off(event, fn) { listeners[event] = (listeners[event] || []).filter((f) => f !== fn); },
     /** An AnalyserNode on the output, for drawing a scope or driving visuals. Available once started. */
     analyser() {
@@ -2968,6 +3162,8 @@ export function create(opts = {}) {
       if (disposed) return;
       running = false; stopClock(); disposed = true; clearInterval(duckTimer);
       if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', onVisible);
+      pluginCall('dispose');
+      for (const pl of plugs) { pl.offs.forEach((off) => off()); if (pl.bus) { try { pl.bus.disconnect(); } catch (e) { /* ignore */ } } }
       if (N) {
         for (const s of N.sources) { try { s.stop(); } catch (e) { /* already stopped */ } }
         try { N.out.disconnect(); } catch (e) { /* ignore */ }
@@ -2976,6 +3172,7 @@ export function create(opts = {}) {
       Object.keys(listeners).forEach((k) => delete listeners[k]);
     },
   };
+  for (const d of [].concat(opts.plugins || [])) { const pl = addPlugin(d); if (opts.mix?.[pl.id] != null) mix[pl.id] = clamp(+opts.mix[pl.id] || 0, 0, 2); }
   return api;
 }
 
