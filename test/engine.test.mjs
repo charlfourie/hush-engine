@@ -380,7 +380,7 @@ test('low quality builds lighter instruments, with the same notes', () => {
 });
 
 test('twelve hours on: nothing grows, timing holds', () => {
-  const ctx = new MockAudioContext();
+  const ctx = new MockAudioContext({ keep: false });
   const hush = create({ seed: 9, context: ctx, autoUpdate: false, samples: false, places: PRESETS.hush });
   hush.on('bell', () => {});
   hush.start();
