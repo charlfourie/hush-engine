@@ -319,6 +319,13 @@ From 1.1 the deep composer follows a written ruleset, the Hush model, which turn
 - **Measured orderliness.** `state.entropy` is how unpredictable the last 8 phrase shapes were, in bits (0 is one shape over and over, 3 all different), and what the section wants. Calm sections want more order and storms less, and the music steers towards it by playing motifs whole or breaking them up, and by bringing back more or fewer changed memories.
 - **Events that leave a trace.** A cell with a striking leap in it is marked and comes back more often. A form with many striking moments (deceptive cadences, phrases thrown up an octave) makes the next form stormier, with an extra contrast; its `form` event says `tilt: 'storm'`.
 
+### Moments and the layer budget (1.2)
+
+1.2 adds two more rules of the model.
+
+- **Moments.** `form: 'moments'` (on `create()`, a place or `setMood()`) gives the deep composer a second kind of form, after Stockhausen's moment form and Eigenfeldt's tendency masks, for sleep, focus and long listening. A form is five to seven still states, each 3:2, 2:3 or the same length as the one before. A moment doesn't develop or head anywhere: its tension, how much the melody plays and its register are drawn, phrase by phrase, between the edges of a mask that drift slowly from where the moment starts to where it ends. There's no intro, no cadence and no coda, no phrase thrown up an octave, and chords last twice as long. The `form` event and `state.form` say `kind: 'moments'`; sections have `role: 'moment'`. A change between `'journey'` (the default) and `'moments'` waits for the next section and starts a new form there, mid-stream. A journey plays the same notes as in 1.1.
+- **The layer budget.** After ambient practice, fewer than about five things sound at once. Each layer's level against its usual one, weighted by how much it carries (the melody most, the motion hum least), says how much it's heard; past the budget the least heard step back to a third, over a few seconds, and come forward again when there's room. `budget` on `create()` sets it (default 5, 0 for no limit); `state.layers` lists what's sounding and what has stepped back. Levels only: never a note.
+
 None of it depends on quality, samples or the voice budget, so a seed plays the same notes on every device, live or rendered. Over 30 minutes of three places and six seeds, against classic: twice as many different phrase shapes (52% of phrases against 29%), a shorter longest repeat (9 notes against 13), 18 different chords (counting sevenths, ninths and inversions) against 5 chord degrees, a bass that moves 30% less between chords, and about 18% more notes, counting the answering voices.
 
 ## The music theory inside
@@ -355,6 +362,7 @@ None of it depends on quality, samples or the voice budget, so a seed plays the 
 | `echoes` | `'beat'` or `'free'` | the style's (`'beat'`) | Echoes timed to the tempo, or long free tape echoes |
 | `cycle` | 0, or 5–15 | 0 | Polymeter: the melody cell's length in eighth notes |
 | `meter` | 3, 4 or 5 (or `'3/4'`, `'4/4'`, `'5/4'`) | `create()`'s (4) | Beats in a bar. See [Time signatures](#time-signatures) |
+| `form` | `'journey'` or `'moments'` | `create()`'s (`'journey'`) | The deep composer's kind of form. See [Moments](#moments-and-the-layer-budget-12) |
 | `breath` | 0–1 | 0 | How often a whole section rests |
 | `width` | 0–2 | 1 | Stereo width: 0 mono, 2 very wide |
 | `weather` | 0–1 | 0.5 | How much the slow weather moves light, reverb and width |
@@ -364,7 +372,7 @@ None of it depends on quality, samples or the voice budget, so a seed plays the 
 
 **The scene** is where the listener is right now: `{ place, tint, motion, near }`. `tint` (−1 to 1) darkens or brightens the place, `motion` brings in a low hum while something travels, `near` brings in faint beacons up close. A new scene must hold for 2.5 seconds before the music follows, so a camera panning across three borders produces one gentle change at the end.
 
-**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, meter, breath, width, weather, harmony, theme, arc, gentle })` overrides the place, field by field. Pass `null` to hand a field back.
+**The mood** is direct control for sliders, menus and story beats: `setMood({ key, mode, style, room, tempo, bright, density, noise, space, loops, echoes, cycle, meter, form, breath, width, weather, harmony, theme, arc, gentle })` overrides the place, field by field. Pass `null` to hand a field back.
 
 ## API
 
@@ -394,6 +402,8 @@ None of it depends on quality, samples or the voice budget, so a seed plays the 
 | `harmony` | `'plain'` | `'colour'` for [colour harmony](#colour-harmony) in every place that doesn't choose its own |
 | `theme` | `false` | `true` for each style's [theme](#themes-and-arcs), or your own `{ head, tail }` |
 | `arc` | 0 | How far the mood moves in [slow arcs](#themes-and-arcs), 0–1 |
+| `form` | `'journey'` | `'moments'` for [still, cadence-free forms](#moments-and-the-layer-budget-12) in every place that doesn't choose |
+| `budget` | 5 | Most layers sounding at once before the least heard step back; 0 for no limit |
 | `samples` | the free CDN | Where the recorded instruments live: a URL (host them yourself by copying `samples/`), `false` for synths only, or `{ baseUrl, fetch }` |
 
 ### Methods and properties
@@ -420,7 +430,7 @@ None of it depends on quality, samples or the voice budget, so a seed plays the 
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
 | `describe()` | `"Harbour · D Dorian"`: the place and the key actually sounding. |
-| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, transition, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding, composer, form, tension, entropy, persona }` |
+| `state` | `{ key, mode, tempo, style, room, samples, target, stepsToGo, waiting, transition, section, bar, chord, chordName, harmony, arc, quality, clock, intensity, duck, resting, drifts, echoes, weather, width, unfolding, composer, form, tension, entropy, persona, layers }` |
 | `stats` | `{ voices, maxVoices, stolen, skipped, padVoices, listeners, scheduledAhead }`, for keeping an eye on a long-running game |
 | `scene` · `mood` · `places` · `mix` · `playing` · `output` · `context` | Read-only. |
 | `dispose()` | Stop at once and release everything. |
@@ -437,7 +447,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `room` | The room changed: `{ room }` |
 | `load` · `loaderror` | An instrument's samples arrived · couldn't load: `{ instrument }` · `{ instrument, error }` |
 | `section` · `phrase` | `{ section, phrase, rest, role? }` · `{ section, phrase, answer, played, degrees, rest?, theme?, role?, recall?, voices? }` (`role`, `recall` and `voices` from the deep composer) |
-| `form` | The deep composer starts a form: `{ form, sections: [{ role, section, phrases }] }` |
+| `form` | The deep composer starts a form: `{ form, kind, sections: [{ role, section, phrases }] }` (`kind` is `'journey'` or `'moments'`) |
 | `meter` | A new time signature began, with a new phrase: `{ meter, beats }` (`meter` like `'3/4'`) |
 | `glide` | A long glide arrived: `{ done: true, fields }` |
 | `arc` | The mood's slow arc moved on: `{ stage, level, seconds }` (stage `calm`, `building`, `peak`, `release`, or `off`) |

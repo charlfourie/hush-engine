@@ -1805,3 +1805,63 @@ test('the Hush model, 1.1: the melody stays between its walls', () => {
     for (const p of phrase.filter((x) => x.played && !x.theme)) for (const d of p.degrees) assert.ok(d >= -5 && d <= 18, `degree ${d}`);
   }
 });
+
+test('the Hush model, 1.2: moments are still states in 3:2 proportions, with no cadences', () => {
+  assert.throws(() => create({ form: 'sonata', context: new MockAudioContext() }), /unknown form/);
+  for (const seed of [1, 2, 3]) {
+    const { form, section, chord, hush } = deepRun({ seed, form: 'moments' }, 1800);
+    assert.ok(form.length >= 2 && form.every((f) => f.kind === 'moments'));
+    for (const f of form) {
+      assert.ok(f.sections.length >= 5 && f.sections.length <= 7 && f.sections.every((s) => s.role === 'moment'));
+      for (let i = 1; i < f.sections.length; i++) {
+        const r = f.sections[i].phrases / f.sections[i - 1].phrases;
+        assert.ok(Math.abs(r - 1.5) < 0.34 || Math.abs(r - 2 / 3) < 0.17 || r === 1, `moment lengths ${f.sections[i - 1].phrases} → ${f.sections[i].phrases}`);
+      }
+    }
+    assert.ok(section.every((s) => s.role === 'moment'));
+    assert.equal(chord.filter((c) => c.cadence).length, 0, 'no cadences');
+    assert.equal(hush.state.form.kind, 'moments');
+    assert.equal(hush.state.form.cadence, null);
+  }
+  // stiller than a journey: calmer, steadier and with slower chords
+  const j = deepRun({ seed: 5 }, 1800), m = deepRun({ seed: 5, form: 'moments' }, 1800);
+  const stats = (r) => { const t = r.tension.map((x) => x[1]), a = t.reduce((x, y) => x + y) / t.length; return { mean: a, chords: r.chord.length }; };
+  const sj = stats(j), sm = stats(m);
+  assert.ok(sm.mean < sj.mean, `tension ${sm.mean.toFixed(2)} vs ${sj.mean.toFixed(2)}`);
+  assert.ok(sm.chords < sj.chords * 0.75, `${sm.chords} chords vs ${sj.chords}`);
+});
+
+test('the Hush model, 1.2: a journey and moments swap at the next section, and a journey keeps its notes', () => {
+  const { hush, ctx } = deepRun({ seed: 4 }, 300);
+  const forms = [], sections = [];
+  hush.on('form', (f) => forms.push(f)); hush.on('section', (s) => sections.push(s));
+  hush.setMood({ form: 'moments' });
+  advance(ctx, hush, 600);
+  assert.equal(forms[0].kind, 'moments', 'a new form starts at the next section');
+  assert.equal(sections[0].role, 'moment');
+  hush.setMood({ form: null });
+  advance(ctx, hush, 900);
+  assert.ok(forms.some((f) => f.kind === 'journey' && f.sections.every((s) => s.role !== 'intro')), 'back on a journey, mid-stream');
+  // asking for a journey changes nothing
+  const a = deepRun({ seed: 9 }, 600).bell.map((b) => b.note), b = deepRun({ seed: 9, form: 'journey' }, 600).bell.map((b) => b.note);
+  assert.deepEqual(a, b);
+});
+
+test('the Hush model, 1.2: no more than the budget of layers sound at once; the least heard step back', () => {
+  const ctx = new MockAudioContext();
+  const hush = create({ seed: 3, context: ctx, autoUpdate: false, samples: false, places: { p: { style: 'tape', noise: 0.5 } } });
+  hush.start(); advance(ctx, hush, 20);
+  assert.deepEqual(hush.state.layers.back, []);
+  hush.setIntensity(1, { ramp: 0 }); advance(ctx, hush, 20);
+  const L = hush.state.layers;
+  assert.equal(L.budget, 5);
+  assert.ok(L.sounding.length <= 5 && L.back.length >= 1, JSON.stringify(L));
+  assert.ok(L.sounding.includes('bells') && !L.back.includes('bells'), 'the melody keeps its place');
+  hush.setIntensity(0, { ramp: 0 }); advance(ctx, hush, 20);
+  assert.deepEqual(hush.state.layers.back, [], 'they come forward again when there is room');
+  // no limit, and the same notes either way
+  const run = (budget) => { const c = new MockAudioContext(), h = create({ seed: 3, context: c, autoUpdate: false, samples: false, budget, places: { p: { style: 'tape' } } }), n = []; h.on('bell', (b) => n.push(b.note)); h.start(); h.setIntensity(1, { ramp: 0 }); advance(c, h, 300); return { n, back: h.state.layers.back }; };
+  const on = run(5), off = run(0);
+  assert.deepEqual(off.back, []);
+  assert.deepEqual(on.n, off.n, 'levels only, never notes');
+});

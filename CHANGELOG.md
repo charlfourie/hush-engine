@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 · 21 December 2026
+
+Moments and the layer budget, two more rules of the Hush model. A journey (the default) plays the same notes as in 1.1.
+
+- **Moments** (after Stockhausen's moment form and Eigenfeldt's tendency masks): `form: 'moments'` on `create()`, a place or `setMood()`. Forms of five to seven still states in 3:2 or 2:3 proportions, each with a tendency mask for tension, melody density and register that drifts from the moment's start to its end. No intro, cadences or coda, no octave lifts, chords twice as long. Measured over 30 minutes of six seeds against a journey: tension 0.24 against 0.34 (and steadier, 0.08 against 0.12), 1.5 chords a minute against 3.2, 8 melody notes a minute against 11. A change between kinds waits for the next section. `FORM_KINDS`, `kind` on the `form` event and `state.form`, `role: 'moment'`.
+- **The layer budget** (after ambient practice): no more than `budget` layers (default 5, 0 for no limit) sound at once; past it, the least heard (by level against usual, weighted by how much each layer carries) step back to a third, and come forward when there's room. In the shipped styles it only acts when the music is busy: tape, or airports, at full intensity. Levels only, never notes. `state.layers`.
+- Types for all of it.
+
 ## 1.1.1 · 21 December 2026
 
 A fix for crackle and stutter on pages with more than one engine. Every seed plays the same notes as 1.1.0.
