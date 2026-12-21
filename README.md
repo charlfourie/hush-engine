@@ -70,7 +70,7 @@ Hush Engine is distributed from GitHub, pinned to a release tag. The quickest wa
 
 ```html
 <script type="module">
-  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v0.9.0/src/hush.mjs';
+  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.1.0/src/hush.mjs';
 
   const hush = create({
     seed: 1234,
@@ -94,7 +94,7 @@ Other ways to get it, all from GitHub:
 - **In a bundled project** (Vite, webpack, TypeScript), add the GitHub repository as a dependency, pinned to the tag, then `import { create } from 'hush-engine'`. Your package manager fetches it from GitHub and builds it on install:
 
   ```sh
-  npm install github:charlfourie/hush-engine#v0.9.0
+  npm install github:charlfourie/hush-engine#v1.1.0
   ```
 
   TypeScript types come with it, so your editor autocompletes `create()`, `simple()`, places, moods, meters, harmony and every event, and flags a typo like `meter: 6` or `sound: 'kazoo'`. They are right for `import`, for `require()` (which returns `HushEngine` itself, no `.default`), for bundlers, and for the `HushEngine` global from a `<script>` tag:
@@ -326,13 +326,13 @@ None of it depends on quality, samples or the voice budget, so a seed plays the 
 | | |
 |---|---|
 | **Scales & keys** | Every note comes from the current scale, built on a home note: seven calm modes from bright Lydian to dark Aeolian, two pentatonics, or your own. |
-| **Chords & harmony** | Pad chords are stacked thirds on a scale degree. Home (the tonic) is where the music rests; the subdominant, relative and dominant lead away and mostly return. [Colour harmony](#colour-harmony) chains progressions, borrows chords, adds sixths, sevenths and ninths, suspends and resolves. |
-| **Melody** | Motifs of three to five notes: mostly steps, sometimes a leap, rising then falling back. The drone holds the home note underneath, like a pedal. |
-| **Rhythm & meter** | Bars of four beats, phrases of two bars. Every note lands on the grid. |
+| **Chords & harmony** | Pad chords are stacked thirds on a scale degree. Home (the tonic) is where the music rests; the deep composer moves between tonic, predominant and dominant by the music's tension and ends each section on a planned cadence (authentic, plagal, half or deceptive). [Colour harmony](#colour-harmony) chains progressions, borrows chords, adds sixths, sevenths and ninths, suspends and resolves. |
+| **Melody** | Motifs of three to five notes: mostly steps, sometimes a leap, rising then falling back, drawn from a Markov chain learned from the melody's own steps, and reflected off the edges of their range. The drone holds the home note underneath, like a pedal. |
+| **Rhythm & meter** | Bars of three, four or five beats, phrases of two bars. The beat is exact; the melody floats around it, with the seed's own swing and rubato. |
 | **Tension & resolution** | Phrases come in pairs: a question ends on a tone of the current chord, often away from home; the answer comes home to the tonic chord. |
-| **Repetition & contrast** | Sections restate their motif, varied by sequence (moved up or down the scale) and by leaving notes out. New sections bring new motifs in a new register. |
-| **Form** | Sections with roles (intro, statement, contrast, swell, breakdown, return, coda) of two to ten phrases, in forms that vary each time round; `composer: 'classic'` keeps eight-phrase sections in a rondo, A A B A C A. Sections can rest. Motifs drift once each full form has gone by. |
-| **Texture, dynamics & timbre** | Nine layers through one shared reverb. Phrases swell towards their middle; B sections are a touch louder, C sections softer and sparser. Styles set the timbre. |
+| **Repetition & contrast** | Sections restate their motif, varied by sequence (moved up or down the scale) and by leaving notes out. Remembered cells come back transposed, slowed, fragmented, backwards or upside down, steered by how orderly the section wants to be. New sections bring new motifs in a new register. |
+| **Form** | Sections with roles (intro, statement, contrast, swell, breakdown, return, coda) of two to ten phrases, each 3:2, 2:3 or the same length as the one before, in forms that vary each time round; `composer: 'classic'` keeps eight-phrase sections in a rondo, A A B A C A. Sections can rest. Motifs drift once each full form has gone by. |
+| **Texture, dynamics & timbre** | Nine layers through one shared reverb. Phrases swell towards their middle; contrasts and swells are a touch louder, breakdowns softer and sparser. Styles set the timbre, and the music's tension brightens or darkens it. |
 
 ## Concepts
 
