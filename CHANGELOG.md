@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 · 21 December 2026
+
+A fix for crackle and stutter on pages with more than one engine. Every seed plays the same notes as 1.1.0.
+
+- **A stopped engine on a shared audio context now costs nothing.** Before, `stop()` faded it out but left its drones, wind, reverbs and echoes running silently, so each engine a page had ever started kept using the audio thread at full cost. With a few stopped engines the audio thread ran out of time and the sound crackled (the lessons page, with one engine per lesson, was the clearest case). Now, once its fade is done, a stopped engine is cut off from its output and nothing in it is processed; `start()` joins it again. In Chromium, a context with three stopped engines and one playing went from 874 to 243 ms of rendering per second of music, against 217 for the playing engine alone. An engine that owns its context still suspends it as before.
+- Lessons page: the harmonics lesson schedules a second ahead instead of 0.3 s, so a busy page can't make it stumble.
+
 ## 1.1.0 · 21 December 2026
 
 The Hush model: the deep composer now follows a written ruleset drawn from the lessons, and four of its rules are new. Every seed sounds a little different from 1.0 (as agreed: one composer, with the version tag pinning the notes); `composer: 'classic'` still plays exactly the notes 0.9 played.

@@ -70,7 +70,7 @@ Hush Engine is distributed from GitHub, pinned to a release tag. The quickest wa
 
 ```html
 <script type="module">
-  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.1.0/src/hush.mjs';
+  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.1.1/src/hush.mjs';
 
   const hush = create({
     seed: 1234,
@@ -94,7 +94,7 @@ Other ways to get it, all from GitHub:
 - **In a bundled project** (Vite, webpack, TypeScript), add the GitHub repository as a dependency, pinned to the tag, then `import { create } from 'hush-engine'`. Your package manager fetches it from GitHub and builds it on install:
 
   ```sh
-  npm install github:charlfourie/hush-engine#v1.1.0
+  npm install github:charlfourie/hush-engine#v1.1.1
   ```
 
   TypeScript types come with it, so your editor autocompletes `create()`, `simple()`, places, moods, meters, harmony and every event, and flags a typo like `meter: 6` or `sound: 'kazoo'`. They are right for `import`, for `require()` (which returns `HushEngine` itself, no `.default`), for bundlers, and for the `HushEngine` global from a `<script>` tag:
