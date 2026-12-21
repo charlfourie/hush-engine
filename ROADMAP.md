@@ -101,16 +101,16 @@ A written ruleset that turns the lessons into Hush's own model. Four of its rule
 - [x] **Measured orderliness**: phrase-shape entropy, steered by section role
 - [x] **Events that leave a trace**: striking cells recalled more, stirred forms make the next stormier
 
-## 1.2: moments (now)
+## 1.2: moments
 
 - [x] **Moments**: a second kind of form, for sleep, focus and long listening. Still states with tendency masks, in 3:2 proportions, no cadences, starting mid-stream
 - [x] **A layer budget**: no more than about five layers sounding at once; the quietest step back
 
-## 1.3: styles as plug-ins
+## 1.3: styles as plug-ins (now)
 
-- [ ] **Plug-ins.** Layers and instruments become modules with a small, documented interface, so anyone can add their own (a plucked string, granular textures from samples)
-- [ ] **Hush Drone, the first plug-in**: modelled guitar strings, amps and tape echo that follow Hush's chords, in its own repo with its own page
-- [ ] **Harmonic voices**: a line carried in the loud upper harmonic of a drone
+- [x] **Plug-ins.** Layers and instruments become modules with a small, documented interface, so anyone can add their own (a plucked string, granular textures from samples)
+- [x] **Hush Drone, the first plug-in**: modelled guitar strings, amps and tape echo that follow Hush's chords, in its own repo with its own page
+- [x] **Harmonic voices**: a line carried in the loud upper harmonic of a drone
 
 ## 1.4: tools for musicians
 

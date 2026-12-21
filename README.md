@@ -70,7 +70,7 @@ Hush Engine is distributed from GitHub, pinned to a release tag. The quickest wa
 
 ```html
 <script type="module">
-  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.2.0/src/hush.mjs';
+  import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.3.0/src/hush.mjs';
 
   const hush = create({
     seed: 1234,
@@ -94,7 +94,7 @@ Other ways to get it, all from GitHub:
 - **In a bundled project** (Vite, webpack, TypeScript), add the GitHub repository as a dependency, pinned to the tag, then `import { create } from 'hush-engine'`. Your package manager fetches it from GitHub and builds it on install:
 
   ```sh
-  npm install github:charlfourie/hush-engine#v1.2.0
+  npm install github:charlfourie/hush-engine#v1.3.0
   ```
 
   TypeScript types come with it, so your editor autocompletes `create()`, `simple()`, places, moods, meters, harmony and every event, and flags a typo like `meter: 6` or `sound: 'kazoo'`. They are right for `import`, for `require()` (which returns `HushEngine` itself, no `.default`), for bundlers, and for the `HushEngine` global from a `<script>` tag:
@@ -328,9 +328,18 @@ From 1.1 the deep composer follows a written ruleset, the Hush model, which turn
 
 None of it depends on quality, samples or the voice budget, so a seed plays the same notes on every device, live or rendered. Over 30 minutes of three places and six seeds, against classic: twice as many different phrase shapes (52% of phrases against 29%), a shorter longest repeat (9 notes against 13), 18 different chords (counting sevenths, ninths and inversions) against 5 chord degrees, a bass that moves 30% less between chords, and about 18% more notes, counting the answering voices.
 
+### Harmonic voices (1.3)
+
+Rule 5 of the model, after Deruty and Grachten's finding that timbre can carry a melody: a line that lives inside one held note. The `overtones` layer sounds the drone's root as a bright buzz heard only through two narrow band-passes tuned to one of its own harmonics, so what you hear is a single high, whistling partial, as in overtone singing. Every two to four bars the band walks to a neighbouring harmonic, and the glide passes through the harmonics in between.
+
+- Only harmonics whose pitch is in key sing (the 3rd, 4th, 5th, 6th, 8th, 9th, 10th, 12th, 15th and 16th, never the out-of-tune 7th, 11th or 13th), between 150 Hz and 1.3 kHz. They are in just intonation, a few cents off equal temperament, which is part of their colour.
+- The walk is mostly steps, leans upwards as the music's tension rises and down as it settles, holds now and then, and reflects off its walls. When a key change moves the drone, the voice follows it and leaves any harmonic that fell out of key.
+- On by default in `deep` (0.8) and `choir` (0.5); `overtones: 0–1` on a place or `setMood()` sets it anywhere (it glides with `over`), and `setMix({ overtones })` like any layer. An `overtone` event `{ harmonic, note, frequency }` marks each move and `state.overtone` says where it is.
+- It draws from a random stream of its own: every other note a seed plays is the same as in 1.2.
+
 ## Plug-ins
 
-From 1.3 an instrument or effect can live outside the engine and follow its music. The engine knows nothing about what a plug-in is: it hands it the audio context, an output into Hush's mix (so volume, fades, ducking and the limiter all apply, after the master tone filter so a plug-in's own tone controls aren't darkened twice), every event, and the harmony as plain numbers. The first one is [Hush Drone](https://github.com/charlfourie/hush-drone), a heavy modelled drone guitar.
+Also from 1.3, an instrument or effect can live outside the engine and follow its music. The engine knows nothing about what a plug-in is: it hands it the audio context, an output into Hush's mix (so volume, fades, ducking and the limiter all apply, after the master tone filter so a plug-in's own tone controls aren't darkened twice), every event, and the harmony as plain numbers. The first one is [Hush Drone](https://github.com/charlfourie/hush-drone), a heavy modelled drone guitar.
 
 ```js
 import { create } from 'hush-engine';
@@ -471,7 +480,7 @@ const shimmer = {
 | `setDrift(value)` · `drift` | How much the motifs move on, 0–1, from the next form. |
 | `setLoopLengths(lengths \| null)` · `loops` | Retime the tape loops (null: from the seed again) · each loop's `{ period, degree, pan, plays }`. |
 | `addPlace(id, place)` | Add or replace a place at runtime. |
-| `setVolume(v, { over })` · `setMix({ layer: level })` | Levels glide; `over` fades the volume on a smooth curve over that many seconds. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`, `loops`, and each plug-in by its id. |
+| `setVolume(v, { over })` · `setMix({ layer: level })` | Levels glide; `over` fades the volume on a smooth curve over that many seconds. Layers: `drone`, `pad`, `bells` (the melody), `wind`, `motion`, `blips`, `pulse`, `texture`, `loops`, `overtones`, and each plug-in by its id. |
 | `use(plugin \| id)` · `setParams(id, values)` · `plugins` · `harmony` | [Plug-ins](#plug-ins): add one · set its parameters by hand · list them · the harmony as numbers. |
 | `on(event, fn)` → unsubscribe · `off(event, fn)` | See below. |
 | `analyser()` | An `AnalyserNode` on the output, for scopes and visuals. |
@@ -502,6 +511,7 @@ Every event carries `time`: the audio-clock time it sounds at, slightly ahead of
 | `drift` | The motifs moved on: `{ cycle, changed: [{ letter, how }] }` |
 | `weather` | The weather took a step: `{ value, amount }` (value −1 to 1) |
 | `chord` | `{ notes, duration, degree, root }`: MIDI notes; degree 0 is home; `root` the chord's root as a pitch class (0 is C). With colour harmony also `{ name, bass, colour, progression, sus? }`, `sus` being `{ note, resolves, at }`; with the deep composer `{ name, bass }`, and `cadence` on the chord a section ends on |
+| `overtone` | The [harmonic voice](#harmonic-voices-13) moved: `{ harmonic, note, frequency }` (`note` is a MIDI number with cents, since harmonics are in just intonation) |
 | `harmony` | With every chord, every key step and at start, the harmony as numbers for [plug-ins](#plug-ins): `{ reason, key: { root, name, mode, modeName, scale }, chord: { root, degree, tones, name } }` |
 | `bell` | A melody note: `{ note, level, pan, instrument }` |
 | `pulse` · `drone` · `blip` | `{ note }` · `{ notes }` · `{}` |

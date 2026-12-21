@@ -28,7 +28,7 @@
  * MIT licence. https://github.com/charlfourie/hush-engine
  */
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -102,7 +102,7 @@ export const PRESETS = {
   },
 };
 
-export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'pulse', 'texture', 'loops'];
+export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'pulse', 'texture', 'loops', 'overtones'];
 
 /**
  * Styles: the instruments and how they behave. A style changes the sound, not the key.
@@ -117,19 +117,20 @@ export const LAYERS = ['drone', 'pad', 'bells', 'wind', 'motion', 'blips', 'puls
  *   crackle  vinyl crackle, 0–1
  *   arp      a sequenced arpeggio on the chord, 0–1
  *   loops    how much of the tape-loop layer plays, 0–1 (a place or mood can override it)
+ *   overtones  how loud the harmonic voice is, 0–1: a line sung in the drone's upper harmonics (1.3)
  *   echoes   'beat' (timed to the tempo) or 'free' (long tape echoes that drift against the beat)
  *   reverse  chance that a new chord is swelled into by a reversed note, 0–1
  *   slow     chance that a loop note is a recording played at half speed, 0–1
  */
-const BASE_STYLE = { drone: 1, padLevel: 1, leadLevel: 1, density: 1, octave: 0, echo: 1, tone: 1, wow: 0, crackle: 0, arp: 0, gain: 1, loops: 0, echoes: 'beat', reverse: 0, slow: 0 };
+const BASE_STYLE = { drone: 1, padLevel: 1, leadLevel: 1, density: 1, octave: 0, echo: 1, tone: 1, wow: 0, crackle: 0, arp: 0, gain: 1, loops: 0, overtones: 0, echoes: 'beat', reverse: 0, slow: 0 };
 const style = (o) => ({ ...BASE_STYLE, ...o });
 export const STYLES = {
   glass: { lead: 'bell',    pad: 'saw',   drone: 1,   padLevel: 1,   leadLevel: 1,   density: 1,   octave: 0,  echo: 1,   tone: 1,    wow: 0, crackle: 0, arp: 0 },
   felt:  { lead: 'piano',   pad: 'organ', drone: 0.6, padLevel: 0.9, leadLevel: 1.8, density: 1.5, octave: -1, echo: 0.35, tone: 0.9, wow: 0, crackle: 0, arp: 0, leadSample: 'piano', room: 'chamber' , gain: 1.84 },
   tape:  { lead: 'piano',   pad: 'organ', drone: 0.7, padLevel: 0.9, leadLevel: 1.3, density: 1.2, octave: -1, echo: 0.5, tone: 0.55, wow: 1, crackle: 1, arp: 0, leadSample: 'piano', room: 'chamber' , gain: 1.53, reverse: 0.3 },
-  choir: { lead: 'whistle', pad: 'choir', drone: 0.8, padLevel: 1.4, leadLevel: 0.9, density: 0.7, octave: 0,  echo: 0.6, tone: 0.95, wow: 0, crackle: 0, arp: 0 , gain: 1.22 },
+  choir: { lead: 'whistle', pad: 'choir', overtones: 0.5, drone: 0.8, padLevel: 1.4, leadLevel: 0.9, density: 0.7, octave: 0,  echo: 0.6, tone: 0.95, wow: 0, crackle: 0, arp: 0 , gain: 1.22 },
   chime: { lead: 'gamelan', pad: 'saw',   drone: 0.7, padLevel: 0.6, leadLevel: 1.6, density: 1.9, octave: 0, echo: 0.8, tone: 1,    wow: 0, crackle: 0, arp: 0 , gain: 1.32 },
-  deep:  { lead: 'bell',    pad: 'dark',  drone: 1.1, padLevel: 1,   leadLevel: 0.6, density: 0.4, octave: -1, echo: 1,   tone: 0.5,  wow: 0, crackle: 0, arp: 0 , gain: 0.92 },
+  deep:  { lead: 'bell',    pad: 'dark',  overtones: 0.8, drone: 1.1, padLevel: 1,   leadLevel: 0.6, density: 0.4, octave: -1, echo: 1,   tone: 0.5,  wow: 0, crackle: 0, arp: 0 , gain: 0.92 },
   pulse: { lead: 'bell',    pad: 'saw',   drone: 0.8, padLevel: 0.85, leadLevel: 0.7, density: 0.6, octave: 0, echo: 1,   tone: 1,    wow: 0, crackle: 0, arp: 1 , gain: 1.22 },
   // Sampled styles: real instruments from the Versilian Community Sample Library (CC0). Until a
   // style's samples have loaded (or if they can't be), its synth fallback plays instead.
@@ -445,6 +446,7 @@ export function definePlace(id, p) {
     room: roomOf(p.room, who),
     motif: motifOf(p.motif, id, who),
     loops: p.loops == null ? null : num(who, 'loops', p.loops),
+    overtones: p.overtones == null ? null : num(who, 'overtones', p.overtones),
     echoes: echoesOf(p.echoes, who),
     cycle: cycleOf(p.cycle, who),
     meter: meterOf(p.meter, who),
@@ -703,7 +705,7 @@ export function create(opts = {}) {
   // Long glides (0.9): setMood(fields, { over }) moves number fields a little at a time on the audio
   // clock (which keeps running in the worker while a phone is locked), over minutes if asked.
   let glide = null;
-  const GLIDE_FIELDS = ['bright', 'density', 'noise', 'space', 'tempo', 'loops', 'breath', 'width', 'weather', 'arc', 'gentle'];
+  const GLIDE_FIELDS = ['bright', 'density', 'noise', 'space', 'tempo', 'loops', 'overtones', 'breath', 'width', 'weather', 'arc', 'gentle'];
   const GLIDE_STEP = 2;
   // Weather: one slow seeded random walk, -1 to 1, that moves light, reverb and width together over
   // minutes, so a place breathes even when nothing happens in the game. Its own stream again.
@@ -758,6 +760,7 @@ export function create(opts = {}) {
       style: o.style ?? p.style, S: STYLES[o.style ?? p.style],
       room: o.room ?? p.room ?? STYLES[o.style ?? p.style].room ?? 'hall',
       loops: o.loops ?? p.loops ?? STYLES[o.style ?? p.style].loops,
+      overtones: o.overtones ?? p.overtones ?? STYLES[o.style ?? p.style].overtones,
       echoes: o.echoes ?? p.echoes ?? STYLES[o.style ?? p.style].echoes,
       cycle: o.cycle ?? p.cycle, breath: o.breath ?? p.breath,
       meter: o.meter ?? p.meter ?? METER,
@@ -801,6 +804,56 @@ export function create(opts = {}) {
     droneNotes().forEach((m, i) => N.drones[i].forEach((o) => o.frequency.setTargetAtTime(mtof(m), t, tc)));
     N.eng.forEach((o, i) => o.frequency.setTargetAtTime(mtof(droneRoot + i * 12), t, tc));
     emit('drone', { time: t, notes: droneNotes() });
+    overtoneRetune(t, tc);
+  }
+
+  // HARMONIC VOICES (1.3, rule 5 of the Hush model, after Deruty and Grachten): timbre carrying a
+  // line. The overtone layer sounds the drone's root as a buzz heard only through a narrow band set on
+  // one harmonic; every two to four bars the band walks to a neighbouring harmonic, so a slow second
+  // melody moves inside one held note. Only harmonics whose pitch is in key are used (3, 4, 5, 6, 8,
+  // 9, 10, 12, 15 and 16, never the out-of-tune 7th, 11th or 13th), between 150 Hz and 1.3 kHz. The
+  // walk leans upwards as the music's tension rises and reflects off its walls (rule 8). It draws
+  // from a random stream of its own, so it never changes a note anything else plays.
+  const OT_HARMONICS = [3, 4, 5, 6, 8, 9, 10, 12, 15, 16];
+  const OT_LEVEL = 0.08;
+  const OR = mulberry(seed ^ 0x9a7b);
+  let otH = 6, otNext = 0;
+  const otComp = (h) => 0.35 * Math.pow(h, 0.85); // a harmonic's share of a saw is 1/h: lift the higher ones
+  const otPc = (h) => pc(droneRoot + Math.round(12 * Math.log2(h)));
+  const otFits = () => OT_HARMONICS.filter((h) => { const f = mtof(droneRoot) * h; return f >= 150 && f <= 1300 && H.scale.includes(pc(otPc(h) - H.root)); });
+  function otMove(t, h, glide) {
+    otH = h;
+    if (!N) return;
+    const f = mtof(droneRoot) * h;
+    for (const b of N.otBP) b.frequency.setTargetAtTime(f, t, glide);
+    N.otAmp.gain.setTargetAtTime(otComp(h), t, glide);
+    emit('overtone', { time: t, harmonic: h, note: +(droneRoot + 12 * Math.log2(h)).toFixed(2), frequency: +f.toFixed(2) });
+  }
+  // a key step moves the drone's root: the voice follows, and leaves a harmonic that fell out of key
+  function overtoneRetune(t, tc) {
+    if (!N) return;
+    N.otOsc.forEach((o) => o.frequency.setTargetAtTime(mtof(droneRoot), t, tc));
+    const fits = otFits();
+    const h = fits.includes(otH) || !fits.length ? otH : fits.reduce((a, b) => (Math.abs(b - otH) < Math.abs(a - otH) ? b : a));
+    for (const b of N.otBP) b.frequency.setTargetAtTime(mtof(droneRoot) * h, t, tc);
+    if (h !== otH) otMove(t, h, tc);
+  }
+  function overtoneStep(t) {
+    if (t < otNext || inPh % (2 * meter)) return;
+    // two to four bars a note; the stream is drawn whether or not the layer is heard, so its line
+    // keeps its place when it comes back in
+    otNext = t + stepLen * 2 * meter * (2 + Math.floor(OR() * 3)) - 1e-6;
+    const hold = OR() < 0.25, up = OR() < 0.5 + 0.7 * ((DEEP ? tensS : intensityTarget) - 0.4), two = OR() < 0.2;
+    const fits = otFits();
+    if (!fits.length) return;
+    let i = fits.indexOf(otH);
+    if (i < 0) i = fits.reduce((b, h, k) => (Math.abs(h - otH) < Math.abs(fits[b] - otH) ? k : b), 0);
+    else if (!hold) {
+      i += (up ? 1 : -1) * (two ? 2 : 1);
+      if (i < 0) i = -i; if (i > fits.length - 1) i = 2 * (fits.length - 1) - i; // walls reflect
+      i = clamp(i, 0, fits.length - 1);
+    }
+    if (fits[i] !== otH || !hold) otMove(t, fits[i], 0.35 + OR() * 0.5);
   }
 
   // Layer levels: each layer bus has a base level; mix multiplies it.
@@ -818,14 +871,15 @@ export function create(opts = {}) {
     if (k === 'pad') return BASE.pad * S.padLevel * mix.pad * (1 + 0.3 * intensityTarget) * (resting ? 0.55 : 1);
     if (k === 'pulse') return arpAmount() * mix.pulse;
     if (k === 'loops') return T.loops * mix.loops;
+    if (k === 'overtones') return T.overtones * mix.overtones * OT_LEVEL * (1 + 0.25 * intensityTarget);
     return BASE[k] * mix[k];
   }
   // The layer budget (1.2), after ambient practice: fewer than about five things at once. Each layer's
   // level against its usual one, weighted by how much it carries (the melody most, the motion hum
   // least), says how much it is heard; past the budget the least heard step back to a third, gently,
   // and come forward again when there's room. Levels only: no note changes.
-  const USUAL = { drone: 0.07, pad: 0.11, bells: 1, wind: 0.011, motion: 0.07, blips: 1, pulse: 1, texture: 0.5, loops: 1 };
-  const CARRIES = { bells: 3, pad: 2, drone: 2, loops: 1.5, pulse: 1.2, wind: 1, texture: 0.8, motion: 0.8, blips: 0.6 };
+  const USUAL = { drone: 0.07, pad: 0.11, bells: 1, wind: 0.011, motion: 0.07, blips: 1, pulse: 1, texture: 0.5, loops: 1, overtones: 0.8 * OT_LEVEL };
+  const CARRIES = { bells: 3, pad: 2, drone: 2, loops: 1.5, overtones: 1.5, pulse: 1.2, wind: 1, texture: 0.8, motion: 0.8, blips: 0.6 };
   const BACK = 0.33;
   let back = new Set(), sounding = [];
   function heardAs(k) {
@@ -840,7 +894,7 @@ export function create(opts = {}) {
     back = next;
     if (N) for (const k of moved) busOf(k).gain.setTargetAtTime(layerLevel(k), t, tc);
   }
-  const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus, loops: N.loopBus })[k];
+  const busOf = (k) => ({ drone: N.droneBus, pad: N.padBus, bells: N.bellBus, wind: N.windBus, motion: N.engBus, blips: N.blipBus, pulse: N.arpBus, texture: N.crackleBus, loops: N.loopBus, overtones: N.otBus })[k];
   const revLevel = () => (0.15 + 0.6 * T.space) * (1 + 0.25 * wx()) * (DEEP ? 1.12 - 0.24 * tensS : 1);
   // stereo width: the side signal's level (1 is as mixed); the weather opens it out and draws it in
   const sideLevel = () => clamp(T.width * (1 + 0.35 * wx()), 0, 2.2);
@@ -1043,6 +1097,18 @@ export function create(opts = {}) {
     n.arpBus = bus(0, 0.6, 0.5, 0.45);
     // LOOPS: plenty of room and echo, as tape loops played back into a hall would have
     n.loopBus = bus(0, 0.45, 0.85, 0.35);
+    // OVERTONES (1.3): one bright, buzzy voice on the drone's root, heard only through two narrow
+    // band-passes in a row, tuned to one of its own harmonics. Moving the band moves the line, and the
+    // glide passes through the harmonics between, the way overtone singers and a wah'd drone do.
+    n.otBus = bus(0, 0.55, 0.8, 0.3);
+    {
+      const f0 = mtof(droneRoot), mixG = ctx.createGain(); mixG.gain.value = 0.5;
+      n.otOsc = [0, 4].map((det) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f0; o.detune.value = det; o.connect(mixG); o.start(); return o; });
+      n.otBP = [0, 1].map(() => { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 22; f.frequency.value = f0 * otH; return f; });
+      n.otAmp = ctx.createGain(); n.otAmp.gain.value = otComp(otH);
+      mixG.connect(n.otBP[0]); n.otBP[0].connect(n.otBP[1]); n.otBP[1].connect(n.otAmp); n.otAmp.connect(n.otBus);
+      n.sources.push(...n.otOsc);
+    }
 
     // TAPE: a shared wow (slow) and flutter (fast) that bends the pitch of melody and pads
     n.wow = ctx.createGain(); n.wow.gain.value = 0;
@@ -1109,6 +1175,7 @@ export function create(opts = {}) {
     N.arpBus.gain.setTargetAtTime(layerLevel('pulse'), t, 3);
     N.crackleBus.gain.setTargetAtTime(layerLevel('texture'), t, 3);
     N.loopBus.gain.setTargetAtTime(layerLevel('loops'), t, 4);
+    N.otBus.gain.setTargetAtTime(layerLevel('overtones'), t, 4);
     N.wow.gain.setTargetAtTime(S.wow * 9, t, 3);
     N.leadDry.gain.setTargetAtTime(1 - 0.5 * S.echo, t, 2);
     N.leadEcho.gain.setTargetAtTime(0.55 * S.echo, t, 2);
@@ -2411,6 +2478,7 @@ export function create(opts = {}) {
   }
 
   function step(t) {
+    overtoneStep(t);
     // a transition waiting for its boundary starts on it, before anything else in the step
     if (trans && (trans.at === 'phrase' ? inPh === 0 : inPh % (trans.at === 'bar' ? 2 * meter : 2) === 0)) startTransition(t);
     tempoStep(t);
@@ -2654,7 +2722,7 @@ export function create(opts = {}) {
   function moodOver(m, base) {
     const o = { ...base };
     for (const [k, v] of Object.entries(m || {})) {
-      if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter', 'gentle', 'form'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, echoes, cycle, breath, width, weather, harmony, theme, arc, meter, gentle or form.`);
+      if (!['key', 'mode', 'bright', 'density', 'noise', 'space', 'tempo', 'style', 'room', 'loops', 'overtones', 'echoes', 'cycle', 'breath', 'width', 'weather', 'harmony', 'theme', 'arc', 'meter', 'gentle', 'form'].includes(k)) throw new TypeError(`Hush Engine: setMood has no "${k}". Use key, mode, style, room, bright, density, noise, space, tempo, loops, overtones, echoes, cycle, breath, width, weather, harmony, theme, arc, meter, gentle or form.`);
       if (v == null) { delete o[k]; continue; }
       if (k === 'key') o.key = rootOf(v, 'setMood key');
       else if (k === 'mode') { scaleOf(v, 'setMood mode'); o.mode = v; }
@@ -2836,7 +2904,7 @@ export function create(opts = {}) {
       // Unfold: each layer waits its turn, then fades in; the notes are chosen all along, unheard.
       const unfold = clamp(+(options.unfold ?? (first ? opts.unfold : 0)) || 0, 0, 600);
       if (unfold) {
-        const ORDER = { drone: 0, wind: 0, motion: 0, blips: 0, pad: 0.12, texture: 0.2, loops: 0.35, bells: 0.5, pulse: 0.7 };
+        const ORDER = { drone: 0, wind: 0, motion: 0, blips: 0, pad: 0.12, texture: 0.2, overtones: 0.25, loops: 0.35, bells: 0.5, pulse: 0.7 };
         const fade = Math.max(4, unfold * 0.3);
         for (const k of LAYERS) {
           const e = busOf(k).entry.gain, at = t + ORDER[k] * unfold;
@@ -3066,7 +3134,7 @@ export function create(opts = {}) {
       }
       layerBudget(ctx ? ctx.currentTime : 0, 1);
     },
-    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'cue', 'transition', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'arc', 'harmony', 'start' or 'stop'. Returns an unsubscribe function. */
+    /** Listen for 'change', 'key', 'tempo', 'room', 'load', 'loaderror', 'skip', 'intensity', 'stinger', 'cue', 'transition', 'motif', 'duck', 'section', 'phrase', 'chord', 'bell', 'loop', 'swell', 'drift', 'weather', 'pulse', 'drone', 'blip', 'arc', 'harmony', 'overtone', 'start' or 'stop'. Returns an unsubscribe function. */
     on(event, fn) { (listeners[event] ||= []).push(fn); return () => api.off(event, fn); },
     /**
      * Add a plug-in (an instrument or effect that follows the music; see "Plug-ins" in the README).
@@ -3120,8 +3188,9 @@ export function create(opts = {}) {
       return {
         key: NOTE_NAMES[H.root], mode: H.modeName, tempo: Math.round(30 / stepLen), style: T.style, room: T.room,
         samples: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.state])),
-        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc, meter: T.meter, gentle: T.gentle, form: T.form },
+        target: { key: NOTE_NAMES[T.root], mode: T.modeName, tempo: T.tempo, style: T.style, room: T.room, bright: T.bright, density: T.density, noise: T.noise, space: T.space, loops: T.loops, overtones: T.overtones, echoes: T.echoes, cycle: T.cycle, breath: T.breath, width: T.width, weather: T.weather, harmony: T.harmony, theme: !!T.theme, arc: T.arc, meter: T.meter, gentle: T.gentle, form: T.form },
         glide: glide && ctx ? { fields: Object.fromEntries(Object.entries(glide.fields).map(([k, [, b]]) => [k, b])), progress: +clamp((ctx.currentTime - glide.t0) / Math.max(1e-6, glide.t1 - glide.t0), 0, 1).toFixed(3), ends: glide.t1 } : null,
+        overtone: { harmonic: otH, note: +(droneRoot + 12 * Math.log2(otH)).toFixed(2) },
         resting, drifts, weather: +weatherV.toFixed(3), width: T.width, unfolding: !!ctx && ctx.currentTime < unfoldEnd,
         echoes: N ? N.delays[N.activeDelay].mode : T.echoes,
         stepsToGo: route.length, waiting: !!pending,

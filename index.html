@@ -368,15 +368,16 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <div><dt>1.0 · a deeper composer</dt><dd>A composer per seed, memory, cadences, forms, voice leading, humanised time. Twice as many different phrase shapes as 0.9.</dd></div>
       <div><dt>1.1 · the hush model</dt><dd>A written ruleset: reflecting walls, sections in 3:2, measured orderliness, moments that leave a trace.</dd></div>
       <div><dt>1.2 · moments</dt><dd>A second kind of form made of still moments with no cadences, and a layer budget that keeps busy music clear. Journeys play the same notes as in 1.1.</dd></div>
-      <div><dt>next</dt><dd>1.3: plug-ins, instruments and effects that live outside the engine and follow its music, starting with Hush Drone (modelled guitar strings, amps and tape echo), and a melody carried in a drone's high harmonics. 1.4: one WAV per layer and MIDI out. 1.5: more recorded instruments, field recordings and a battery saver. And Hush Studio, a free visual rack for patching musical ideas together.</dd></div>
+      <div><dt>1.3 · plug-ins</dt><dd>Instruments that live outside the engine and follow its music, starting with Hush Drone (modelled guitar strings, amps and tape echo), and a melody carried in a drone's high harmonics.</dd></div>
+      <div><dt>next</dt><dd>1.4: one WAV per layer and MIDI out. 1.5: more recorded instruments, field recordings and a battery saver. And Hush Studio, a free visual rack for patching musical ideas together.</dd></div>
     </dl>
     <p class="note">Every change is in the <a href="https://github.com/charlfourie/hush-engine/blob/main/CHANGELOG.md">changelog</a>, and what's coming is on the <a href="https://github.com/charlfourie/hush-engine/blob/main/ROADMAP.md">roadmap</a>.</p>
   </section>
 
   <section aria-labelledby="use-h">
     <h2 id="use-h">use it in your game</h2>
-    <p>One file, no dependencies, straight from <a href="https://github.com/charlfourie/hush-engine/releases/latest">GitHub</a>: import it from <code>https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.2.0/src/hush.mjs</code>, or drop in <a href="dist/hush.js"><code>dist/hush.js</code></a>.</p>
-<pre><code>import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.2.0/src/hush.mjs';
+    <p>One file, no dependencies, straight from <a href="https://github.com/charlfourie/hush-engine/releases/latest">GitHub</a>: import it from <code>https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.3.0/src/hush.mjs</code>, or drop in <a href="dist/hush.js"><code>dist/hush.js</code></a>.</p>
+<pre><code>import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.3.0/src/hush.mjs';
 
 const hush = create({
   seed: 1234,
