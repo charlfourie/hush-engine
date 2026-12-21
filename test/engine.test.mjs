@@ -1752,3 +1752,56 @@ test('deep composer: a sparse place is never silent for long, and wide leaps are
   for (const p of phrase) for (let i = 1; i < p.degrees.length; i++) { const d = Math.abs(p.degrees[i] - p.degrees[i - 1]); if (d >= 3) leaps++; else steps++; }
   assert.ok(leaps > 0 && leaps < steps / 2, `${leaps} leaps, ${steps} steps`);
 });
+
+test('the Hush model, 1.1: section lengths keep simple proportions, 3:2, 2:3 or the same', () => {
+  let pairs = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const { form } = deepRun({ seed, place: 'harbour' }, 1500);
+    for (const f of form) {
+      const n = f.sections.map((s) => s.phrases);
+      assert.ok(n.every((x) => x >= 2 && x <= 12), `lengths ${n}`);
+      for (let i = 1; i < n.length; i++, pairs++) assert.ok([Math.round(n[i - 1] * 1.5), Math.round(n[i - 1] / 1.5), n[i - 1]].includes(n[i]), `${n[i - 1]} then ${n[i]} in ${n}`);
+    }
+  }
+  assert.ok(pairs > 30);
+});
+
+test('the Hush model, 1.1: orderliness is measured, and calm sections want and get more of it than storms', () => {
+  const calm = [], storm = [], want = { calm: [], storm: [] };
+  for (const seed of [1, 2, 3, 42]) {
+    const ctx = new MockAudioContext();
+    const hush = create({ seed, context: ctx, autoUpdate: false, samples: false, place: 'harbour' });
+    assert.equal(hush.state.entropy, null, 'nothing to measure yet');
+    hush.on('phrase', (p) => {
+      const e = hush.state.entropy; if (!e) return;
+      assert.ok(e.now >= 0 && e.now <= 3 && e.want >= 2 && e.want <= 3);
+      const k = ['statement', 'coda', 'intro'].includes(p.role) ? 'calm' : ['swell', 'contrast'].includes(p.role) ? 'storm' : null;
+      if (k) { (k === 'calm' ? calm : storm).push(e.now); want[k].push(e.want); }
+    });
+    hush.start(); advance(ctx, hush, 1800);
+  }
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(avg(want.calm) < avg(want.storm) - 0.3, 'calm wants more order');
+  assert.ok(avg(calm) < avg(storm) - 0.1, `calm ${avg(calm).toFixed(2)} bits, storm ${avg(storm).toFixed(2)}`);
+});
+
+test('the Hush model, 1.1: a form stirred by striking moments makes the next one stormier', () => {
+  let tilted = 0, plain = 0;
+  for (const seed of [1, 2, 3, 42, 777]) {
+    const { form } = deepRun({ seed, place: 'dawn' }, 3600);
+    for (const f of form) {
+      if (f.tilt) { tilted++; assert.equal(f.tilt, 'storm'); assert.ok(f.form > 0, 'never the first form'); }
+      else plain++;
+    }
+    const a = deepRun({ seed, place: 'dawn' }, 1200).form, b = deepRun({ seed, place: 'dawn' }, 1200).form;
+    assert.deepEqual(a, b, 'the same seed tilts the same way');
+  }
+  assert.ok(tilted > 0 && tilted < plain, `${tilted} stormier forms, ${plain} as planned`);
+});
+
+test('the Hush model, 1.1: the melody stays between its walls', () => {
+  for (const seed of [1, 2, 3]) {
+    const { phrase } = deepRun({ seed, places: { p: { root: 'C', density: 0.9 } } }, 900);
+    for (const p of phrase.filter((x) => x.played && !x.theme)) for (const d of p.degrees) assert.ok(d >= -5 && d <= 18, `degree ${d}`);
+  }
+});

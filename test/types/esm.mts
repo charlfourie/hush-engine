@@ -46,6 +46,8 @@ h.on('form', (e) => e.sections.map((s) => s.role + s.phrases));
 h.on('chord', (e) => e.cadence === 'deceptive');
 h.on('phrase', (e) => e.recall ?? e.voices?.includes('counter'));
 const where = h.state.form?.role, tense: number | null = h.state.tension, swing = h.state.persona?.swing; void where; void tense; void swing;
+const orderly: number | undefined = h.state.entropy?.now; void orderly;
+h.on('form', (f) => { const t: 'storm' | undefined = f.tilt; void t; });
 h.clearMood();
 h.addPlace('tower', { style: 'cathedral' }).setPlace('tower');
 const off = h.on('chord', (e) => { const n: string | undefined = e.name; const at: number | undefined = e.sus?.resolves; void n; void at; });

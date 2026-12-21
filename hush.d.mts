@@ -226,6 +226,8 @@ export interface State {
   form: { role: SectionRole; section: number; of: number; phrase: number; phrases: number; number: number; cadence: Cadence } | null;
   /** Deep composer: the music's own tension, 0–1, from the form and the chord; the timbre follows it. */
   tension: number | null;
+  /** Deep composer: how unpredictable the melody's phrase shapes have been (bits, over the last 8 phrases; 0 is one shape over and over, 3 all different) and what the section wants. The music steers towards it. Null until 8 phrases have played. */
+  entropy: { now: number; want: number } | null;
   /** Deep composer: this seed's personality (read only; it comes from the seed). */
   persona: { swing: number; rubato: number; adventure: number; answer: number; space: number; form: string } | null;
 }
@@ -239,7 +241,8 @@ export interface Events {
   /** With the deep composer: the section's role, a remembered cell brought back changed (`recall`), and the other voices that join the melody (`voices`). `degrees` is the melody alone. */
   phrase: { time: number; section: 'A' | 'B' | 'C'; phrase: number; answer: boolean; played: boolean; degrees: number[]; motif?: boolean; rest?: boolean; theme?: 'statement' | 'varied' | 'sequence' | 'inverted' | 'augmented'; role?: SectionRole; recall?: 'transposed' | 'augmented' | 'fragment' | 'retrograde' | 'inverted'; voices?: ('answer' | 'counter')[] };
   /** The deep composer starts a new form: its sections, in order. */
-  form: { time: number; form: number; sections: { role: SectionRole; section: 'A' | 'B' | 'C'; phrases: number }[] };
+  /** `tilt: 'storm'` when striking moments in the form before (deceptive cadences, phrases thrown up an octave) made this one stormier. */
+  form: { time: number; form: number; sections: { role: SectionRole; section: 'A' | 'B' | 'C'; phrases: number }[]; tilt?: 'storm' };
   meter: { time: number; meter: MeterName; beats: Meter };
   arc: { time: number; stage: 'off' | 'calm' | 'building' | 'peak' | 'release'; level: number; seconds?: number };
   loop: { time: number; voice: number; note: number; period: number; slow: boolean };
