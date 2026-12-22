@@ -1,7 +1,7 @@
 // Visitor stats for Hush Live, sent to the site's own cookieless Umami. Only the live site reports: a copy
 // of this page elsewhere, a preview or a kiosk (?stream) sends nothing. If the stats server is away, the
 // page carries on without it.
-export const TRACKER = 'https://stats.charl.space/stats.js', WEBSITE = '6c70b037-5754-4a4d-b594-3d2a6be021bb', HOST = 'hush.charl.space';
+export const TRACKER = 'https://stats.charl.space/stats.js', WEBSITE = 'fc7e3eb7-1d45-4c58-beb8-ef61f5b236f7', HOST = 'hush.charl.space';
 
 /** Listening times worth an event, in seconds heard since the page opened. */
 export const MILESTONES = [[60, 'live-1-min'], [300, 'live-5-min'], [900, 'live-15-min'], [1800, 'live-30-min'], [3600, 'live-1-hour'], [7200, 'live-2-hours'], [14400, 'live-4-hours'], [28800, 'live-8-hours']];
