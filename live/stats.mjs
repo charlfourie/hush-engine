@@ -30,6 +30,8 @@ export function visitStats(send) {
     /** A panel's explanation was opened: once a visit for each. */
     read(title) { if (!opened.has(title)) { opened.add(title); send('live-explain', { title }); } },
     lesson(id) { send('live-lesson', { lesson: id }); },
+    /** The sound broke up, and the page changed to the lighter sound. */
+    gaps(place) { send('live-gaps', { place }); },
     failed(error) { send('live-no-sound', { error: String(error?.name || error).slice(0, 60) }); },
   };
 }

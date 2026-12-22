@@ -7,6 +7,7 @@ import { MockAudioContext, advance } from './mock-audio.mjs';
 import { PLACES, SLOT, SLOTS, dayOf, optionsFor, timelineFor } from '../live/schedule.mjs';
 import { TIPS, NOTES } from '../live/notes.mjs';
 import { visitStats } from '../live/stats.mjs';
+import { gapWatch } from '../live/gaps.mjs';
 
 const NOON = Date.UTC(2026, 11, 22, 12);
 
@@ -55,4 +56,13 @@ test('live: listening time counts only while the sound runs, and each milestone 
   v.play(5000, 'Attic'); v.tick(5179, 'Attic'); assert.deepEqual(names(), ['live-listen']);
   v.tick(5181, 'Attic'); assert.deepEqual(names(), ['live-5-min']); // 2 minutes, then 3 more
   v.read('Key'); v.read('Key'); v.read('Chord'); assert.deepEqual(names(), ['live-explain', 'live-explain']);
+});
+
+test('live: the lighter sound is for a computer that keeps falling behind, not for one hiccup', () => {
+  const run = (gapsAt) => { const w = gapWatch(), one = {}; let n = 0; for (let t = 0; t < 120; t++) { if (gapsAt.includes(t)) n += 2; if (w(t, n, one)) return t; } return null; };
+  assert.equal(run([]), null);
+  assert.equal(run([0, 1, 2, 3, 4]), null); // starting up
+  assert.equal(run([20, 60, 100]), null); // now and then
+  assert.equal(run([20, 25, 31]), 31);
+  const w = gapWatch(), a = {}, b = {}; w(0, 0, a); w(10, 1, a); w(11, 2, a); assert.equal(w(12, 3, b), false); // a new session starts again
 });

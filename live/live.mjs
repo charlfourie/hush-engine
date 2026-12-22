@@ -5,6 +5,7 @@ import { create, NOTE_NAMES } from '../dist/hush.mjs';
 import { PLACES, SLOT, SLOTS, DAY, dayOf, optionsFor, timelineFor } from './schedule.mjs';
 import { TIPS, NOTES } from './notes.mjs';
 import { visitStats, tracker, HOST } from './stats.mjs';
+import { gapWatch } from './gaps.mjs';
 
 const $ = (id) => document.getElementById(id);
 const css = getComputedStyle(document.documentElement), C = {};
@@ -96,7 +97,8 @@ class Session {
     this.ctx = audio || silentContext();
     this.gain = audio && audio.createGain();
     if (audio) { this.gain.gain.value = 0; this.gain.connect(out); }
-    this.hush = create({ ...optionsFor(this.day), context: this.ctx, ...(audio ? { destination: this.gain, samples: new URL('../samples/', import.meta.url).href } : { autoUpdate: false, samples: false }), volume: 0.7 });
+    this.hush = create({ ...optionsFor(this.day), context: this.ctx, ...(audio ? { destination: this.gain, samples: new URL('../samples/', import.meta.url).href } : { autoUpdate: false, samples: false }), quality, volume: 0.7 });
+    this.hush.setMix({ texture: 0 }); // the tape style's vinyl crackle: over a stream it only sounds like a fault
     this.tape = newTape();
     this.timers = [];
   }
@@ -129,7 +131,7 @@ class Session {
 }
 
 let session = null, audio = null, out = null, analyser = null, listening = false, joining = false;
-let volume = 0.7;
+let volume = 0.7, quality = 'auto';
 try { volume = clamp(parseFloat(localStorage.getItem('hush-live-volume')) || 0.7, 0, 1); } catch { /* private mode */ }
 
 function swap(next) { const old = session; session = next; day = next.day; tape = next.tape; old?.end(); paintDay(); }
@@ -155,7 +157,8 @@ async function listen() {
   listening = true; paintListen('Tuning in');
   try {
     if (!audio) {
-      audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+      // nothing here answers to a touch, so take a long buffer: it rides out moments when the computer is busy
+      audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.1 });
       out = audio.createGain(); out.gain.value = volume ** 2 * 1.6;
       // the volume slider can lift a quiet place, so a limiter stands behind it
       const limit = audio.createDynamicsCompressor(); limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.15;
@@ -187,6 +190,15 @@ function keepTime() {
   if (joining || (session.audio && audio.state !== 'running')) return;
   const drift = session.at - (now() - session.day.start) / 1000;
   if (now() >= session.day.start + DAY * 1000 || session.lost || Math.abs(drift) > 0.4) { if (listening) join(); else preview(); }
+}
+
+// If the computer still can't keep up, the sound breaks into static. Browsers that count those gaps
+// (playbackStats) get the engine's lighter sound: the same notes, with a shorter reverb.
+const gaps = gapWatch();
+function keepUp() {
+  if (!listening || joining || !session?.audio || quality === 'low' || !audio.playbackStats) return;
+  if (!gaps(audio.currentTime, audio.playbackStats.underrunEvents, session)) return;
+  quality = 'low'; stats.gaps(placeName()); join();
 }
 
 // ---------- drawing ----------
@@ -474,6 +486,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 await setClock();
 preview(); seen = session.at; showNote(story[noteI]);
 setInterval(keepTime, 250);
+setInterval(keepUp, 1000);
 requestAnimationFrame(frame);
 if (STREAM) listen();
 if (new URLSearchParams(location.search).has('test')) window.hushLive = { get session() { return session; }, now };
