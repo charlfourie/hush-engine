@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Weeks of music in the room of an hour.** The composer kept the plan of every form it had finished, about 0.14 MB for each day played. It now lets old plans go as it plays; over a simulated week memory stays at 5.9 MB. Every seed plays the same notes.
+
 ## 1.4.0 · 21 December 2026
 
 Tools for musicians: stems and MIDI. Every seed plays the same notes as in 1.3.

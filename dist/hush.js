@@ -2125,9 +2125,11 @@ function create(opts = {}) {
     while (!forms.length || forms[forms.length - 1].end <= p) {
       const i = forms.length, start = i ? forms[i - 1].end : 0, kind = T.form, sections = kind === 'moments' ? momentsPlan(i) : formPlan(i);
       forms.push({ i, kind, start, end: start + sections.reduce((a, s) => a + s.len, 0), sections, tilt: sections.tilt || null });
+      // finished forms are never looked at again: let their plans go, so weeks of music take no more room than an hour
+      if (i >= 4) { forms[i - 4] = undefined; delete stirs[i - 4]; }
     }
     let fm = forms[forms.length - 1];
-    for (let i = forms.length - 1; i >= 0 && forms[i].start > p; i--) fm = forms[i - 1];
+    for (let i = forms.length - 1; i > 0 && forms[i - 1] && forms[i].start > p; i--) fm = forms[i - 1];
     let q = p - fm.start, sec = 0;
     while (q >= fm.sections[sec].len) q -= fm.sections[sec++].len;
     const s = fm.sections[sec];
