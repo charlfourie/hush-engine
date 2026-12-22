@@ -4,6 +4,7 @@
 import { create, NOTE_NAMES } from '../dist/hush.mjs';
 import { PLACES, SLOT, SLOTS, DAY, dayOf, optionsFor, timelineFor } from './schedule.mjs';
 import { TIPS, NOTES } from './notes.mjs';
+import { visitStats, tracker, HOST } from './stats.mjs';
 
 const $ = (id) => document.getElementById(id);
 const css = getComputedStyle(document.documentElement), C = {};
@@ -13,6 +14,8 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), pc = (m) => ((m % 12) + 
 const pretty = (n) => String(n).replace('#', '♯');
 const STREAM = new URLSearchParams(location.search).has('stream'); // for a kiosk or an encoder: no controls, starts by itself
 document.body.classList.toggle('stream', STREAM);
+const stats = visitStats(location.hostname === HOST && !STREAM ? tracker() : () => {});
+const placeName = () => PLACES[day.order[clamp(Math.floor((now() - day.start) / 1000 / SLOT), 0, SLOTS - 1)]].name;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- the clock everyone shares ----------
@@ -144,7 +147,7 @@ async function join() {
 
 async function listen() {
   if (listening) {
-    listening = false; paintListen();
+    listening = false; paintListen(); stats.stop(audio.currentTime, placeName());
     preview();
     const ctx = audio; setTimeout(() => { if (!listening) ctx.suspend(); }, 4500);
     return;
@@ -162,10 +165,11 @@ async function listen() {
     }
     await audio.resume();
     await join();
+    if (listening) stats.play(audio.currentTime, placeName());
     if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Hush Live', artist: 'Hush Engine' });
     paintListen();
   } catch (e) {
-    console.error(e); listening = false; paintListen();
+    console.error(e); listening = false; paintListen(); stats.failed(e);
     $('sigtext').textContent = 'sound could not start here';
   }
 }
@@ -179,6 +183,7 @@ function paintListen(busy) {
 function keepTime() {
   if (!session) return;
   session.tick();
+  if (session.audio) stats.tick(audio.currentTime, placeName());
   if (joining || (session.audio && audio.state !== 'running')) return;
   const drift = session.at - (now() - session.day.start) / 1000;
   if (now() >= session.day.start + DAY * 1000 || session.lost || Math.abs(drift) > 0.4) { if (listening) join(); else preview(); }
@@ -418,7 +423,7 @@ for (const el of document.querySelectorAll('[data-tip]')) {
   let pinned = false; // a click keeps it open; a hover lets go again
   el.setAttribute('aria-expanded', 'false'); el.setAttribute('aria-controls', 'tip');
   if (el.classList.contains('ch')) el.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v4M8 4.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
-  el.addEventListener('click', () => { if (tipFor === el && pinned) { pinned = false; hideTip(); } else { open(); pinned = true; } });
+  el.addEventListener('click', () => { if (tipFor === el && pinned) { pinned = false; hideTip(); } else { open(); pinned = true; stats.read(TIPS[el.dataset.tip].title); } });
   el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse' || !hover.matches) return; clearTimeout(hoverTimer); if (tipFor === el) return; hoverTimer = setTimeout(() => { open(); pinned = false; }, 350); });
   el.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; if (tipFor === el && pinned) return; holdOrHide(); });
 }
@@ -445,6 +450,7 @@ function just(t) {
   seen = t;
   if (n) showNote(n); else if (performance.now() - noteAt > HOLD) turn(1);
 }
+document.addEventListener('click', (e) => { const a = e.target.closest?.('#tip a, #nlink'); if (a) stats.lesson(a.hash.slice(1)); });
 $('nprev').onclick = () => turn(-1); $('nnext').onclick = () => turn(1);
 
 // ---------- run ----------
@@ -461,6 +467,8 @@ function frame(ts) {
 $('vol').value = volume;
 $('vol').oninput = (e) => { volume = +e.target.value; if (out) out.gain.setTargetAtTime(volume ** 2 * 1.6, audio.currentTime, 0.05); try { localStorage.setItem('hush-live-volume', volume); } catch { /* private mode */ } };
 $('listen').onclick = listen;
+addEventListener('pagehide', () => { if (listening && audio) stats.stop(audio.currentTime, placeName()); });
+addEventListener('pageshow', (e) => { if (e.persisted && listening && audio) stats.play(audio.currentTime, placeName()); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (listening) audio?.resume(); keepTime(); } });
 
 await setClock();

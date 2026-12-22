@@ -6,6 +6,7 @@ import { create } from '../src/hush.mjs';
 import { MockAudioContext, advance } from './mock-audio.mjs';
 import { PLACES, SLOT, SLOTS, dayOf, optionsFor, timelineFor } from '../live/schedule.mjs';
 import { TIPS, NOTES } from '../live/notes.mjs';
+import { visitStats } from '../live/stats.mjs';
 
 const NOON = Date.UTC(2026, 11, 22, 12);
 
@@ -42,4 +43,16 @@ test('live: every tooltip has its panel, and every link its lesson', () => {
   const used = [...page.matchAll(/data-tip="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(used)].sort(), Object.keys(TIPS).sort());
   for (const x of [...Object.values(TIPS), ...NOTES]) assert.ok(lessons.includes(`id="${x.lesson}"`), x.lesson);
+});
+
+test('live: listening time counts only while the sound runs, and each milestone once', () => {
+  const sent = [], v = visitStats((name, data) => sent.push([name, data])), names = () => sent.splice(0).map(([n]) => n);
+  v.tick(500, 'Harbour'); v.stop(500, 'Harbour'); assert.deepEqual(names(), []); // not playing yet
+  v.play(10, 'Harbour'); v.tick(69, 'Harbour'); assert.deepEqual(names(), ['live-listen']);
+  v.tick(71, 'Harbour'); v.tick(72, 'Harbour'); assert.deepEqual(names(), ['live-1-min']);
+  v.stop(130, 'Harbour'); assert.deepEqual(sent.splice(0), [['live-stop', { place: 'Harbour', minutes: 2 }]]);
+  v.tick(5000, 'Harbour'); assert.deepEqual(names(), []); // stopped
+  v.play(5000, 'Attic'); v.tick(5179, 'Attic'); assert.deepEqual(names(), ['live-listen']);
+  v.tick(5181, 'Attic'); assert.deepEqual(names(), ['live-5-min']); // 2 minutes, then 3 more
+  v.read('Key'); v.read('Key'); v.read('Chord'); assert.deepEqual(names(), ['live-explain', 'live-explain']);
 });
