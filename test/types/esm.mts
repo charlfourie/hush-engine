@@ -19,6 +19,7 @@ const options: Options = {
 };
 const h: Engine = create(options);
 h.start({ unfold: 20 });
+h.start({ from: 3600, history: 60, timeline: [[1800, (e, time) => e.transition('cave', { at: 'phrase', after: time })]] });
 h.setScene({ place: 'town', tint: 0.5 });
 h.setIntensity(0.8, { ramp: 3 });
 h.stinger('discover');
