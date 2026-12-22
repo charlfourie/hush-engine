@@ -641,9 +641,11 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
   function draw() {
     cancelAnimationFrame(raf);
     const an = hush.analyser(), dpr = window.devicePixelRatio || 1;
-    cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr;
     const buf = an ? new Float32Array(an.fftSize) : null;
     (function frame() {
+      // Sized here, not once at play: in the simple view the box is hidden and has no size yet.
+      const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       g.fillStyle = 'rgba(11,14,18,0.35)'; g.fillRect(0, 0, cv.width, cv.height);
       if (an && hush.playing) {
         an.getFloatTimeDomainData(buf);
