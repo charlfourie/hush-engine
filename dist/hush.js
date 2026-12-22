@@ -554,6 +554,18 @@ function noiseBuffer(ctx, seconds, rnd) {
   return buf;
 }
 
+// A stand-in for the Web Audio graph that accepts every call and makes no sound. start({ from })
+// composes the music that has already gone by against it, so joining an hour in costs no audio at all.
+function ghostAudio(time) {
+  const param = { value: 0 }, node = { buffer: null, type: '', onended: null };
+  for (const k of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'setValueCurveAtTime', 'cancelScheduledValues']) param[k] = () => param;
+  for (const k of ['gain', 'frequency', 'detune', 'Q', 'pan', 'delayTime', 'playbackRate']) node[k] = param;
+  node.connect = (to) => to; node.disconnect = node.start = node.stop = () => {}; node.entry = node;
+  const ctx = { currentTime: time, sampleRate: 1, state: 'running' };
+  for (const k of ['Gain', 'StereoPanner', 'BiquadFilter', 'Oscillator', 'BufferSource']) ctx[`create${k}`] = () => node;
+  return { ctx, node };
+}
+
 /**
  * Create an engine. Options:
  *   samples      where the sampled instruments live (default DEFAULT_SAMPLES, a free CDN), or false for
@@ -665,7 +677,7 @@ function create(opts = {}) {
   // A stopped engine on a shared context is "parked" once its fade is done: the mix is cut off from
   // the output, so nothing pulls the sources, reverbs and echoes and they cost nothing. Left joined,
   // a silent engine convolves and filters at full cost, and a page with a few of them crackles.
-  let parked = false, parkTok = 0;
+  let parked = false, parkTok = 0, begun = false;
   const voices = []; // melody notes still ringing: { end, out }
   let skipped = 0, stolen = 0, lastTick = 0;
   const startPlace = opts.place ?? Object.keys(P)[0];
@@ -682,6 +694,10 @@ function create(opts = {}) {
   let stepLen = 30 / T.tempo;
   let vol = clamp(opts.volume ?? 0.5, 0, 1);
   const mix = Object.fromEntries(LAYERS.map((k) => [k, clamp(opts.mix?.[k] ?? 1, 0, 2)]));
+  // Times are sums of steps, so two that should be equal can differ in the last binary digit, and which
+  // way depends on the clock when the music began. Comparisons that can land exactly on a step allow
+  // this much, so the same seed plays the same notes whenever it starts.
+  const EPS = 1e-6;
   let nextT = 0, padNext = 0, lastPad = -99, droneRoot = 36 + H.root;
   // The composer: meter, phrases, motifs, a simple harmonic rhythm and a form (see compose()).
   let stepNo = 0, phraseNo = -1, plan = [], chordDeg = 0, homeNext = true;
@@ -746,7 +762,10 @@ function create(opts = {}) {
   const inst = {};
   let manifestP = null;
   const impulses = {};
-  const emit = (ev, data) => { (listeners[ev] || []).slice().forEach((fn) => { try { fn(data); } catch (e) { setTimeout(() => { throw e; }); } }); };
+  // While start({ from }) catches up, `ghost` is set: nothing sounds, and only events from the last
+  // `ghost.history` seconds are sent on.
+  let ghost = null;
+  const emit = (ev, data) => { if (ghost && !(data?.time >= ghost.since)) return; (listeners[ev] || []).slice().forEach((fn) => { try { fn(data); } catch (e) { setTimeout(() => { throw e; }); } }); };
 
   function target(s, o) {
     const p = P[s.place];
@@ -906,6 +925,7 @@ function create(opts = {}) {
   // stereo width: the side signal's level (1 is as mixed); the weather opens it out and draws it in
   const sideLevel = () => clamp(T.width * (1 + 0.35 * wx()), 0, 2.2);
   function roomImpulse(name) {
+    if (ghost) return null;
     const room = LOW ? { ...ROOMS[name], secs: Math.min(ROOMS[name].secs, 4) } : ROOMS[name];
     return (impulses[name] ||= impulse(ctx, room, mulberry(seed ^ 0x51 ^ name.length * 977)));
   }
@@ -943,8 +963,8 @@ function create(opts = {}) {
       .catch((e) => { rec.state = 'failed'; rec.error = String(e && e.message || e); emit('loaderror', { instrument: name, error: rec.error }); return null; });
     return rec.promise;
   }
-  const loadStyle = (S) => Promise.all([loadInstrument(S.leadSample), loadInstrument(S.padSample), loadInstrument(S.loopSample)]);
-  const ready = (name) => (name && inst[name] && inst[name].state === 'ready' ? inst[name] : null);
+  const loadStyle = (S) => ghost ? null : Promise.all([loadInstrument(S.leadSample), loadInstrument(S.padSample), loadInstrument(S.loopSample)]);
+  const ready = (name) => (!ghost && name && inst[name] && inst[name].state === 'ready' ? inst[name] : null);
   // Play one note from a sampled instrument: the nearest recorded note, retuned by playback rate.
   // dur: when to let go (null: let it ring out). Returns the source.
   // Treatments: slow plays the recording an octave higher at half speed (a longer, darker, tape-slowed
@@ -1238,7 +1258,7 @@ function create(opts = {}) {
     // pad notes that no longer belong are released, not left to clash
     for (const v of padVoices) if (v.end > t && !inScale(v.note - H.root)) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.8); v.end = t + 4; }
     // mark the arrival, and big moves, with a fresh chord in the new key (the loops follow on their own)
-    if (!route.length || t - lastPad > 8) padNext = Math.min(padNext, t);
+    if (!route.length || t - lastPad > 8 + EPS) padNext = Math.min(padNext, t);
     if (!route.length) homeNext = true; // arriving in a new key: confirm it with the home chord
     keyNext = t + keyGap;
     emit('key', { time: t, from: describeKey(prev), to: describeKey(H), remaining: route.length });
@@ -1493,7 +1513,8 @@ function create(opts = {}) {
     };
     f.type = 'lowpass'; f.Q.value = 0.3; f.frequency.value = cutoff('pad');
     // random draws happen here, before any branch, so quality and samples never change the music
-    const hz = mtof(m), pan = R() * 1.2 - 0.6, vibRate = kind === 'choir' ? 4.6 + R() * 0.8 : kind === 'hum' ? 4.1 + R() * 0.6 : 0, name = T.S.padSample, rec = ready(name);
+    // (a pad taken up again part way through, by start({ from }), brings the draws it was made with)
+    const hz = mtof(m), pan = env?.pan ?? R() * 1.2 - 0.6, vibRate = env?.vibRate ?? (kind === 'choir' ? 4.6 + R() * 0.8 : kind === 'hum' ? 4.1 + R() * 0.6 : 0), name = T.S.padSample, rec = ready(name);
     if (rec) {
       // a sampled pad: the recorded note looped through its steady part, under the same swell and release
       p.pan.value = pan;
@@ -1503,7 +1524,7 @@ function create(opts = {}) {
         gp.setValueAtTime(lvl, t + dur - rel); gp.linearRampToValueAtTime(0, t + dur);
       });
       g.gain.value = 1; f.connect(g); g.connect(p); p.connect(N.padBus);
-      padVoices.push({ note: m, g, end: t + dur });
+      padVoices.push({ note: m, g, sampled: true, end: t + dur, at: t, v, kind, att, rel, pan, vibRate });
       return;
     }
     if (LOW) {
@@ -1545,7 +1566,7 @@ function create(opts = {}) {
     f.connect(g); g.connect(p); p.connect(N.padBus);
     oscs.forEach((o) => { o.start(t); o.stop(t + dur + 0.1); });
     oscs[0].onended = () => p.disconnect();
-    padVoices.push({ note: m, g, end: t + dur });
+    padVoices.push({ note: m, g, end: t + dur, at: t, v, kind, att, rel, pan, vibRate });
   }
 
   // The melody instrument for the current style.
@@ -2178,9 +2199,12 @@ function create(opts = {}) {
   // how long a chord lasts: until the next one, plus a cross-fade
   const chordDur = (f) => clamp(harmonicRhythm(f) * phraseSecs() + 9, 14, 40);
   // the chord before fades under the new one, instead of ringing on against it
+  // Where a pad's swell has got to. Worked out, not read from its gain: a gain made moments ago still
+  // reads 1, twenty times the pad's level, and a chord change then burst out at full volume.
+  const padLevelAt = (v, t) => (v.sampled ? 1 : v.v * clamp(Math.min((t - v.at) / v.att, (v.end - t) / v.rel), 0, 1));
   function fadePads(t, tc) {
     tc = Math.min(2, tc);
-    for (const v of padVoices) if (v.end > t + tc * 3) { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.setTargetAtTime(0, t, tc); v.end = t + tc * 3; }
+    for (const v of padVoices) if (v.end > t + tc * 3) { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(padLevelAt(v, t), t); v.g.gain.setTargetAtTime(0, t, tc); v.end = t + tc * 3; }
   }
   // Voice leading for plain harmony: the bass moves as little as it can (the root at cadences), and
   // three upper voices take the nearest chord tones, never a semitone apart.
@@ -2242,7 +2266,7 @@ function create(opts = {}) {
   function noteOn(t) { onsets.push(t); if (onsets.length > 96) onsets.shift(); lastOnset = t; }
   const comfort = () => 0.3 + 0.8 * T.density * T.S.density * (1.15 - 0.5 * persona.space);
   const loopRate = () => (T.loops > 0 && mix.loops > 0 ? loopV.reduce((a, v) => a + 1 / v.period, 0) * 0.5 : 0);
-  const busy = (t) => { let c = 0; for (const x of onsets) if (x > t - 10 && x <= t) c++; return c / 10; };
+  const busy = (t) => { let c = 0; for (const x of onsets) if (x > t - 10 + EPS && x <= t) c++; return c / 10; };
   const crowd = (t) => (busy(t) + loopRate()) / comfort();
 
   // Humanised time. The clock itself stays exact, so cues, transitions and anything a game syncs to
@@ -2406,11 +2430,11 @@ function create(opts = {}) {
       const f = formAt(phraseNo + 1);
       formNow = f;
       if (f.k === 0) cadence = pickCadence(f.role);
-      if ((f.k === 0 || chordAt < 0 || phraseNo + 1 - chordAt >= harmonicRhythm(f) || (f.last && !f.mask) || t >= padNext) && t - lastPad >= 6) {
+      if ((f.k === 0 || chordAt < 0 || phraseNo + 1 - chordAt >= harmonicRhythm(f) || (f.last && !f.mask) || t >= padNext) && t - lastPad >= 6 - EPS) {
         chordAt = phraseNo + 1; padNext = Infinity; pad(t);
       }
       composeDeep(t);
-    } else if (t >= padNext && t - lastPad >= 6) { padNext = Infinity; pad(t); }
+    } else if (t >= padNext && t - lastPad >= 6 - EPS) { padNext = Infinity; pad(t); }
     const f = formNow;
     humanTime(f);
     tens = clamp(0.55 * formTension(f) + 0.3 * chordTens + 0.15 * feel(), 0, 1);
@@ -2493,7 +2517,7 @@ function create(opts = {}) {
   function step(t) {
     overtoneStep(t);
     // a transition waiting for its boundary starts on it, before anything else in the step
-    if (trans && (trans.at === 'phrase' ? inPh === 0 : inPh % (trans.at === 'bar' ? 2 * meter : 2) === 0)) startTransition(t);
+    if (trans && !(t < trans.after) && (trans.at === 'phrase' ? inPh === 0 : inPh % (trans.at === 'bar' ? 2 * meter : trans.at === 'beat' ? 2 : 1) === 0)) startTransition(t);
     tempoStep(t);
     arcStep(t);
     const want = feel();
@@ -2502,7 +2526,7 @@ function create(opts = {}) {
       intensity = intensity < want ? Math.min(want, intensity + d) : Math.max(want, intensity - d);
       if (intensity === want && !arcV) emit('intensity', { time: t, intensity });
     }
-    if (route.length && t >= keyNext) keyStep(t);
+    if (route.length && t >= keyNext - EPS) keyStep(t);
     if (!DEEP && t >= padNext) { pad(t); padNext = t + (18 + R() * 10) * (1 - 0.4 * intensity); }
     const inPhrase = inPh;
     // (the deep composer's chord comes first, so a drone move in the same step hears it)
@@ -2549,12 +2573,55 @@ function create(opts = {}) {
     }
     // Hidden tabs get fewer timer calls, so schedule further ahead while hidden.
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-    const ahead = now + Math.max(+horizon || 0, hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD);
+    const ahead = now + Math.max(+horizon || 0, hidden && !ghost ? LOOKAHEAD_HIDDEN : LOOKAHEAD);
     while (nextT < ahead) { step(nextT); nextT += stepLen; }
     loops(now, ahead);
     weather(now);
     releaseRoom(now);
     glideStep(now);
+  }
+
+  // Joining part way through (1.5). The composer never listens to the sound, only to the clock and its
+  // own random streams, so the music gone by can be composed against a silent stand-in for the audio
+  // graph, with a clock that runs from t0 (when the music began) up to now. Then the real graph is
+  // brought to where the music is, and the pads that would be sounding are taken up part way through.
+  function catchUp(t0, now, timeline, history, offline) {
+    const real = ctx, graph = N, G = ghostAudio(t0), wall = () => (offline ? 0 : (globalThis.performance ?? Date).now() / 1000), w0 = wall();
+    // sentinels written for a clock that starts at zero, moved to one that started at t0
+    lastPad = lastApply = lastOnset = otNext = t0 - 99;
+    const stand = {
+      activeRoom: 0, rooms: [0, 1].map((i) => ({ inG: G.node, c: G.node, g: G.node, room: i ? null : T.room, fed: !i, idleAt: 0 })),
+      activeDelay: 0, delays: graph.delays.map((d) => ({ ...d, inG: G.node, dl: G.node, dr: G.node, fb: G.node, dlp: G.node, at: t0 - 99 })),
+      drones: graph.drones.map((os) => os.map(() => G.node)), eng: [G.node, G.node], otOsc: [G.node, G.node], otBP: [G.node, G.node],
+    };
+    const todo = timeline.map(([at, fn]) => [t0 + at, fn]).sort((a, b) => a[0] - b[0]);
+    ghost = { since: now - history }; ctx = G.ctx; N = new Proxy(stand, { get: (o, k) => (k in o ? o[k] : G.node) });
+    try {
+      // Stop a lookahead short of now, so the first notes still to come are left for the real graph.
+      // On a live clock, composing takes a moment too: go on to where the clock will have got to.
+      for (let end = now; ; end = now + wall() - w0) {
+        const stop = end + 0.1 - LOOKAHEAD;
+        while (G.ctx.currentTime < stop) {
+          while (todo.length && todo[0][0] <= G.ctx.currentTime) { const [at, fn] = todo.shift(); fn(api, at); }
+          tick(0);
+          G.ctx.currentTime = Math.min(stop, G.ctx.currentTime + TICK_MS / 1000);
+        }
+        tick(0);
+        if (now + wall() - w0 - end < 0.05) break;
+      }
+      while (todo.length && todo[0][0] <= now) { const [at, fn] = todo.shift(); fn(api, at); }
+    } finally { ghost = null; ctx = real; N = graph; }
+    voices.length = 0; skipped = 0; stolen = 0;
+    const t = now, tc = 0.05;
+    applyColour(t, tc);
+    for (const k of LAYERS) { const g = busOf(k).gain; g.cancelScheduledValues(t); g.setTargetAtTime(layerLevel(k), t, tc); }
+    retune(t, tc); otMove(t, otH, tc);
+    // the chord sounding, from here to its end
+    const held = padVoices.splice(0).filter((v) => v.end - t > 4);
+    for (const v of held) {
+      const at = Math.max(t, v.at), left = v.end - at;
+      padVoice(at, v.note, left, v.v, v.kind, { attack: Math.min(3, left / 3), release: Math.min(v.rel, left / 2), pan: v.pan, vibRate: v.vibRate });
+    }
   }
 
   // One step of a long glide: the fields move to where they should be by now, and the sound follows
@@ -2579,7 +2646,8 @@ function create(opts = {}) {
   // and light, reverb and width glide there over about a minute. A place with weather 0 holds still.
   function weather(now) {
     if (now < weatherNext) return;
-    weatherNext = now + 30 + WR() * 30;
+    // timed from when the last step was due, not from this tick, so it keeps time however often tick() runs
+    weatherNext = (now - weatherNext < 30 ? weatherNext : now) + 30 + WR() * 30;
     const step = WR() * 2 - 1;
     weatherV = clamp(weatherV * 0.75 + step * 0.55, -1, 1);
     if (!T.weather) return;
@@ -2898,10 +2966,21 @@ function create(opts = {}) {
      * Fade in and start playing. Call from a user gesture (browser autoplay rules).
      * options.unfold: seconds over which the layers come in, drone first (default: the engine's unfold
      * option on the first start, otherwise 0).
+     * options.from: join the music this many seconds in (first start only): the same notes, at the same
+     * moments, as an engine with the same seed and calls that has been playing that long. What went by is
+     * composed silently, in a fraction of the time; the chord sounding fades in. There is no unfolding.
+     * options.timeline: [[seconds, (engine, time) => {}], ...]: calls that were made on the way, each at
+     * its second of the music (time is that moment on the audio clock), e.g. transitions with `after`.
+     * options.history: also send the events of the last so many seconds, with their times in the past,
+     * so a display can fill in (default 0).
      */
     start(options = {}) {
       alive();
-      const first = !N;
+      const first = !N, from = options.from == null ? 0 : num('start', 'from', options.from, 0, 7 * 86400);
+      if (from && begun) throw new Error('Hush Engine: start({ from }) only works the first time an engine starts. Create a new one to join somewhere else.');
+      const timeline = options.timeline ?? [];
+      if (!Array.isArray(timeline) || timeline.some((e) => !Array.isArray(e) || !Number.isFinite(e[0]) || typeof e[1] !== 'function')) throw new TypeError('Hush Engine: start() timeline must be a list of [seconds, (engine, time) => {}].');
+      begun = true;
       if (!N) build();
       const offline = typeof ctx.startRendering === 'function';
       // iOS 16.4+: 'playback' lets the music play with the ringer switch on silent, like any music app
@@ -2909,13 +2988,14 @@ function create(opts = {}) {
       if (ctx.state !== 'running' && ctx.resume && !offline) ctx.resume().catch?.(() => {});
       running = true; parkTok++;
       if (parked) { N.master.connect(N.widthIn); parked = false; }
-      const t = ctx.currentTime;
-      nextT = t + 0.1; padNext = t + 0.1; droneNext = t + 15 + R() * 15; revoiceNext = t + 50 + R() * 30; keyNext = t;
-      // the loops start turning from now, each from its own point in its cycle
-      for (const v of loopV) if (v.next < t) v.next = t + ((v.next % v.period) + v.period) % v.period;
-      if (!weatherNext) weatherNext = t + 20 + WR() * 20;
+      const t = ctx.currentTime, t0 = t - from; // t0: when the music began
+      nextT = t0 + 0.1; padNext = t0 + 0.1; droneNext = t0 + 15 + R() * 15; revoiceNext = t0 + 50 + R() * 30; keyNext = t0;
+      // the loops start turning from the beginning, each from its own point in its cycle
+      for (const v of loopV) if (v.next < t0 || from) v.next = t0 + ((v.next % v.period) + v.period) % v.period;
+      if (!weatherNext) weatherNext = t0 + 20 + WR() * 20;
+      if (from) catchUp(t0, t, timeline, Math.max(0, +options.history || 0), offline);
       // Unfold: each layer waits its turn, then fades in; the notes are chosen all along, unheard.
-      const unfold = clamp(+(options.unfold ?? (first ? opts.unfold : 0)) || 0, 0, 600);
+      const unfold = from ? 0 : clamp(+(options.unfold ?? (first ? opts.unfold : 0)) || 0, 0, 600);
       if (unfold) {
         const ORDER = { drone: 0, wind: 0, motion: 0, blips: 0, pad: 0.12, texture: 0.2, overtones: 0.25, loops: 0.35, bells: 0.5, pulse: 0.7 };
         const fade = Math.max(4, unfold * 0.3);
@@ -3013,14 +3093,16 @@ function create(opts = {}) {
      * place: a place id, or null to stay. Options: { at: 'bar' | 'beat' | 'phrase' | 'now',
      * over (seconds for the whole key journey; default 3 s a step), cue (a cue name or degrees, or
      * true for 'arrive'), cueOptions, mood (setMood fields to change on the way; null hands every
-     * field back to the place) }. A later setScene, setMood or transition replaces one still waiting.
+     * field back to the place), after (an audio time: wait for the first such boundary from then on, to
+     * plan a change well ahead) }. A later setScene, setMood or transition replaces one still waiting.
      */
     transition(place, options = {}) {
       alive();
-      for (const k of Object.keys(options)) if (!['at', 'over', 'cue', 'cueOptions', 'mood'].includes(k)) throw new TypeError(`Hush Engine: transition has no option "${k}". Use at, over, cue, cueOptions or mood.`);
+      for (const k of Object.keys(options)) if (!['at', 'over', 'cue', 'cueOptions', 'mood', 'after'].includes(k)) throw new TypeError(`Hush Engine: transition has no option "${k}". Use at, after, over, cue, cueOptions or mood.`);
       const at = options.at ?? 'bar';
       if (!CUE_TIMES.includes(at)) throw new TypeError(`Hush Engine: transition at must be one of ${CUE_TIMES.join(', ')}.`);
       const overS = options.over == null ? null : num('transition', 'over', options.over, 0, 600);
+      const after = options.after == null ? null : num('transition', 'after', options.after, -Infinity, Infinity);
       const cue = options.cue === true ? 'arrive' : options.cue || null;
       const cueOpts = { ...(options.cueOptions || {}) };
       if (cue) { cueOf(cue, cueOpts, 'cue'); checkCueOptions(cueOpts, 'transition cueOptions'); }
@@ -3030,8 +3112,8 @@ function create(opts = {}) {
       const o = options.mood === null ? {} : moodOver(options.mood, base.o);
       target(s, o);
       pending = null;
-      trans = { s, o, key: keyOf(s, o), at, over: overS, cue, cueOpts };
-      if (!running || !N || at === 'now') startTransition(ctx ? ctx.currentTime : 0);
+      trans = { s, o, key: keyOf(s, o), at, after: after ?? -Infinity, over: overS, cue, cueOpts };
+      if (!running || !N || (at === 'now' && after == null)) startTransition(ctx ? ctx.currentTime : 0);
       return api;
     },
     /**

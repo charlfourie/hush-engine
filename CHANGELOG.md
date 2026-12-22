@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **[Hush Live](https://hush.charl.space/live.html).** A round-the-clock broadcast on the site: one piece a day, composed in each listener's browser and the same for everyone, with every decision on screen. It lives in `live.html` and `live/`, outside the engine.
+- **Join part way through.** `start({ from: 3600 })` picks the music up an hour in, playing the notes, at the moments, that someone listening from the beginning hears. The hour gone by is composed silently, in a few hundredths of a second on a laptop (a whole day in about a third of a second). `timeline` repeats the calls made on the way, and `history` sends the last events again so a display can fill in. For shared broadcasts, resumed saves and screens that wake up late.
+- **Plan a change ahead.** `transition(place, { after })` waits for the first bar, beat or phrase from an audio time on.
+- **No more burst at a chord change scheduled far ahead.** When many seconds were scheduled in one go (`update(60)`, or an offline render in Firefox), a synth chord could fade out from full volume instead of its own level. It now fades from where its swell has got to.
+- **The same notes whenever it starts.** Over many hours, the last binary digit of the clock could tip a decision that fell exactly on a step, so one seed could drift apart in two engines started at different times. Those comparisons now allow a millionth of a second.
+
 - **Weeks of music in the room of an hour.** The composer kept the plan of every form it had finished, about 0.14 MB for each day played. It now lets old plans go as it plays; over a simulated week memory stays at 5.9 MB. Every seed plays the same notes.
 
 ## 1.4.0 · 21 December 2026

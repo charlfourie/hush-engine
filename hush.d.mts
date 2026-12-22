@@ -24,6 +24,8 @@ export interface CueOptions {
 export interface TransitionOptions {
   /** Default 'bar'. */
   at?: CueTime;
+  /** An audio time: wait for the first such boundary from then on, to plan a change ahead. */
+  after?: number;
   /** Seconds for the whole key journey (default 3 s a step). */
   over?: number;
   /** A cue to play when the new key lands; true for 'arrive'. */
@@ -358,6 +360,17 @@ export interface PluginInfo {
   level: number;
 }
 
+export interface StartOptions {
+  /** Seconds over which the layers come in, drone first. Default: create()'s on the first start, otherwise 0. */
+  unfold?: number;
+  /** First start only: join the music this many seconds in, with the notes someone there from the beginning would hear. */
+  from?: number;
+  /** With `from`: calls made on the way, [seconds into the music, (engine, that moment on the audio clock) => {}]. */
+  timeline?: [number, (engine: Engine, time: number) => void][];
+  /** With `from`: also send the events of the last so many seconds, their times in the past. Default 0. */
+  history?: number;
+}
+
 export interface Engine {
   /** How much the motifs move on after each full form, 0–1, from the next form. */
   setDrift(value: number): number;
@@ -383,7 +396,7 @@ export interface Engine {
   /** Load the sampled instruments for some styles (default: the current one). Resolves with their loading states. */
   preload(styles?: StyleName | StyleName[]): Promise<State['samples']>;
   /** Fade in, or unfold layer by layer over `unfold` seconds. Call from a user gesture. */
-  start(options?: { unfold?: number }): void;
+  start(options?: StartOptions): void;
   stop(): void;
   /** Schedule ahead. update(seconds) schedules that far in one go (e.g. a whole offline render). */
   update(seconds?: number): void;

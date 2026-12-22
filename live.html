@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hush Live: one endless piece, the same for everyone</title>
+<link rel="canonical" href="https://hush.charl.space/live.html">
+<meta name="description" content="A round-the-clock broadcast of generative ambient music. It is composed live in your browser, everyone listening hears the same notes, and every decision the music makes is on screen.">
+<meta property="og:title" content="Hush Live">
+<meta property="og:description" content="Generative ambient music, on air all day. Composed live in your browser, the same for everyone, with every decision on screen.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0b0f'/%3E%3Cpath d='M5 17 Q 9 9 13 17 T 21 17 T 27 15' fill='none' stroke='%23818cf8' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="live/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Inter;src:url(live/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(live/fonts/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
+/* The same tokens as Hush Studio and Skein. Each musical idea keeps the colour it has on Studio's map. */
+:root{color-scheme:dark;--bg:#0a0b0f;--panel:#0f1117;--raised:#181b24;--line:#242834;--fg:#e4e7ef;--muted:#9097aa;--faint:#737b90;--accent:#818cf8;--ok:#34d399;--danger:#f87171;
+--key:#818cf8;--chord:#e4e7ef;--phrase:#c084fc;--weather:#38bdf8;--tension:#f87171;--pulse:#fbbf24;--voice:#c9b8ff;--over:#34d399;
+--f:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--m:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:13px/1.45 var(--f);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent);text-underline-offset:3px}
+canvas{display:block;width:100%}
+.mono{font-family:var(--m);font-variant-numeric:tabular-nums}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.app{display:grid;gap:10px;padding:0 12px 12px;height:100dvh;min-height:690px;grid-template-columns:264px minmax(0,1fr) 284px;grid-template-rows:auto auto minmax(0,1fr) auto}
+.app>*{grid-column:1/-1}
+
+.bar{display:flex;align-items:center;gap:14px;min-height:54px;padding-top:4px}
+.brand{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;color:var(--fg);text-decoration:none;white-space:nowrap}
+.brand svg{width:22px;height:22px;color:var(--accent)}
+h1{font:inherit;margin:0}
+.air{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--danger);white-space:nowrap}
+.air i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.place{display:flex;align-items:baseline;gap:10px;flex:1;white-space:nowrap;overflow:hidden}
+.place b{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.place span{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.clock{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.listen{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;min-width:116px;padding:0 18px;border:0;border-radius:8px;background:var(--accent);color:#0a0b0f;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.listen:hover{background:#a5adfb}
+.listen[aria-pressed=true]{background:var(--raised);color:var(--fg)}
+.listen svg{width:13px;height:13px;fill:currentColor}
+.vol{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.vol input{width:92px;height:40px;accent-color:var(--accent)}
+
+.day{display:flex;gap:2px;height:16px;margin-top:-8px;align-items:flex-end}
+.day button{flex:1;height:16px;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:flex-end}
+.day i{display:block;width:100%;height:5px;border-radius:2px;background:var(--line)}
+.day .past i{background:#363c4e}
+.day button:hover i{background:var(--muted)}
+.day .now i{height:12px;background:linear-gradient(90deg,var(--accent) var(--x,0%),#3a3f63 var(--x,0%))}
+
+.col{display:grid;gap:10px;min-height:0}
+.app>.left{grid-column:1;grid-template-rows:minmax(0,1.5fr) auto auto}
+.app>.mid{grid-column:2;grid-template-rows:minmax(0,1fr) 148px 132px}
+.app>.right{grid-column:3;grid-template-rows:minmax(0,1.05fr) auto minmax(0,1.2fr) auto}
+.pair{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;min-height:0}
+
+.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:0}
+.ch{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:5px 10px;border:0;border-bottom:1px solid color-mix(in srgb,var(--c) 20%,transparent);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 12%,transparent),transparent);color:var(--c);cursor:help;text-align:left}
+.ch b{font-size:12px;font-weight:600;white-space:nowrap}
+.ch span{margin-left:auto;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch svg{width:14px;height:14px;flex:none;color:var(--faint)}
+.ch:hover svg,.ch[aria-expanded=true] svg{color:var(--c)}
+.cb{padding:9px 11px;flex:1;min-height:0;position:relative}
+.fill{padding:0}.fill canvas{position:absolute;inset:0;height:100%}
+.big{font-size:27px;font-weight:600;line-height:1.15;letter-spacing:-.01em;white-space:nowrap}
+.sub{color:var(--muted);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:0 2px;padding:0 4px;border-top:1px solid var(--line)}
+.legend button{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 7px;border:0;background:none;color:var(--muted);font-size:12px;cursor:help;border-radius:6px}
+.legend button:hover,.legend [aria-expanded=true]{color:var(--fg);background:var(--raised)}
+.legend i{width:12px;height:4px;border-radius:2px;background:var(--c)}
+
+.rows{display:grid;gap:5px}
+.row{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.row u{display:block;height:4px;border-radius:2px;background:var(--raised);position:relative;text-decoration:none}
+.row u i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--c);transition:width .8s}
+.row.off{opacity:.45}
+#layers{align-content:start;overflow:hidden}
+#log{margin:0;padding:7px 11px;list-style:none;font:11.5px/1.6 var(--m);color:var(--muted);overflow:hidden;height:100%}
+#log li{display:grid;grid-template-columns:66px 78px minmax(0,1fr);gap:8px;white-space:nowrap}
+#log li *{overflow:hidden;text-overflow:ellipsis}
+#log time{color:var(--faint)}#log b{font-weight:500;color:var(--c)}
+
+.note{display:flex;align-items:center;gap:16px;min-height:62px;padding:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.note b{font-size:19px;font-weight:600;color:var(--accent);white-space:nowrap;min-width:78px}
+.note p{margin:0;flex:1;font-size:14px;line-height:1.45;max-width:110ch;text-wrap:pretty}
+.note a{white-space:nowrap;margin-left:auto}
+.note button{width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;font-size:17px;flex:none}
+.note button:hover{background:var(--raised);color:var(--fg)}
+
+.tip{position:fixed;z-index:10;width:min(340px,calc(100vw - 24px));padding:14px 16px;background:var(--raised);border:1px solid #363c4e;border-radius:12px;box-shadow:0 18px 44px -14px #000;font-size:13.5px;line-height:1.5}
+.tip[hidden]{display:none}
+.tip h2{margin:0 0 6px;font-size:15px;font-weight:600;color:var(--c)}
+.tip p{margin:0 0 9px}.tip p+p{color:#b3b9c9}
+
+.stream .listen,.stream .vol,.stream .ch svg,.stream .note button,.stream .note a{display:none}
+
+@media (max-width:1080px){
+  .app{height:auto;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none}
+  .app>.mid{grid-column:1/-1;grid-row:3;grid-template-rows:340px 150px auto}
+  .app>.left{grid-column:1;grid-row:4;grid-template-rows:260px auto auto}.app>.right{grid-column:2;grid-row:4;grid-template-rows:140px auto minmax(190px,1fr) auto}
+  .pair{height:140px}
+}
+@media (max-width:640px){
+  .app{padding:0 10px 10px;gap:8px}
+  .bar{flex-wrap:wrap;gap:4px 12px;padding:8px 0 4px;position:sticky;top:0;background:var(--bg);z-index:5}
+  .place{order:5;flex-basis:100%}.clock,.vol{display:none}.listen{margin-left:auto}
+  .day{gap:1px}
+  .app>.left,.app>.right{grid-column:1/-1;grid-row:auto}
+  .app>.mid{grid-template-rows:300px 150px auto}
+  .pair{height:auto;grid-template-columns:minmax(0,1fr)}.pair>*{height:132px}
+  .app>.left{grid-template-rows:270px auto auto}
+  .note{flex-wrap:wrap;gap:4px 10px}.note p{flex-basis:100%;order:3}.note b{flex:1}.note a{order:4}
+}
+@media (prefers-reduced-motion:reduce){.row u i{transition:none}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="bar">
+    <a class="brand" href="./" title="Hush Engine"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 17 Q 8 6 13 17 T 22 17 T 29 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><h1>Hush Live</h1></a>
+    <span class="air"><i></i>On air</span>
+    <div class="place"><b id="place">Tuning in</b><span id="next"></span></div>
+    <span class="clock mono" id="clock"></span>
+    <label class="vol"><span>Volume</span><input id="vol" type="range" min="0" max="1" step="0.01"></label>
+    <button class="listen" id="listen" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><path id="lic" d="M2 1l9 5-9 5z"/></svg><span id="ltx">Listen</span></button>
+  </header>
+  <nav class="day" id="day" aria-label="Today's places"></nav>
+
+  <div class="col left">
+    <section class="card" style="--c:var(--key)"><button class="ch" data-tip="key"><b>Key</b><span id="key"></span></button><div class="cb fill"><canvas id="wheel" role="img" aria-label="Circle of fifths showing the current key"></canvas></div></section>
+    <section class="card" style="--c:var(--chord)"><button class="ch" data-tip="chord"><b>Chord</b><span id="chordkind"></span></button><div class="cb"><div class="big" id="chord">–</div><div class="mono" id="chordnotes">&nbsp;</div><div class="sub" id="chordrole">&nbsp;</div></div></section>
+    <section class="card" style="--c:var(--phrase)"><button class="ch" data-tip="composer"><b>Today’s composer</b><span class="mono" id="seed"></span></button><div class="cb rows" id="persona"></div></section>
+  </div>
+
+  <div class="col mid">
+    <section class="card" style="--c:var(--voice)"><button class="ch" data-tip="score"><b>Score</b><span class="mono" id="beat"></span></button><div class="cb fill"><canvas id="score" role="img" aria-label="Scrolling score of the notes being played"></canvas></div>
+      <div class="legend"><button data-tip="melody" style="--c:var(--voice)"><i></i>Melody</button><button data-tip="chords" style="--c:var(--key)"><i></i>Chords</button><button data-tip="drone" style="--c:#5b628f"><i></i>Drone</button><button data-tip="loops" style="--c:var(--weather)"><i></i>Tape loops</button><button data-tip="overtone" style="--c:var(--over)"><i></i>Harmonic voice</button></div></section>
+    <section class="card" style="--c:var(--tension)"><button class="ch" data-tip="form"><b>Form and tension</b><span id="formname"></span></button><div class="cb fill"><canvas id="form" role="img" aria-label="The sections of the current form with the music's tension"></canvas></div></section>
+    <div class="pair">
+      <section class="card" style="--c:var(--muted)"><button class="ch" data-tip="log"><b>Decisions</b><span class="mono" id="stats"></span></button><div class="cb fill"><ul id="log"></ul></div></section>
+      <section class="card" style="--c:var(--ok)"><button class="ch" data-tip="signal"><b>Signal</b><span id="sigtext">not listening</span></button><div class="cb fill"><canvas id="signal" role="img" aria-label="Spectrum of the sound"></canvas></div></section>
+    </div>
+  </div>
+
+  <div class="col right">
+    <section class="card" style="--c:var(--phrase)"><button class="ch" data-tip="phrase"><b>Phrase</b><span id="phrasekind"></span></button><div class="cb fill"><canvas id="phrase" role="img" aria-label="Shape of the current phrase"></canvas></div></section>
+    <section class="card" style="--c:var(--tension)"><button class="ch" data-tip="entropy"><b>Order and surprise</b><span class="mono" id="bits"></span></button><div class="cb" style="height:54px;flex:none"><canvas id="entropy" style="height:36px" role="img" aria-label="How unpredictable the melody is"></canvas></div></section>
+    <section class="card" style="--c:var(--voice)"><button class="ch" data-tip="layers"><b>Layers</b><span class="mono" id="budget"></span></button><div class="cb rows" id="layers"></div></section>
+    <section class="card" style="--c:var(--weather)"><button class="ch" data-tip="weather"><b>Weather</b><span id="wtext"></span></button><div class="cb fill" style="height:64px;flex:none"><canvas id="weather" role="img" aria-label="The weather's slow walk"></canvas></div></section>
+  </div>
+
+  <footer class="note" aria-label="Notes on generative music"><b id="nyear"></b><p id="ntext"></p><a id="nlink" href="learn.html">Hear the idea</a><button id="nprev" aria-label="Previous note">‹</button><button id="nnext" aria-label="Next note">›</button></footer>
+</main>
+<div class="tip" id="tip" role="region" aria-live="polite" hidden></div>
+<script type="module" src="live/live.mjs"></script>
+</body>
+</html>

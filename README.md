@@ -5,6 +5,8 @@
 <p align="center">
   <a href="https://hush.charl.space"><strong>Play with it →</strong></a>
   &nbsp;·&nbsp;
+  <a href="https://hush.charl.space/live.html">Hush Live</a>
+  &nbsp;·&nbsp;
   <a href="https://hush.charl.space/learn.html">Learn how it works</a>
   &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a>
@@ -195,6 +197,8 @@ hush.duckFrom(game.dialogueBus);   // dip under dialogue automatically
 - `mood`: `setMood()` fields to change on the way, or `null` to hand every field back to the new place. `transition(null, { mood })` changes mood on the bar without moving.
 - A `transition` event fires with `stage: 'start'` (`{ from, to, steps, at }`) and `stage: 'arrive'` (`{ cue }`, the time the cue starts); `state.transition` says whether one is waiting or travelling. A later `setScene()`, `setMood()` or `transition()` replaces one that's still waiting for its bar.
 
+- `after`: an audio time. It waits for the first bar (or beat, or phrase) from then on, so a change can be planned well ahead.
+
 **Leitmotifs**: give a place `motif: [0, 2, 4, 2, 0]` (scale degrees), or `motif: true` for one made from its name, and the theme opens every A section there. `quote()` plays it as the next phrase, whenever the story wants it; `quote([4, 3, 2, 1, 0])` plays any theme. Written in degrees, a theme follows the key wherever the music goes.
 
 **Ducking**: `duck(0.35)` lowers the music to 35% with a quick attack, `duck(false)` brings it back over a slower release. `duckFrom(node)` listens to an audio node (a dialogue bus, a voice-over element) and ducks whenever it carries sound, with a short hold so it doesn't pump between words.
@@ -282,6 +286,19 @@ The `phrase` event says what was done to the theme: `theme: 'statement' | 'varie
 **Arcs** (`arc`, 0–1, on `create()`, a place or `setMood()`). The mood rises and falls on its own in slow arcs: calm for one to three minutes, building over two to four, a peak, then a release. It adds to whatever `setIntensity()` (or simple mode's mood) asks for, so the melody climbs and fills, chords stay away from home and colour harmony reaches for its borrowed chords as an arc builds. The `arc` event marks each stage; `state.arc` is `{ stage, value }`. `0` (the default) holds still.
 
 Simple mode and the playground play both. With `theme` and `arc` off, a seed plays exactly the notes it did before.
+
+## Joining part way through
+
+`start({ from })` picks the music up part way through, as if it had been playing all along: the same seed, the same notes, at the same moments. Two people who open a page an hour apart can hear the same thing, with nothing streamed between them.
+
+```js
+const began = Date.UTC(2026, 11, 22);                       // when the broadcast started
+const hush = create({ seed: 20261222 });
+await context.resume();                                     // the clock must be running
+hush.start({ from: (Date.now() - began) / 1000, history: 60 });
+```
+
+The music gone by is composed silently, in a fraction of a second even for a whole day, and the chord sounding fades in. If places change on the way, `timeline: [[seconds, (engine, time) => {}]]` makes those calls again at their moments; use `transition(place, { at: 'phrase', after: time })` so that everyone changes on the same phrase. `history` sends the events of the last so many seconds again, with their times in the past, so a display can fill in. It works on an engine's first start only, and it needs the same options and engine version on both sides. [Hush Live](https://hush.charl.space/live.html) is built on it.
 
 ## Gentle and long glides
 
@@ -465,7 +482,7 @@ const shimmer = {
 | | |
 |---|---|
 | `preload(styles?)` | Load the recorded instruments for some styles (default: the current one) ahead of time, e.g. behind a loading screen. Resolves with their states. |
-| `start({ unfold })` · `stop()` | Fade in over four seconds, or unfold layer by layer · fade out over two. Start from a user gesture. |
+| `start({ unfold, from, timeline, history })` · `stop()` | Fade in over four seconds, unfold layer by layer, or [join part way through](#joining-part-way-through) · fade out over two. Start from a user gesture. |
 | `update(seconds?)` | Schedule the next stretch of music. Only with `autoUpdate: false`; at least every 250 ms. `update(seconds)` schedules that far ahead in one go. |
 | `setScene({ place, tint, motion, near })` | Where the listener is. Returns `true` if anything changed. |
 | `setPlace(id)` | Shorthand for `setScene({ place })`. |
@@ -473,7 +490,7 @@ const shimmer = {
 | `clearMood()` | Hand everything back to the place. |
 | `setIntensity(value, { ramp })` · `intensity` | Tension from 0 to 1, easing over `ramp` seconds (2). |
 | `cue(name \| degrees, { at, over, spacing, level })` | A [cue](#cues) for a game moment: in key, over the chord, from the next beat, bar or phrase. Returns the audio time it starts. |
-| `transition(place \| null, { at, over, cue, cueOptions, mood })` | [Travel](#transitions) on the next bar, through the keys over `over` seconds, with a cue when the key lands. |
+| `transition(place \| null, { at, after, over, cue, cueOptions, mood })` | [Travel](#transitions) on the next bar, through the keys over `over` seconds, with a cue when the key lands. |
 | `stinger(name \| degrees, { when, spacing, level })` | The 0.4 cue: over home, from the next beat. Returns the audio time it starts. |
 | `quote(degrees?)` | The current place's theme, or the degrees given, as the next phrase. |
 | `duck(level \| false, { attack, release })` · `duckFrom(node \| null, { threshold, level, hold })` | Dip under dialogue, by hand or automatically. |

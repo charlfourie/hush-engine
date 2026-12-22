@@ -1,0 +1,45 @@
+// Hush Live's schedule and words (live/): every listener must work out the same day.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { create } from '../src/hush.mjs';
+import { MockAudioContext, advance } from './mock-audio.mjs';
+import { PLACES, SLOT, SLOTS, dayOf, optionsFor, timelineFor } from '../live/schedule.mjs';
+import { TIPS, NOTES } from '../live/notes.mjs';
+
+const NOON = Date.UTC(2026, 11, 22, 12);
+
+test('live: a day is the same for everyone, and each day is different', () => {
+  const a = dayOf(NOON), b = dayOf(NOON + 11 * 3600e3), c = dayOf(NOON + 13 * 3600e3);
+  assert.deepEqual(a, b); assert.equal(a.seed, 20261222); assert.equal(c.seed, 20261223);
+  assert.notDeepEqual(a.order, c.order);
+  for (let d = 0; d < 400; d++) {
+    const { order } = dayOf(NOON + d * 86400e3);
+    assert.equal(order.length, SLOTS); assert.equal(new Set(order).size, Object.keys(PLACES).length);
+    order.forEach((id, i) => assert.ok(id !== order[i - 1], 'never the same place twice running'));
+  }
+});
+
+test('live: two people who tune in at different times hear the same notes, through a change of place', () => {
+  const day = dayOf(NOON), change = 25 * SLOT;
+  const tune = (from) => {
+    const ctx = new MockAudioContext({ keep: false }), notes = []; ctx.currentTime = from % 7;
+    const h = create({ ...optionsFor(day), context: ctx, autoUpdate: false, samples: false }), zero = ctx.currentTime - from, line = timelineFor(day), todo = line.filter(([t]) => t > from);
+    h.on('bell', (e) => notes.push([+(e.time - zero).toFixed(3), e.note])); h.on('chord', (e) => notes.push([+(e.time - zero).toFixed(3), e.name]));
+    h.start({ from, timeline: line });
+    while (ctx.currentTime - zero < change + 90) { while (todo.length && todo[0][0] <= ctx.currentTime - zero) { const [t, fn] = todo.shift(); fn(h, zero + t); } advance(ctx, h, 0.25); }
+    return { heard: JSON.stringify(notes.filter(([t]) => t > change + 21 && t < change + 88)), n: notes.length, h };
+  };
+  const early = tune(change - 700.3), justBefore = tune(change - 30), after = tune(change + 20);
+  assert.ok(early.n > 40);
+  assert.equal(justBefore.heard, early.heard); assert.equal(after.heard, early.heard);
+  const want = PLACES[day.order[25]];
+  assert.equal(early.h.state.target.style, want.style);
+});
+
+test('live: every tooltip has its panel, and every link its lesson', () => {
+  const page = readFileSync(new URL('../live.html', import.meta.url), 'utf8'), lessons = readFileSync(new URL('../learn.html', import.meta.url), 'utf8');
+  const used = [...page.matchAll(/data-tip="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(used)].sort(), Object.keys(TIPS).sort());
+  for (const x of [...Object.values(TIPS), ...NOTES]) assert.ok(lessons.includes(`id="${x.lesson}"`), x.lesson);
+});
