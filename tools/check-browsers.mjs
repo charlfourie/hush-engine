@@ -46,6 +46,11 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webk
   await page.waitForFunction(() => document.getElementById('poster').getAttribute('aria-label') !== 'Poster');
   const poster = await page.evaluate(() => { const c = document.getElementById('poster'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); for (let i = 0; i < d.length; i += 404) seen.add((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4); return { colours: seen.size, video: !document.getElementById('film').hidden }; });
   if (poster.colours < 6) problems.push(`posters: only ${poster.colours} colours drawn`);
+  // Hush Live (live.html): the poster on air is drawn
+  await page.goto(new URL('/live.html', url).href);
+  await page.waitForFunction(() => document.getElementById('form').children.length > 0);
+  const sheet = await page.evaluate(() => { const c = document.querySelector('.sheet.up'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); for (let i = 0; i < d.length; i += 404) seen.add((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4); return seen.size; });
+  if (sheet < 4) problems.push(`live: only ${sheet} colours drawn`);
   problems.push(...errors);
   console.log(`${name.padEnd(8)} ${problems.length ? 'FAIL' : 'ok'}  RMS ${Math.min(...levels)} … ${Math.max(...levels)} dB, poster ${poster.colours} colours${poster.video ? '' : ', no video'}`);
   for (const p of problems) console.log(`  - ${p}`);
