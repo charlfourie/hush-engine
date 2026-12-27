@@ -7,6 +7,8 @@
   &nbsp;·&nbsp;
   <a href="https://hush.charl.space/live.html">Hush Live</a>
   &nbsp;·&nbsp;
+  <a href="https://hush.charl.space/posters.html">Seed posters</a>
+  &nbsp;·&nbsp;
   <a href="https://hush.charl.space/learn.html">Learn how it works</a>
   &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a>
