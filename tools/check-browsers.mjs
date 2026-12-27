@@ -41,8 +41,13 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webk
   if (ex.samples !== 6 * 44100 * 2) problems.push(`export: ${ex.samples} samples, expected ${6 * 44100 * 2}`);
   if (ex.peak < 30) problems.push('export: silent');
   if (ex.diff > 4) problems.push(`export: two renders differ by ${ex.diff}`);
+  // the seed posters (posters.html): one is drawn at full size, in more than one colour, and no script fails
+  await page.goto(new URL('/posters.html#harbour-1978', url).href);
+  await page.waitForFunction(() => document.getElementById('poster').getAttribute('aria-label') !== 'Poster');
+  const poster = await page.evaluate(() => { const c = document.getElementById('poster'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); for (let i = 0; i < d.length; i += 404) seen.add((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4); return { colours: seen.size, video: !document.getElementById('film').hidden }; });
+  if (poster.colours < 6) problems.push(`posters: only ${poster.colours} colours drawn`);
   problems.push(...errors);
-  console.log(`${name.padEnd(8)} ${problems.length ? 'FAIL' : 'ok'}  RMS ${Math.min(...levels)} … ${Math.max(...levels)} dB`);
+  console.log(`${name.padEnd(8)} ${problems.length ? 'FAIL' : 'ok'}  RMS ${Math.min(...levels)} … ${Math.max(...levels)} dB, poster ${poster.colours} colours${poster.video ? '' : ', no video'}`);
   for (const p of problems) console.log(`  - ${p}`);
   if (problems.length) failed = true;
   await browser.close();
