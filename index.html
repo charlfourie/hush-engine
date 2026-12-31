@@ -8,129 +8,52 @@
 <meta name="description" content="A generative ambient music engine for the browser and games. Nothing pre-recorded, never loops. Move the sliders and hear key, mode and tempo change the way a musician would change them. Every seed is a composer of its own.">
 <meta property="og:title" content="Hush Engine">
 <meta property="og:description" content="Generative ambient music for the browser and games. Move the sliders and hear it change.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1216'/%3E%3Cpath d='M5 17 Q 9 9 13 17 T 21 17 T 27 15' fill='none' stroke='%23c9b8ff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-7 -7 64 64'%3E%3Crect x='-7' y='-7' width='64' height='64' fill='%23e4e9de'/%3E%3Cg fill='%232c352d'%3E%3Ccircle cx='5' cy='5' r='1.5'/%3E%3Ccircle cx='15' cy='5' r='1.5'/%3E%3Ccircle cx='25' cy='5' r='1.5'/%3E%3Ccircle cx='35' cy='5' r='1.5'/%3E%3Ccircle cx='45' cy='5' r='1.5'/%3E%3Ccircle cx='5' cy='15' r='1.5'/%3E%3Ccircle cx='15' cy='15' r='1.5'/%3E%3Ccircle cx='25' cy='15' r='1.5'/%3E%3Ccircle cx='35' cy='15' r='1.5'/%3E%3Ccircle cx='45' cy='15' r='1.5'/%3E%3Ccircle cx='5' cy='25' r='2.6'/%3E%3Ccircle cx='15' cy='25' r='2.6'/%3E%3Ccircle cx='25' cy='25' r='2.6'/%3E%3Ccircle cx='35' cy='25' r='2.6'/%3E%3Ccircle cx='45' cy='25' r='2.6'/%3E%3Ccircle cx='5' cy='35' r='3.7'/%3E%3Ccircle cx='15' cy='35' r='3.7'/%3E%3Ccircle cx='25' cy='35' r='3.7'/%3E%3Ccircle cx='35' cy='35' r='3.7'/%3E%3Ccircle cx='45' cy='35' r='3.7'/%3E%3Ccircle cx='5' cy='45' r='4.8'/%3E%3Ccircle cx='15' cy='45' r='4.8'/%3E%3Ccircle cx='25' cy='45' r='4.8'/%3E%3Ccircle cx='35' cy='45' r='4.8'/%3E%3Ccircle cx='45' cy='45' r='4.8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="site/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site/site.css">
 <style>
-:root {
-  --bg: #0f1216; --surface: #161a20; --line: #262c35; --fg: #e6e8ec; --muted: #8d95a3; --accent: #c9b8ff; --accent-2: #8fd3c7;
-  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--sans); }
-.wrap { max-width: 52rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.75rem; }
-/* grids size to their content by default; a canvas sized from its own width can then push the page wider than the screen */
-.wrap > *, .player > *, .stage > * { min-width: 0; }
-.label { font: 0.8125rem var(--mono); letter-spacing: 0.04em; color: var(--muted); text-transform: lowercase; }
-h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; margin: 0.25rem 0 0.75rem; font-weight: 600; letter-spacing: -0.01em; }
-h2 { font: 500 0.8125rem var(--mono); letter-spacing: 0.04em; margin: 0 0 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); color: var(--muted); }
-p { margin: 0 0 0.75rem; } .lede { color: var(--muted); font-size: 1.0625rem; max-width: 40rem; }
-.lede strong, p strong { color: var(--fg); font-weight: 500; }
-a { color: var(--fg); text-decoration-color: var(--accent); text-underline-offset: 4px; }
-code, pre { font-family: var(--mono); font-size: 0.875rem; }
-pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.125rem; overflow-x: auto; line-height: 1.55; margin: 0 0 0.75rem; }
-button { font: inherit; }
-.player { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem; display: grid; gap: 1.25rem; }
-.top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; }
-.view { white-space: nowrap; }
-@media (max-width: 640px) { .top { grid-template-columns: auto 1fr; } .view { grid-column: 1 / -1; justify-self: start; } }
-/* Simple view: play, a sound, a mood and the volume. Everything else waits behind "every control". */
-.player.is-simple > :not(.top):not(.simple):not(.export) { display: none; }
-.export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; border-top: 1px solid var(--line); padding-top: 1rem; }
-.export .chip:disabled { opacity: 0.5; cursor: progress; }
-.player:not(.is-simple) > .simple { display: none; }
-.simple { display: grid; gap: 1.25rem; }
-.simple .chip { font-size: 1rem; padding: 0.5rem 1.125rem; }
-.play { width: 3.5rem; height: 3.5rem; border-radius: 50%; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; display: grid; place-items: center; }
-.play:hover, .play[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.play svg { width: 1.25rem; height: 1.25rem; }
-.now { display: grid; gap: 0.125rem; min-width: 0; }
-/* On a phone the controls run long: keep play/pause and what's playing in reach while scrolling them */
-@media (max-width: 640px) {
-  .top { position: sticky; top: 0; z-index: 2; margin: -0.5rem -0.75rem 0; padding: 0.5rem 0.75rem; background: var(--surface); border-bottom: 1px solid transparent; transition: border-color .2s; }
-  .top.stuck { border-bottom-color: var(--line); box-shadow: 0 6px 12px -8px rgba(0,0,0,.6); }
-}
-.now strong { font-weight: 500; font-size: 1.125rem; }
-.now .moving { color: var(--accent-2); }
-.stage { display: grid; grid-template-columns: 220px 1fr; gap: 1.25rem; align-items: center; }
-@media (max-width: 640px) { .stage { grid-template-columns: 1fr; } .wheel { max-width: 240px; margin: 0 auto; } }
-.wheel { width: 100%; height: auto; display: block; }
-.wheel .k { cursor: pointer; }
-.wheel .k circle { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; transition: fill .4s, stroke .4s; }
-.wheel .k text { fill: var(--muted); font: 12px var(--mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.wheel .k.target circle { stroke: var(--accent-2); stroke-dasharray: 3 3; }
-.wheel .k.path circle { stroke: color-mix(in srgb, var(--accent-2) 60%, transparent); }
-.wheel .k.cur circle { fill: var(--accent); stroke: var(--accent); }
-.wheel .k.cur text { fill: var(--bg); font-weight: 600; }
-.wheel .k:hover circle { stroke: var(--accent); }
-.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.75rem; }
-.readout div { display: grid; gap: 0.125rem; }
-.readout dd { margin: 0; font: 500 1rem var(--mono); }
-.readout dt { font: 0.75rem var(--mono); color: var(--muted); }
-canvas { width: 100%; height: 80px; display: block; border-radius: 8px; background: #0b0e12; margin-top: 0.75rem; }
-.row { display: grid; gap: 0.5rem; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.chip { font: 0.875rem var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.375rem 0.875rem; cursor: pointer; }
-.chip:hover { border-color: var(--accent); }
-.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.125rem 1.75rem; }
-.slider { display: grid; gap: 0.25rem; }
-.slider .head { display: flex; justify-content: space-between; gap: 1rem; }
-.slider .val { font: 0.8125rem var(--mono); color: var(--fg); }
-.slider .ends { display: flex; justify-content: space-between; font: 0.75rem var(--mono); color: var(--muted); }
-input[type=range] { width: 100%; accent-color: var(--accent); }
-details { border-top: 1px solid var(--line); padding-top: 1rem; }
-summary { cursor: pointer; font: 0.8125rem var(--mono); color: var(--muted); }
-details .controls { margin-top: 1rem; }
-.note { font-size: 0.875rem; color: var(--muted); }
-.moments { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 10px; }
-.slider.big input[type=range] { height: 1.5rem; }
-.chip.flash { border-color: var(--accent-2); color: var(--accent-2); }
-.theory { display: grid; gap: 0; }
-.theory div { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
-.theory dt { font: 0.8125rem var(--mono); color: var(--accent); }
-.theory dd { margin: 0; font-size: 0.9375rem; }
-@media (max-width: 560px) { .theory div { grid-template-columns: 1fr; gap: 0.25rem; } }
-footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 1.25rem; }
-@media (prefers-reduced-motion: reduce) { canvas { display: none; } .wheel .k circle { transition: none; } }
+.hero { padding: clamp(30px, 6vh, 72px) var(--side) clamp(40px, 7vh, 76px); }
+.player { --gap: 40px; } .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; min-height: 76px; padding: 12px var(--side) 6px; background: var(--bg); transition: background .3s; }
+.play { display: flex; align-items: center; gap: 13px; min-height: 48px; font-size: 26px; letter-spacing: -0.015em; } .play svg { width: 20px; height: 20px; flex: none; } .play:disabled { opacity: 0.5; }
+#status { margin-left: auto; } #strip { height: 300px; background: var(--bg); cursor: pointer; transition: background .3s; }
+.say { padding: 56px var(--side) 30px; font-size: clamp(30px, 4.6vw, 62px); line-height: 1.42; letter-spacing: -0.03em; max-width: 17em; margin: 0; }
+.say select { appearance: none; field-sizing: content; max-width: 100%; border: 0; border-radius: 0; background: var(--lit); color: #2c352d; padding: 0 0.16em; line-height: 1.2; letter-spacing: inherit; cursor: pointer; text-overflow: ellipsis; } .say select:hover { background: #f8fa8b; } .say option { font-size: 17px; letter-spacing: 0; background: #fff; }
+.under { display: flex; flex-wrap: wrap; align-items: end; gap: 20px 50px; padding: 0 var(--side) 30px; } .under .slider { width: min(100%, 340px); } .view { margin-left: auto; min-height: 44px; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; } .view:hover { text-decoration-thickness: 2px; }
+.player.is-simple .deep { display: none; } .player:not(.is-simple) .simple { display: none; }
+.deep { padding: 40px var(--side) 20px; display: grid; gap: 40px; } .row { display: grid; gap: 10px; align-content: start; } .moments { gap: 28px; } .row > .label { color: var(--fg); font-size: 18px; }
+.stage { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 50px; align-items: center; } .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 50px; }
+.wheel { width: 100%; display: block; } .wheel .k { cursor: pointer; } .wheel .k circle { fill: var(--panel); stroke: transparent; stroke-width: 2; transition: fill .4s, stroke .4s; } .wheel text { fill: var(--fg); font: 13px var(--sans); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.wheel .k.target circle { stroke: var(--fg); stroke-dasharray: 3 3; } .wheel .k.path circle { fill: var(--line); } .wheel .k.cur circle { fill: var(--fg); } .wheel .k.cur text { fill: var(--bg); } .on .wheel .k.cur circle { fill: var(--lit); } .on .wheel .k.cur text { fill: #2c352d; } .wheel .k:hover circle, .wheel .k:focus-visible circle { stroke: var(--fg); } .wheel .k:focus { outline: none; }
+.readout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 30px; margin: 0; } .readout dt { color: var(--muted); font-size: 17px; } .readout dd { margin: 0; font-size: 30px; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 22px 50px; }
+details { border-top: 1px solid var(--line); } details:last-of-type { border-bottom: 1px solid var(--line); } summary { cursor: pointer; font-size: 24px; letter-spacing: -0.015em; padding: 16px 0; list-style: none; display: flex; justify-content: space-between; gap: 20px; } summary::-webkit-details-marker { display: none; } summary::after { content: "+"; font-size: 28px; line-height: 1.2; } [open] > summary::after { content: "\2212"; } summary small { font-size: 18px; letter-spacing: 0; color: var(--muted); margin-left: auto; align-self: center; } details[open] { padding-bottom: 30px; } details .row { margin-top: 26px; } .deep > .folds { display: block; }
+.note { font-size: 17px; color: var(--muted); margin-top: 14px; } .export { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 0 var(--side) 64px; }
+.rooms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; padding: 56px var(--side) 60px; background: var(--panel); } .rooms h3 { margin-bottom: 6px; } .rooms p { color: var(--muted); margin: 0; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 20px 40px; padding: 84px var(--side) 0; } .split:last-of-type { padding-bottom: 100px; }
+.theory { margin: 0; } .theory div { display: grid; grid-template-columns: 10.5em minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; } .theory dt { font-weight: 500; } .theory dd { margin: 0; color: var(--muted); max-width: 40em; } .theory dd strong { color: var(--fg); }
+@media (max-width: 900px) { .rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } .split { grid-template-columns: minmax(0, 1fr); } .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .top { position: sticky; top: 0; z-index: 2; min-height: 64px; } #status { width: 100%; margin: 0; } .play { font-size: 24px; } #strip { height: 210px; } .say { padding-top: 38px; } .view { margin-left: 0; } .deep { padding-top: 24px; gap: 34px; } .stage, .two { grid-template-columns: minmax(0, 1fr); gap: 30px; } .wheel { max-width: 290px; margin: 0 auto; } .split { padding-top: 64px; } .theory div { grid-template-columns: minmax(0, 1fr); } summary { flex-wrap: wrap; } summary small { order: 3; width: 100%; margin: 0; } pre { margin-inline: calc(var(--side) * -1); padding-inline: var(--side); } }
+@media (max-width: 480px) { .rooms { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 </style>
 </head>
 <body>
-<main class="wrap">
-  <header>
-    <span class="label">open source · web audio · mit</span>
-    <h1>Hush Engine</h1>
-    <p class="lede">Generative ambient music for the browser and for games. <strong>Nothing is pre-recorded and it never loops.</strong> Thirteen styles, from glass bells and real recorded felt piano, harp, vibraphone and kalimba to choirs, gamelan, dark drones and pulsing arpeggios. Raise the tension, fire a game moment, dip it under dialogue, or move the sliders: the music follows the way a musician would: <strong>key changes one note at a time, tempo eases in, nothing jumps</strong>. Leave it on for hours and it won't wear thin: <strong>Eno-style tape loops that never line up, themes that drift, sections that breathe</strong>. And every seed is <strong>a composer of its own</strong>, with favourite rhythms, a memory for its motifs, chords that head for cadences and forms of five to ten minutes.</p>
-    <p><a href="live.html">Hush Live: one endless piece, on air all day, the same for everyone →</a></p>
-    <p><a href="posters.html">Seed posters: every piece of music draws its own →</a></p>
-    <p><a href="learn.html">Learn how it works: sixteen short lessons you can play →</a></p>
-  </header>
+<header class="bar"><span class="name"><svg class="mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="5" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="25" cy="5" r="1.5"/><circle cx="35" cy="5" r="1.5"/><circle cx="45" cy="5" r="1.5"/><circle cx="5" cy="15" r="1.5"/><circle cx="15" cy="15" r="1.5"/><circle cx="25" cy="15" r="1.5"/><circle cx="35" cy="15" r="1.5"/><circle cx="45" cy="15" r="1.5"/><circle cx="5" cy="25" r="2.6"/><circle cx="15" cy="25" r="2.6"/><circle cx="25" cy="25" r="2.6"/><circle cx="35" cy="25" r="2.6"/><circle cx="45" cy="25" r="2.6"/><circle cx="5" cy="35" r="3.7"/><circle cx="15" cy="35" r="3.7"/><circle cx="25" cy="35" r="3.7"/><circle cx="35" cy="35" r="3.7"/><circle cx="45" cy="35" r="3.7"/><circle cx="5" cy="45" r="4.8"/><circle cx="15" cy="45" r="4.8"/><circle cx="25" cy="45" r="4.8"/><circle cx="35" cy="45" r="4.8"/><circle cx="45" cy="45" r="4.8"/></svg>Hush Engine</span><a href="live.html">Live</a><a href="learn.html">Lessons</a><a class="wide" href="posters.html">Posters</a><a class="wide" href="#player">Playground</a><a class="wide" href="https://github.com/charlfourie/hush-engine">GitHub</a></header>
+<main>
+  <div class="hero"><h1>Ambient music that writes itself as you listen</h1><p class="lead">Hush Engine is free and open source. Put it in a game, an app or a web page and it plays for as long as you let it, and never loops.</p></div>
 
   <section class="player is-simple" id="player" aria-label="Playground">
     <div class="top">
-      <button class="play" id="play" type="button" aria-pressed="false" aria-label="Play">
-        <svg id="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg>
-      </button>
-      <div class="now" aria-live="polite">
-        <span class="label" id="status">press play · headphones help</span>
-        <strong id="desc">D Dorian</strong>
-      </div>
-      <button class="chip view" id="view" type="button" aria-controls="simple">every control</button>
+      <button class="play" id="play" type="button" aria-pressed="false" aria-label="Play"><svg id="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg><span id="desc">D Dorian</span></button>
+      <span class="label" id="status" aria-live="polite">press play, headphones help</span>
     </div>
+    <canvas id="strip" aria-hidden="true"></canvas>
 
     <div class="simple" id="simple">
-      <div class="row">
-        <span class="label">sound</span>
-        <div class="chips" id="sounds" role="group" aria-label="Sound"></div>
-      </div>
-      <label class="slider big"><span class="head"><span class="label">mood</span><span class="val" id="v-s-mood">calm</span></span>
-        <input type="range" id="s-mood" min="0" max="100" value="0">
-        <span class="ends"><span>calm</span><span>lively</span></span></label>
-      <label class="slider"><span class="head"><span class="label">volume</span><span class="val" id="v-s-vol">50%</span></span>
-        <input type="range" id="s-vol" min="0" max="100" value="50">
-        <span class="ends"><span>quiet</span><span>full</span></span></label>
+      <p class="say">Play <select id="sounds" aria-label="Sound"></select> and keep it <select id="s-mood" aria-label="Mood"><option value="0">calm</option><option value="28">gentle</option><option value="55">stirring</option><option value="85">lively</option></select></p>
     </div>
+    <div class="under"><label class="slider"><span class="head"><span class="label">volume</span><span class="val" id="v-vol"></span></span><input type="range" id="vol" min="0" max="100" value="50"></label><button class="view" id="view" type="button" aria-controls="deep">Show every control</button></div>
 
+    <div class="deep" id="deep">
     <div class="stage">
       <svg class="wheel" id="wheel" viewBox="0 0 220 220" role="group" aria-label="Circle of fifths: pick a key. Neighbouring keys share all but one note."></svg>
       <div>
@@ -140,16 +63,15 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
           <div><dt>bar</dt><dd id="r-bar">–</dd></div>
           <div><dt>chord</dt><dd id="r-chord">–</dd></div>
         </dl>
-        <canvas id="scope" aria-hidden="true"></canvas>
       </div>
     </div>
 
-    <div class="moments">
-      <label class="slider big"><span class="head"><span class="label">intensity · calm to tense</span><span class="val" id="v-intensity">0%</span></span>
+    <div class="moments row">
+      <label class="slider big"><span class="head"><span class="label">intensity, calm to tense</span><span class="val" id="v-intensity">0%</span></span>
         <input type="range" id="intensity" min="0" max="100" value="0">
         <span class="ends"><span>exploring</span><span>danger</span></span></label>
       <div class="row">
-        <span class="label">game moments · cues land on the next beat, in key, over the chord</span>
+        <span class="label">game moments, cues land on the next beat, in key, over the chord</span>
         <div class="chips" id="stingers" role="group" aria-label="Stingers"></div>
       </div>
       <div class="row">
@@ -170,44 +92,44 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     </div>
 
     <div class="row">
-      <span class="label">style · the instruments</span>
+      <span class="label">style, the instruments</span>
       <div class="chips" id="styles" role="group" aria-label="Style"></div>
     </div>
 
     <div class="row">
-      <span class="label">room · where it's played</span>
+      <span class="label">room, where it's played</span>
       <div class="chips" id="rooms" role="group" aria-label="Room"></div>
     </div>
 
     <div class="row">
-      <span class="label">mode · brightest to darkest</span>
+      <span class="label">mode, brightest to darkest</span>
       <div class="chips" id="modes" role="group" aria-label="Mode"></div>
     </div>
     <div class="row">
       <span class="label">harmony</span>
       <div class="chips" id="harmonies" role="group" aria-label="Harmony">
-        <button class="chip" type="button" data-harmony="colour">colour · progressions, 7ths &amp; 9ths</button>
-        <button class="chip" type="button" data-harmony="plain">plain · tonic, predominant, dominant</button>
+        <button class="chip" type="button" data-harmony="colour">colour, progressions, 7ths &amp; 9ths</button>
+        <button class="chip" type="button" data-harmony="plain">plain, tonic, predominant, dominant</button>
       </div>
     </div>
     <div class="row">
-      <span class="label">form · changes at the next section</span>
+      <span class="label">form, changes at the next section</span>
       <div class="chips" id="forms" role="group" aria-label="Form">
-        <button class="chip" type="button" data-form="journey">journey · sections that build and arrive</button>
-        <button class="chip" type="button" data-form="moments">moments · still states, no cadences</button>
+        <button class="chip" type="button" data-form="journey">journey, sections that build and arrive</button>
+        <button class="chip" type="button" data-form="moments">moments, still states, no cadences</button>
       </div>
     </div>
     <div class="row">
-      <span class="label">time · beats in a bar</span>
+      <span class="label">time, beats in a bar</span>
       <div class="chips" id="meters" role="group" aria-label="Time signature">
-        <button class="chip" type="button" data-meter="3">3/4 · waltz</button>
+        <button class="chip" type="button" data-meter="3">3/4, waltz</button>
         <button class="chip" type="button" data-meter="4">4/4</button>
-        <button class="chip" type="button" data-meter="5">5/4 · 3 + 2</button>
+        <button class="chip" type="button" data-meter="5">5/4, 3 + 2</button>
       </div>
     </div>
 
     <div class="controls">
-      <label class="slider"><span class="head"><span class="label">key · around the circle</span><span class="val" id="v-key"></span></span>
+      <label class="slider"><span class="head"><span class="label">key, around the circle</span><span class="val" id="v-key"></span></span>
         <input type="range" id="key" min="0" max="11" step="1" value="2">
         <span class="ends"><span>C</span><span>F</span></span></label>
       <label class="slider"><span class="head"><span class="label">tempo</span><span class="val" id="v-tempo"></span></span>
@@ -225,31 +147,29 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <label class="slider"><span class="head"><span class="label">space</span><span class="val" id="v-space"></span></span>
         <input type="range" id="space" min="0" max="100" value="85">
         <span class="ends"><span>close</span><span>vast</span></span></label>
-      <label class="slider"><span class="head"><span class="label">volume</span><span class="val" id="v-vol"></span></span>
-        <input type="range" id="vol" min="0" max="100" value="50">
-        <span class="ends"><span>quiet</span><span>full</span></span></label>
     </div>
 
+    <div class="folds">
     <details>
-      <summary>eno's toolkit · loops, echoes, polymeter, breath, drift, weather, width</summary>
+      <summary>Eno's toolkit<small>loops, echoes, polymeter, breath, drift, weather, width</small></summary>
       <div class="controls">
         <label class="slider"><span class="head"><span class="label">tape loops</span><span class="val" id="v-loops">style</span></span>
           <input type="range" id="loops" min="0" max="100" value="0">
           <span class="ends"><span>none</span><span>full</span></span></label>
-        <label class="slider"><span class="head"><span class="label">breath · rests</span><span class="val" id="v-breath">0%</span></span>
+        <label class="slider"><span class="head"><span class="label">breath, rests</span><span class="val" id="v-breath">0%</span></span>
           <input type="range" id="breath" min="0" max="100" value="0">
           <span class="ends"><span>never</span><span>often</span></span></label>
-        <label class="slider"><span class="head"><span class="label">drift · themes move on</span><span class="val" id="v-drift">30%</span></span>
+        <label class="slider"><span class="head"><span class="label">drift, themes move on</span><span class="val" id="v-drift">30%</span></span>
           <input type="range" id="drift" min="0" max="100" value="30">
           <span class="ends"><span>same all session</span><span>restless</span></span></label>
-        <label class="slider"><span class="head"><span class="label">weather · slow change</span><span class="val" id="v-weather">50%</span></span>
+        <label class="slider"><span class="head"><span class="label">weather, slow change</span><span class="val" id="v-weather">50%</span></span>
           <input type="range" id="weather" min="0" max="100" value="50">
           <span class="ends"><span>still</span><span>changeable</span></span></label>
         <label class="slider"><span class="head"><span class="label">width</span><span class="val" id="v-width">100%</span></span>
           <input type="range" id="width" min="0" max="200" value="100">
           <span class="ends"><span>mono</span><span>wide</span></span></label>
       </div>
-      <div class="row" style="margin-top:1rem">
+      <div class="row">
         <span class="label">echoes</span>
         <div class="chips" id="echoes" role="group" aria-label="Echoes">
           <button class="chip" type="button" data-echoes="">style's own</button>
@@ -257,8 +177,8 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
           <button class="chip" type="button" data-echoes="free">free tape echoes</button>
         </div>
       </div>
-      <div class="row" style="margin-top:1rem">
-        <span class="label">polymeter · melody cell length in eighth notes</span>
+      <div class="row">
+        <span class="label">polymeter, melody cell length in eighth notes</span>
         <div class="chips" id="cycles" role="group" aria-label="Polymeter">
           <button class="chip" type="button" data-cycle="0">off</button>
           <button class="chip" type="button" data-cycle="5">5</button>
@@ -270,26 +190,26 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     </details>
 
     <details>
-      <summary>for listening · gentle, slow drift, fade out</summary>
+      <summary>For listening<small>gentle, slow drift, fade out</small></summary>
       <div class="controls">
-        <label class="slider"><span class="head"><span class="label">gentle · nothing catches the ear</span><span class="val" id="v-gentle">0%</span></span>
+        <label class="slider"><span class="head"><span class="label">gentle, nothing catches the ear</span><span class="val" id="v-gentle">0%</span></span>
           <input type="range" id="gentle" min="0" max="100" value="0">
           <span class="ends"><span>as written</span><span>soft and even</span></span></label>
       </div>
-      <div class="row" style="margin-top:1rem">
+      <div class="row">
         <span class="label">long glides</span>
         <div class="chips" id="glides">
-          <button class="chip" id="drift-sleep" type="button" title="darker, sparser, slower and gentle, gliding there over ten minutes">drift towards sleep · 10 min</button>
-          <button class="chip" id="fade-out" type="button" aria-pressed="false" title="fade the volume to silence over a minute, on a smooth curve">fade out · 1 min</button>
+          <button class="chip" id="drift-sleep" type="button" title="darker, sparser, slower and gentle, gliding there over ten minutes">drift towards sleep, 10 min</button>
+          <button class="chip" id="fade-out" type="button" aria-pressed="false" title="fade the volume to silence over a minute, on a smooth curve">fade out, 1 min</button>
         </div>
       </div>
       <p class="note">What a sleep or focus app wants: the same notes, with no loud ones, and changes that take minutes, run on the audio clock so a locked phone can't make them jumpy.</p>
     </details>
 
     <details>
-      <summary>layers and scene</summary>
+      <summary>Layers and scene</summary>
       <div class="controls" id="mix"></div>
-      <div class="row" style="margin-top:1rem">
+      <div class="row">
         <span class="label">scene</span>
         <div class="chips">
           <button class="chip" id="motion" type="button" aria-pressed="false">in motion</button>
@@ -297,9 +217,11 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
         </div>
       </div>
     </details>
+    </div>
     <p class="note">Changes wait half a second for you to stop dragging, then move off. A key or mode change walks one note at a time, about every three seconds, and the circle shows the route.</p>
+    </div>
     <div class="export" role="group" aria-label="Save as WAV">
-      <span class="label">save as wav</span>
+      <span class="label">save as WAV</span>
       <div class="chips" id="exports">
         <button class="chip" type="button" data-minutes="1">1 min</button>
         <button class="chip" type="button" data-minutes="3">3 min</button>
@@ -309,16 +231,49 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
     </div>
   </section>
 
-  <section aria-labelledby="musicians-h">
-    <h2 id="musicians-h">made for musicians, not instead of them</h2>
+  <nav class="rooms" aria-label="More of Hush">
+    <div><h3><a href="live.html">Hush Live</a></h3><p>One endless piece, on air all day, the same for everyone.</p></div>
+    <div><h3><a href="learn.html">Lessons</a></h3><p>How it works, in sixteen short lessons you can play.</p></div>
+    <div><h3><a href="posters.html">Seed posters</a></h3><p>Every piece of music draws its own.</p></div>
+    <div><h3><a href="https://github.com/charlfourie/hush-drone">Hush Drone</a></h3><p>The first plug-in: guitar strings and very loud amps.</p></div>
+  </nav>
+
+  <section class="split" aria-labelledby="use-h">
+    <h2 id="use-h">Use it in your game</h2>
+    <div>
+    <p>One file, no dependencies, straight from <a href="https://github.com/charlfourie/hush-engine/releases/latest">GitHub</a>: import it from <code>https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.4.0/src/hush.mjs</code>, or drop in <a href="dist/hush.js"><code>dist/hush.js</code></a>.</p>
+<pre><code>import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.4.0/src/hush.mjs';
+
+const hush = create({
+  seed: 1234,
+  places: {
+    harbour: { name: 'Harbour', root: 'D', mode: 'dorian',  bright: 0.45, density: 0.3 },
+    deepsea: { name: 'Deep sea', root: 'E', mode: 'aeolian', bright: 0.3,  density: 0.2, tempo: 42 },
+  },
+  context: game.audioContext,      // optional: play inside your own mixer
+  destination: game.musicBus,
+});
+startButton.onclick = () =&gt; hush.start();                       // after a user gesture
+hush.setScene({ place: 'deepsea', tint: -0.3, motion: true });   // cheap to call every frame
+hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visuals to the music
+hush.cue('discovery');                                           // a game moment, in key, on the next beat
+hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene change a score would make</code></pre>
+    <p class="note">The same seed and the same calls give the same music, so a saved game sounds the same when it loads. Full API in the <a href="https://github.com/charlfourie/hush-engine#readme">README</a>.</p>
+    </div>
+  </section>
+
+  <section class="split" aria-labelledby="musicians-h">
+    <h2 id="musicians-h">Made for musicians, not instead of them</h2>
+    <div>
     <p><strong>Hush Engine is an instrument.</strong> It will never replace producers, composers or musicians, and it isn't trying to. Somebody still has to choose the places, shape the sound and decide what it should feel like.</p>
     <p>Use it to find ideas, build textures, score a world that never stops moving, or play along with. If your project can hire a composer, hire one, and give them Hush to work with.</p>
     <p>Hush isn't trained on anyone's music. It's written rules, synthesis and public domain recordings.</p>
+    </div>
   </section>
 
-  <section aria-labelledby="theory-h">
-    <h2 id="theory-h">the music theory inside</h2>
-    <dl class="theory">
+  <section class="split" aria-labelledby="theory-h">
+    <h2 id="theory-h">The music theory inside</h2>
+    <div><p>The composer follows a written set of rules, from scales and cadences to tape loops.</p><details><summary>Read all of it<small>35 short notes</small></summary><dl class="theory">
       <div><dt>scales &amp; keys</dt><dd>Every note comes from the current scale, built on a home note. Seven calm modes, from bright Lydian down to dark Aeolian, plus two pentatonics, or your own scale.</dd></div>
       <div><dt>key changes</dt><dd>The engine finds the shortest route around the circle of fifths and along the ladder of modes, so <strong>each step changes one note</strong>. Pad notes that stop fitting fade out instead of clashing, and the arrival is confirmed with the home chord.</dd></div>
       <div><dt>chords &amp; harmony</dt><dd>In <strong>colour</strong> harmony, chords follow progressions loved in film and anime scores: the Royal Road (IV–V–iii–vi), falling walks and fifths, ii–V–I, each style with its favourites. The music starts away from home, so it floats before it lands. Chords add sixths, sevenths and ninths in open voicings, with the bass on the root or an inversion, whichever moves least. Now and then a fourth stands in for the third and resolves to it, and the drone moves to the fifth under the dominant. When the mood rises, a borrowed chord (♭VI–♭VII–I, the backdoor iv–♭VII7–I, or IV–V7/vi–vi) lifts it, and the melody borrows its notes. <strong>Plain</strong> harmony moves as tonic, predominant and dominant, pulled by the music's tension, and changes on the phrase. There are no diminished chords, so Lydian's predominant is II.</dd></div>
@@ -354,70 +309,51 @@ footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; f
       <div><dt>texture &amp; dynamics</dt><dd>Ten layers (drone, pad, melody, wind, motion, blips, pulse, texture, loops, overtones) through one shared reverb, with everything but the drone and hum high-passed at 80 Hz and the reverb kept clear of low end, then a compressor and a limiter, with every style matched to the same loudness. Chords are gently strummed, as a player would. Phrases swell towards their middle; contrasts and swells are a touch louder, breakdowns softer and sparser. Light opens or closes the filters.</dd></div>
       <div><dt>stems &amp; midi</dt><dd>For musicians taking Hush into a DAW: render one WAV per layer and plug-in that add up to the mix sample for sample, save the notes as a MIDI file with a channel per layer and a tempo map that follows the music, or play a synth live through Web MIDI, timed from the audio clock.</dd></div>
       <div><dt>the hush model</dt><dd>All of this follows a written ruleset, the Hush model, drawn from Eno, Reich, Xenakis, Stockhausen and recent research. The <a href="learn.html">lessons</a> teach its ideas one at a time. Nothing in it depends on the device: the same seed plays the same notes everywhere, live or rendered. If you need a saved seed to sound exactly as it did in 0.9, <code>create({ composer: 'classic' })</code> plays those notes.</dd></div>
-    </dl>
+    </dl></details>
+    </div>
   </section>
 
-  <section aria-labelledby="story-h">
-    <h2 id="story-h">the story so far</h2>
+  <section class="split" aria-labelledby="story-h">
+    <h2 id="story-h">The story so far</h2>
+    <div>
     <p>Hush began as the soundtrack for a slow space-trading game, where every faction's space had its own key. The music turned out to be the most interesting part, so it became an engine any game or app can use, free forever: no paid tier, no pro version.</p>
     <p>The test it's built to pass: <strong>nobody listening should be able to hear it repeat</strong>, however long they listen. A listener knows a phrase by its shape, even transposed, so that's what gets measured. Over three simulated hours, 94% of the third hour's phrase shapes had already been heard in the first half hour with drift off; with drift on, 9–28%.</p>
-    <dl class="theory">
-      <div><dt>0.2 · real instruments</dt><dd>Recorded piano, harp, vibraphone, kalimba, chimes, organ and wine glasses, five rooms and a limiter.</dd></div>
-      <div><dt>0.3 · keeps running</dt><dd>Time kept in background tabs, recovery from frozen pages, a light mode for weak phones.</dd></div>
-      <div><dt>0.4 · reacts to the game</dt><dd>Intensity, cues in key on the beat, themes for places, ducking under dialogue.</dd></div>
-      <div><dt>0.5 · hours, not minutes</dt><dd>Eno's tape loops, drift, sections that rest, free tape echoes.</dd></div>
-      <div><dt>0.6 · sound and space</dt><dd>Slow weather, layers that unfold, a cleaner low end, the nocturne style.</dd></div>
-      <div><dt>0.7 · more expression</dt><dd>Colour harmony, themes that develop, arcs of mood, 3/4 and 5/4, simple mode.</dd></div>
-      <div><dt>0.8 · tools for games</dt><dd>Cues over the chord, transitions on the bar, WAV export, TypeScript types; 0.8.1 is lighter on phones.</dd></div>
-      <div><dt>0.9 · for listening</dt><dd>Gentle mode, glides over minutes or hours, volume fades.</dd></div>
-      <div><dt>1.0 · a deeper composer</dt><dd>A composer per seed, memory, cadences, forms, voice leading, humanised time. Twice as many different phrase shapes as 0.9.</dd></div>
-      <div><dt>1.1 · the hush model</dt><dd>A written ruleset: reflecting walls, sections in 3:2, measured orderliness, moments that leave a trace.</dd></div>
-      <div><dt>1.2 · moments</dt><dd>A second kind of form made of still moments with no cadences, and a layer budget that keeps busy music clear. Journeys play the same notes as in 1.1.</dd></div>
-      <div><dt>1.3 · plug-ins</dt><dd>Instruments that live outside the engine and follow its music, starting with Hush Drone (modelled guitar strings, amps and tape echo), and a melody carried in a drone's high harmonics.</dd></div>
-      <div><dt>1.4 · for musicians</dt><dd>Stems, one WAV per layer that add up to the mix; the notes as a MIDI file, or live to a synth or a DAW.</dd></div>
+    <details><summary>Version by version<small>0.2 to 1.4</small></summary><dl class="theory">
+      <div><dt>0.2, real instruments</dt><dd>Recorded piano, harp, vibraphone, kalimba, chimes, organ and wine glasses, five rooms and a limiter.</dd></div>
+      <div><dt>0.3, keeps running</dt><dd>Time kept in background tabs, recovery from frozen pages, a light mode for weak phones.</dd></div>
+      <div><dt>0.4, reacts to the game</dt><dd>Intensity, cues in key on the beat, themes for places, ducking under dialogue.</dd></div>
+      <div><dt>0.5, hours, not minutes</dt><dd>Eno's tape loops, drift, sections that rest, free tape echoes.</dd></div>
+      <div><dt>0.6, sound and space</dt><dd>Slow weather, layers that unfold, a cleaner low end, the nocturne style.</dd></div>
+      <div><dt>0.7, more expression</dt><dd>Colour harmony, themes that develop, arcs of mood, 3/4 and 5/4, simple mode.</dd></div>
+      <div><dt>0.8, tools for games</dt><dd>Cues over the chord, transitions on the bar, WAV export, TypeScript types; 0.8.1 is lighter on phones.</dd></div>
+      <div><dt>0.9, for listening</dt><dd>Gentle mode, glides over minutes or hours, volume fades.</dd></div>
+      <div><dt>1.0, a deeper composer</dt><dd>A composer per seed, memory, cadences, forms, voice leading, humanised time. Twice as many different phrase shapes as 0.9.</dd></div>
+      <div><dt>1.1, the hush model</dt><dd>A written ruleset: reflecting walls, sections in 3:2, measured orderliness, moments that leave a trace.</dd></div>
+      <div><dt>1.2, moments</dt><dd>A second kind of form made of still moments with no cadences, and a layer budget that keeps busy music clear. Journeys play the same notes as in 1.1.</dd></div>
+      <div><dt>1.3, plug-ins</dt><dd>Instruments that live outside the engine and follow its music, starting with Hush Drone (modelled guitar strings, amps and tape echo), and a melody carried in a drone's high harmonics.</dd></div>
+      <div><dt>1.4, for musicians</dt><dd>Stems, one WAV per layer that add up to the mix; the notes as a MIDI file, or live to a synth or a DAW.</dd></div>
       <div><dt>next</dt><dd>1.5: more recorded instruments, field recordings and a battery saver. And Hush Studio, a free visual rack for patching musical ideas together.</dd></div>
-    </dl>
+    </dl></details>
     <p class="note">Every change is in the <a href="https://github.com/charlfourie/hush-engine/blob/main/CHANGELOG.md">changelog</a>, and what's coming is on the <a href="https://github.com/charlfourie/hush-engine/blob/main/ROADMAP.md">roadmap</a>.</p>
+    </div>
   </section>
 
-  <section aria-labelledby="use-h">
-    <h2 id="use-h">use it in your game</h2>
-    <p>One file, no dependencies, straight from <a href="https://github.com/charlfourie/hush-engine/releases/latest">GitHub</a>: import it from <code>https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.4.0/src/hush.mjs</code>, or drop in <a href="dist/hush.js"><code>dist/hush.js</code></a>.</p>
-<pre><code>import { create } from 'https://cdn.jsdelivr.net/gh/charlfourie/hush-engine@v1.4.0/src/hush.mjs';
-
-const hush = create({
-  seed: 1234,
-  places: {
-    harbour: { name: 'Harbour', root: 'D', mode: 'dorian',  bright: 0.45, density: 0.3 },
-    deepsea: { name: 'Deep sea', root: 'E', mode: 'aeolian', bright: 0.3,  density: 0.2, tempo: 42 },
-  },
-  context: game.audioContext,      // optional: play inside your own mixer
-  destination: game.musicBus,
-});
-startButton.onclick = () =&gt; hush.start();                       // after a user gesture
-hush.setScene({ place: 'deepsea', tint: -0.3, motion: true });   // cheap to call every frame
-hush.on('bell', ({ time, note }) =&gt; sparkle(time, note));        // sync visuals to the music
-hush.cue('discovery');                                           // a game moment, in key, on the next beat
-hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene change a score would make</code></pre>
-    <p class="note">The same seed and the same calls give the same music, so a saved game sounds the same when it loads. Full API in the <a href="https://github.com/charlfourie/hush-engine#readme">README</a>.</p>
-  </section>
-
-  <section aria-labelledby="made-h">
-    <h2 id="made-h">made with hush</h2>
+  <section class="split" aria-labelledby="made-h">
+    <h2 id="made-h">Made with Hush</h2>
+    <div>
     <p><a href="https://ongoing.charl.space"><strong>Ongoing</strong></a> is endless ambient music for focus, sleep and meditation, never the same twice: nine sounds in three modes, a breathing visual, a sleep timer that winds the music down, all running on Hush Engine in your browser. An Android app is on the way.</p>
+    </div>
   </section>
-
-  <footer>
-    <span>Made by <a href="https://charl.space">Charl Fourie</a>. MIT, free forever.</span>
-    <a href="https://github.com/charlfourie/hush-engine">Source on GitHub</a>
-  </footer>
 </main>
+<footer class="kin"><span>Made by <a href="https://charl.space">Charl Fourie</a>. MIT, free forever.</span><a href="./"><svg class="mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="5" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="25" cy="5" r="1.5"/><circle cx="35" cy="5" r="1.5"/><circle cx="45" cy="5" r="1.5"/><circle cx="5" cy="15" r="1.5"/><circle cx="15" cy="15" r="1.5"/><circle cx="25" cy="15" r="1.5"/><circle cx="35" cy="15" r="1.5"/><circle cx="45" cy="15" r="1.5"/><circle cx="5" cy="25" r="2.6"/><circle cx="15" cy="25" r="2.6"/><circle cx="25" cy="25" r="2.6"/><circle cx="35" cy="25" r="2.6"/><circle cx="45" cy="25" r="2.6"/><circle cx="5" cy="35" r="3.7"/><circle cx="15" cy="35" r="3.7"/><circle cx="25" cy="35" r="3.7"/><circle cx="35" cy="35" r="3.7"/><circle cx="45" cy="35" r="3.7"/><circle cx="5" cy="45" r="4.8"/><circle cx="15" cy="45" r="4.8"/><circle cx="25" cy="45" r="4.8"/><circle cx="35" cy="45" r="4.8"/><circle cx="45" cy="45" r="4.8"/></svg>Hush Engine</a><a href="https://ongoing.charl.space"><svg class="mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="15" cy="15" r="1.5"/><circle cx="25" cy="15" r="2.6"/><circle cx="35" cy="15" r="1.5"/><circle cx="5" cy="25" r="2.6"/><circle cx="15" cy="25" r="3.7"/><circle cx="25" cy="25" r="4.8"/><circle cx="35" cy="25" r="3.7"/><circle cx="45" cy="25" r="2.6"/><circle cx="15" cy="35" r="1.5"/><circle cx="25" cy="35" r="2.6"/><circle cx="35" cy="35" r="1.5"/></svg>Ongoing</a><a href="https://github.com/charlfourie/hush-drone"><svg class="mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="5" cy="5" r="4.8"/><circle cx="25" cy="5" r="4.8"/><circle cx="45" cy="5" r="4.8"/><circle cx="5" cy="25" r="4.8"/><circle cx="25" cy="25" r="4.8"/><circle cx="45" cy="25" r="4.8"/><circle cx="5" cy="45" r="4.8"/><circle cx="25" cy="45" r="4.8"/><circle cx="45" cy="45" r="4.8"/></svg>Hush Drone</a></footer>
 
-<script src="dist/hush.js"></script>
-<script>
-(function () {
+<script src="site/dials.js"></script>
+<script type="module">
+import H from './dist/hush.mjs';
+import { compose } from './posters/compose.mjs';
+import { follow } from './site/strip.mjs';
+{
   const $ = (id) => document.getElementById(id);
-  const H = window.HushEngine;
   const FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
   const NAMES = H.NOTE_NAMES;
   const MODES = [['lydian', 'Lydian'], ['ionian', 'major'], ['mixolydian', 'Mixolydian'], ['dorian', 'Dorian'], ['aeolian', 'Aeolian'], ['majpenta', 'major penta'], ['minpenta', 'minor penta']];
@@ -448,7 +384,6 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
   });
   const centre = document.createElementNS(NS, 'text');
   centre.setAttribute('x', 110); centre.setAttribute('y', 110); centre.setAttribute('text-anchor', 'middle'); centre.setAttribute('dominant-baseline', 'central');
-  centre.setAttribute('fill', 'var(--muted)'); centre.setAttribute('font-family', 'var(--mono)'); centre.setAttribute('font-size', '11');
   wheel.appendChild(centre);
 
   function paintWheel() {
@@ -570,7 +505,7 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
   $('fade-out').addEventListener('click', (e) => {
     const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
     e.currentTarget.setAttribute('aria-pressed', String(on));
-    e.currentTarget.textContent = on ? 'fade back in' : 'fade out · 1 min';
+    e.currentTarget.textContent = on ? 'fade back in' : 'fade out, 1 min';
     hush.setVolume(on ? 0 : $('vol').value / 100, { over: on ? 60 : 4 });
   });
   const toolkit = { echoes: '', cycle: 0 };
@@ -605,13 +540,13 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
   // ---------- readout ----------
   function status() {
     const s = hush.state;
-    $('desc').textContent = s.key + ' ' + s.mode + ' · ' + (STYLE_LABELS[s.style] || s.style);
+    $('desc').textContent = s.key + ' ' + s.mode + ', ' + (STYLE_LABELS[s.style] || s.style);
     const st = $('status');
-    if (!hush.playing) { st.textContent = 'press play · headphones help'; st.className = 'label'; }
-    else if (Object.entries(s.samples).some(([k, v]) => v === 'loading')) { st.textContent = 'fetching real instruments · playing a synth until they land'; st.className = 'label moving'; }
+    if (!hush.playing) { st.textContent = 'press play, headphones help'; st.className = 'label'; }
+    else if (Object.entries(s.samples).some(([k, v]) => v === 'loading')) { st.textContent = 'fetching real instruments, playing a synth until they land'; st.className = 'label moving'; }
     else if (s.waiting) { st.textContent = 'listening for you to finish…'; st.className = 'label moving'; }
-    else if (s.stepsToGo) { st.textContent = 'moving to ' + s.target.key + ' ' + s.target.mode + ' · ' + s.stepsToGo + ' step' + (s.stepsToGo === 1 ? '' : 's') + ' to go'; st.className = 'label moving'; }
-    else if (s.glide) { st.textContent = 'drifting slowly · ' + Math.round(s.glide.progress * 100) + '% of the way'; st.className = 'label moving'; }
+    else if (s.stepsToGo) { st.textContent = 'moving to ' + s.target.key + ' ' + s.target.mode + ', ' + s.stepsToGo + ' step' + (s.stepsToGo === 1 ? '' : 's') + ' to go'; st.className = 'label moving'; }
+    else if (s.glide) { st.textContent = 'drifting slowly, ' + Math.round(s.glide.progress * 100) + '% of the way'; st.className = 'label moving'; }
     else if (s.tempo !== s.target.tempo) { st.textContent = 'easing to ' + s.target.tempo + ' bpm'; st.className = 'label moving'; }
     else if (s.meter !== s.target.meter + '/4') { st.textContent = 'into ' + s.target.meter + '/4 at the next phrase'; st.className = 'label moving'; }
     else if (s.arc.value > 0.02) { st.textContent = 'mood ' + ({ building: 'building', peak: 'at its height', release: 'releasing', calm: 'settling' })[s.arc.stage]; st.className = 'label moving'; }
@@ -632,50 +567,33 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
       $('play').setAttribute('aria-pressed', String(on));
       $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
       $('icon').innerHTML = on ? '<path d="M5 3.5h3.5v13H5zM11.5 3.5H15v13h-3.5z"/>' : '<path d="M6 3.5v13l11-6.5z"/>';
-      status(); if (on) draw();
+      status(); player.classList.toggle('on', on); document.querySelectorAll('.top, #strip').forEach((x) => x.classList.toggle('ink', on)); if (on) strip.play(); else strip.stop();
     } catch (e) { $('status').textContent = 'this browser has no web audio'; $('play').disabled = true; }
   });
 
-  // A slow oscilloscope of the output.
-  const cv = $('scope'), g = cv.getContext('2d');
-  let raf = 0;
-  function draw() {
-    cancelAnimationFrame(raf);
-    const an = hush.analyser(), dpr = window.devicePixelRatio || 1;
-    const buf = an ? new Float32Array(an.fftSize) : null;
-    (function frame() {
-      // Sized here, not once at play: in the simple view the box is hidden and has no size yet.
-      const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      g.fillStyle = 'rgba(11,14,18,0.35)'; g.fillRect(0, 0, cv.width, cv.height);
-      if (an && hush.playing) {
-        an.getFloatTimeDomainData(buf);
-        g.strokeStyle = '#c9b8ff'; g.lineWidth = 1.5 * dpr; g.beginPath();
-        for (let i = 0; i < buf.length; i++) { const x = (i / (buf.length - 1)) * cv.width, y = cv.height / 2 + buf[i] * cv.height * 1.6; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-        g.stroke();
-      }
-      raf = requestAnimationFrame(frame);
-    })();
-  }
+  // ---------- the strip ----------
+  // Before you press play it shows a piece the composer has just written silently: the same seed, in Harbour.
+  const piece = compose(0xC0FFEE, 'harbour');
+  const strip = follow($('strip'), hush, { now: 42, music: { chords: piece.chords.map((c) => ({ time: c.t, notes: c.notes })), notes: piece.notes.map((n) => ({ time: n.t, note: n.m, level: n.level })) } });
+  $('strip').addEventListener('click', () => $('play').click());
 
   // ---------- simple view ----------
   // The same engine as the full view, so switching views never changes what's playing.
   const soundBox = $('sounds');
-  Object.entries(H.SOUNDS).forEach(([id, p]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.sound = id; b.textContent = p.name.toLowerCase();
-    b.addEventListener('click', () => { usePlace('sound:' + id); soundPressed(); });
-    soundBox.appendChild(b);
-  });
-  function soundPressed() { soundBox.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(ui.place === 'sound:' + b.dataset.sound))); }
-  const MOODS = [[0.15, 'calm'], [0.4, 'gentle'], [0.7, 'stirring'], [1.01, 'lively']];
-  function moodLabel(v) { $('v-s-mood').textContent = MOODS.find(([t]) => v / 100 < t)[1]; }
-  $('s-mood').addEventListener('input', (e) => {
-    const v = +e.target.value; moodLabel(v); hush.setIntensity(v / 100, { ramp: 2 });
+  Object.entries(H.SOUNDS).forEach(([id, p]) => soundBox.append(new Option(p.name.toLowerCase(), id)));
+  soundBox.addEventListener('change', () => usePlace('sound:' + soundBox.value));
+  // a place chosen among all the controls isn't one of the simple sounds, so the sentence names it too
+  function soundPressed() {
+    soundBox.querySelector('[data-extra]')?.remove();
+    const id = ui.place.startsWith('sound:') ? ui.place.slice(6) : null;
+    if (!id) { const o = new Option(hush.places[ui.place].name.toLowerCase(), ui.place); o.dataset.extra = ''; o.disabled = true; soundBox.prepend(o); }
+    soundBox.value = id ?? ui.place;
+  }
+  $('s-mood').addEventListener('change', (e) => {
+    const v = +e.target.value; hush.setIntensity(v / 100, { ramp: 2 });
     $('intensity').value = v; $('v-intensity').textContent = v + '%';
   });
-  $('intensity').addEventListener('input', (e) => { $('s-mood').value = e.target.value; moodLabel(+e.target.value); });
-  $('s-vol').addEventListener('input', (e) => { $('v-s-vol').textContent = e.target.value + '%'; $('vol').value = e.target.value; label('vol'); hush.setVolume(e.target.value / 100); });
-  $('vol').addEventListener('input', (e) => { $('s-vol').value = e.target.value; $('v-s-vol').textContent = e.target.value + '%'; });
+  $('intensity').addEventListener('input', (e) => { const v = +e.target.value; $('s-mood').value = v < 15 ? 0 : v < 40 ? 28 : v < 70 ? 55 : 85; });
 
   // ---------- export ----------
   // Renders what's set up now (place, mood, mix, intensity, volume) from the start, offline, and saves
@@ -685,21 +603,21 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
     const minutes = +b.dataset.minutes, scene = hush.pending || hush.scene, mood = hush.mood, mix = hush.mix;
     const intensity = hush.state.intensity, style = hush.state.target.style;
     exportBtns.forEach((x) => { x.disabled = true; });
-    exportStatus.textContent = 'rendering ' + minutes + ' min · 0%';
+    exportStatus.textContent = 'rendering ' + minutes + ' min, 0%';
     try {
       const wav = await H.renderWav({
         seed: 0xC0FFEE, seconds: minutes * 60, places: { ...PLACES, ...SOUND_PLACES }, place: scene.place,
         volume: $('vol').value / 100, drift: $('drift').value / 100, mix, preload: style,
         samples: new URL('samples/', location.href).href,
         setup: (e) => { e.setScene(scene); if (Object.keys(mood).length) e.setMood(mood); e.setIntensity(intensity, { ramp: 0 }); },
-        onProgress: (f) => { exportStatus.textContent = 'rendering ' + minutes + ' min · ' + Math.round(f * 100) + '%'; },
+        onProgress: (f) => { exportStatus.textContent = 'rendering ' + minutes + ' min, ' + Math.round(f * 100) + '%'; },
       });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
       a.download = 'hush-' + hush.describe().toLowerCase().replace(/[^a-z0-9♯♭]+/g, '-').replace(/^-|-$/g, '') + '-' + minutes + 'min.wav';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      exportStatus.textContent = 'saved ' + a.download + ' · ' + (wav.byteLength / 1048576).toFixed(0) + ' MB';
+      exportStatus.textContent = 'saved ' + a.download + ', ' + (wav.byteLength / 1048576).toFixed(0) + ' MB';
     } catch (e) {
       exportStatus.textContent = 'could not render: ' + (e && e.message || e);
     } finally {
@@ -710,7 +628,7 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
   const player = $('player'), viewBtn = $('view');
   function setView(simpleView) {
     player.classList.toggle('is-simple', simpleView);
-    viewBtn.textContent = simpleView ? 'every control' : 'simple view';
+    viewBtn.textContent = simpleView ? 'Show every control' : 'Show fewer controls';
     viewBtn.setAttribute('aria-expanded', String(!simpleView));
     if (simpleView) soundPressed(); else pressed();
     try { localStorage.setItem('hush-view', simpleView ? 'simple' : 'full'); } catch (e) { /* private mode */ }
@@ -720,11 +638,7 @@ hush.transition('harbour', { at: 'bar', over: 8, cue: 'arrival' }); // a scene c
   try { startSimple = localStorage.getItem('hush-view') !== 'full'; } catch (e) { /* private mode */ }
 
   usePlace(startSimple ? 'sound:piano' : 'harbour'); label('vol'); setView(startSimple);
-})();
-  // the play row gets an edge once it's pinned to the top of a phone screen
-  { const top = document.querySelector('.top'), player = document.querySelector('.player');
-    const edge = () => top.classList.toggle('stuck', top.getBoundingClientRect().top <= 0.5 && player.getBoundingClientRect().top < 0);
-    if (top && player) { addEventListener('scroll', edge, { passive: true }); edge(); } }
+}
 </script>
 </body>
 </html>

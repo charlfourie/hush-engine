@@ -8,116 +8,56 @@
 <meta name="description" content="Twelve short, playable lessons in how generative ambient music works: Eno's tape loops, rules instead of notes, modes, question and answer, key changes, music that follows a game, keeping it fresh for hours, four lessons after Xenakis on random walks, Markov chains, order and disorder, and memory, and four from recent papers on moment form, melodies in harmonics, generative cinema and learning your taste.">
 <meta property="og:title" content="Learn generative music · Hush Engine">
 <meta property="og:description" content="Sixteen playable lessons, from Eno's tape loops to Xenakis's Markov chains, moment form and teaching a composer your taste.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1216'/%3E%3Cpath d='M5 17 Q 9 9 13 17 T 21 17 T 27 15' fill='none' stroke='%23c9b8ff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-7 -7 64 64'%3E%3Crect x='-7' y='-7' width='64' height='64' fill='%23e4e9de'/%3E%3Cg fill='%232c352d'%3E%3Ccircle cx='5' cy='5' r='1.5'/%3E%3Ccircle cx='15' cy='5' r='1.5'/%3E%3Ccircle cx='25' cy='5' r='1.5'/%3E%3Ccircle cx='35' cy='5' r='1.5'/%3E%3Ccircle cx='45' cy='5' r='1.5'/%3E%3Ccircle cx='5' cy='15' r='1.5'/%3E%3Ccircle cx='15' cy='15' r='1.5'/%3E%3Ccircle cx='25' cy='15' r='1.5'/%3E%3Ccircle cx='35' cy='15' r='1.5'/%3E%3Ccircle cx='45' cy='15' r='1.5'/%3E%3Ccircle cx='5' cy='25' r='2.6'/%3E%3Ccircle cx='15' cy='25' r='2.6'/%3E%3Ccircle cx='25' cy='25' r='2.6'/%3E%3Ccircle cx='35' cy='25' r='2.6'/%3E%3Ccircle cx='45' cy='25' r='2.6'/%3E%3Ccircle cx='5' cy='35' r='3.7'/%3E%3Ccircle cx='15' cy='35' r='3.7'/%3E%3Ccircle cx='25' cy='35' r='3.7'/%3E%3Ccircle cx='35' cy='35' r='3.7'/%3E%3Ccircle cx='45' cy='35' r='3.7'/%3E%3Ccircle cx='5' cy='45' r='4.8'/%3E%3Ccircle cx='15' cy='45' r='4.8'/%3E%3Ccircle cx='25' cy='45' r='4.8'/%3E%3Ccircle cx='35' cy='45' r='4.8'/%3E%3Ccircle cx='45' cy='45' r='4.8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="site/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site/site.css">
 <style>
-:root {
-  --bg: #0f1216; --surface: #161a20; --line: #262c35; --fg: #e6e8ec; --muted: #8d95a3; --accent: #c9b8ff; --accent-2: #8fd3c7; --warm: #f2c48d;
-  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 var(--sans); }
-.wrap { max-width: 48rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3.25rem; }
-.wrap > *, .lesson > *, .lab > * { min-width: 0; }
-.label { font: 0.8125rem var(--mono); letter-spacing: 0.04em; color: var(--muted); text-transform: lowercase; }
-h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; margin: 0.25rem 0 0.75rem; font-weight: 600; letter-spacing: -0.01em; }
-h2 { font-size: 1.375rem; line-height: 1.25; margin: 0.25rem 0 0.75rem; font-weight: 600; }
-p { margin: 0 0 0.875rem; max-width: 42rem; }
-.lede { color: var(--muted); font-size: 1.0625rem; }
-.lede strong, p strong { color: var(--fg); font-weight: 500; }
-a { color: var(--fg); text-decoration-color: var(--accent); text-underline-offset: 4px; }
-code, pre { font-family: var(--mono); font-size: 0.875rem; }
-p code { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 0 0.3em; }
-pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.875rem 1rem; overflow-x: auto; line-height: 1.55; margin: 0; }
-button { font: inherit; }
-nav ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.25rem 1.5rem; }
-nav a { font: 0.875rem var(--mono); text-decoration: none; color: var(--muted); }
-nav a:hover { color: var(--fg); }
-nav a span { color: var(--accent); margin-right: 0.5rem; }
-.lesson { display: grid; gap: 1rem; scroll-margin-top: 1.5rem; }
-.lesson > header .label span { color: var(--accent); }
-.lab { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.125rem; display: grid; gap: 1rem; }
-.bar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-.play { width: 2.75rem; height: 2.75rem; flex: none; border-radius: 50%; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; display: grid; place-items: center; }
-.play:hover, .play[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.play svg { width: 1rem; height: 1rem; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.chip { font: 0.8125rem var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.3125rem 0.8125rem; cursor: pointer; }
-.chip:hover { border-color: var(--accent); }
-.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.chip.flash { border-color: var(--accent-2); color: var(--accent-2); }
-.readout { font: 0.875rem var(--mono); color: var(--muted); }
-.readout strong { color: var(--fg); font-weight: 500; }
-.big { font: 500 1.5rem var(--mono); color: var(--fg); }
-canvas, svg.viz { width: 100%; display: block; border-radius: 10px; background: #0b0e12; }
-.slider { display: grid; gap: 0.25rem; min-width: 12rem; flex: 1; }
-.slider .head { display: flex; justify-content: space-between; gap: 1rem; }
-.slider .val { font: 0.8125rem var(--mono); }
-input[type=range] { width: 100%; accent-color: var(--accent); }
-.try { font-size: 0.9375rem; color: var(--muted); border-left: 2px solid var(--accent-2); padding-left: 0.875rem; margin: 0; }
-.try strong { color: var(--fg); font-weight: 500; }
-.route { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; font: 0.8125rem var(--mono); }
-.route .step { border: 1px solid var(--line); border-radius: 8px; padding: 0.25rem 0.5rem; color: var(--muted); }
-.route .step.done { color: var(--fg); border-color: var(--accent-2); }
-.route .step.now { color: var(--bg); background: var(--accent-2); border-color: var(--accent-2); }
-.route .step small { display: block; font-size: 0.6875rem; color: inherit; opacity: 0.8; }
-.phrases { display: grid; gap: 0.375rem; }
-.phrase { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: 0.75rem; font: 0.75rem var(--mono); color: var(--muted); }
-.phrase svg { height: 34px; width: 100%; }
-.results { display: grid; gap: 0.625rem; }
-.res { display: grid; grid-template-columns: 11rem 1fr 3.5rem; gap: 0.75rem; align-items: center; font: 0.8125rem var(--mono); }
-.res .track { display: block; height: 0.625rem; background: #0b0e12; border-radius: 999px; overflow: hidden; }
-.res .fill { display: block; height: 100%; background: var(--accent); width: 0; transition: width .6s; }
-.res.drift .fill { background: var(--accent-2); }
-.progress { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; }
-.progress div { height: 100%; width: 0; background: var(--accent-2); }
-footer { color: var(--muted); font-size: 0.875rem; display: flex; gap: 1.5rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 1.25rem; }
-.part { border-top: 1px solid var(--line); padding-top: 2.25rem; display: grid; gap: 0.25rem; }
-.part h2 { font-size: 1.625rem; }
-table.tpm { justify-self: start; width: auto; border-collapse: collapse; font: 0.875rem var(--mono); margin: 0 0 0.875rem; }
-table.tpm th, table.tpm td { border: 1px solid var(--line); padding: 0.25rem 0.75rem; text-align: center; }
-table.tpm th { color: var(--muted); font-weight: 400; }
-blockquote { margin: 0 0 0.875rem; padding-left: 0.875rem; border-left: 2px solid var(--warm); color: var(--fg); max-width: 42rem; }
-blockquote cite { display: block; color: var(--muted); font-size: 0.875rem; font-style: normal; margin-top: 0.25rem; }
-.tag { font: 0.75rem var(--mono); }
-.tag.new { color: var(--muted); }
-.tag.recall { color: var(--accent-2); }
-.tag.theme { color: var(--accent); }
-.traits { display: grid; gap: 0.375rem; }
-.traits .res { grid-template-columns: 10.5rem 1fr 3rem; }
-#mk-grid { max-width: 26rem; justify-self: center; }
-@media (max-width: 34rem) { .traits .res { grid-template-columns: 6.5rem 1fr 2.75rem; } }
-@media (prefers-reduced-motion: reduce) { .res .fill { transition: none; } }
+.wrap { padding: 0 var(--side) 90px; } .wrap > header { padding: clamp(24px, 5vh, 56px) 0 56px; } h1 { max-width: 11em; }
+nav ol { list-style: none; padding: 34px var(--side) 38px; margin: 0 calc(var(--side) * -1); background: var(--panel); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 0 30px; } nav li a { display: flex; gap: 14px; line-height: 1.3; padding: 9px 0; text-decoration: none; } nav li a:hover { text-decoration: underline; } nav a span { min-width: 1.3em; color: var(--muted); }
+.lesson { padding-top: 96px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); } .lesson h2, .part h2 { font-size: clamp(32px, 4.2vw, 54px); letter-spacing: -0.03em; margin-top: 4px; } .lesson p { margin: 0; } .part { padding-top: 120px; } .part h2 { margin-bottom: 14px; }
+p code { background: var(--panel); padding: 0 0.3em; }
+.lab { margin: 14px calc(var(--side) * -1); padding: 26px var(--side) 30px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.lab .bar { display: flex; flex-wrap: wrap; gap: 14px 20px; min-height: 0; padding: 0; } .play { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--bg); } .play[aria-pressed="true"] { background: var(--lit); } .play svg { width: 18px; height: 18px; }
+.readout { color: var(--muted); font-size: 18px; } .readout strong { color: var(--fg); } .big { font-size: 30px; } svg.viz { display: block; width: 100%; max-width: 640px; } .slider { min-width: 210px; flex: 1; }
+.try { color: var(--muted); } .try strong { color: var(--fg); }
+.route { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .route .step { padding: 6px 12px; background: var(--panel); color: var(--muted); } .route .step.done { color: var(--fg); } .route .step.now { background: var(--lit); color: #2c352d; } .route .step small { display: block; font-size: 15px; }
+.phrases, .results, .traits { display: grid; gap: 8px; } .phrase { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 14px; font-size: 17px; color: var(--muted); } .phrase svg { height: 34px; width: 100%; }
+.res { display: grid; grid-template-columns: 13em minmax(0, 1fr) 3.4em; gap: 14px; align-items: center; } .res .track { display: block; height: 11px; background: var(--panel); } .res .fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width .6s; } .res.drift .fill { background: var(--warm); }
+.progress { height: 5px; background: var(--panel); } .progress div { height: 100%; width: 0; background: var(--lit); }
+table.tpm { justify-self: start; border-collapse: collapse; margin: 0; } table.tpm th, table.tpm td { border: 1px solid var(--line); padding: 5px 15px; text-align: center; } table.tpm th { color: var(--muted); font-weight: 400; }
+blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; letter-spacing: -0.015em; } blockquote cite { display: block; margin-top: 8px; color: var(--muted); font-size: 17px; letter-spacing: 0; font-style: normal; }
+.sources { margin: 110px 0 0; font-size: 17px; color: var(--muted); max-width: 46em; }
+.tag.recall { color: var(--lit); } .tag.theme { color: var(--fg); } #mk-grid { max-width: 30rem; justify-self: center; }
+@media (max-width: 640px) { .lesson { padding-top: 72px; } .part { padding-top: 84px; } .res { grid-template-columns: 7.6em minmax(0, 1fr) 2.8em; gap: 10px; font-size: 16px; } .phrase { grid-template-columns: 104px minmax(0, 1fr); font-size: 16px; } blockquote { font-size: 23px; } }
 </style>
 </head>
 <body>
+<header class="bar"><a class="name" href="./"><svg class="mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="5" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="25" cy="5" r="1.5"/><circle cx="35" cy="5" r="1.5"/><circle cx="45" cy="5" r="1.5"/><circle cx="5" cy="15" r="1.5"/><circle cx="15" cy="15" r="1.5"/><circle cx="25" cy="15" r="1.5"/><circle cx="35" cy="15" r="1.5"/><circle cx="45" cy="15" r="1.5"/><circle cx="5" cy="25" r="2.6"/><circle cx="15" cy="25" r="2.6"/><circle cx="25" cy="25" r="2.6"/><circle cx="35" cy="25" r="2.6"/><circle cx="45" cy="25" r="2.6"/><circle cx="5" cy="35" r="3.7"/><circle cx="15" cy="35" r="3.7"/><circle cx="25" cy="35" r="3.7"/><circle cx="35" cy="35" r="3.7"/><circle cx="45" cy="35" r="3.7"/><circle cx="5" cy="45" r="4.8"/><circle cx="15" cy="45" r="4.8"/><circle cx="25" cy="45" r="4.8"/><circle cx="35" cy="45" r="4.8"/><circle cx="45" cy="45" r="4.8"/></svg>Hush Engine</a><a href="live.html">Live</a><a href="learn.html" aria-current="page">Lessons</a><a class="wide" href="posters.html">Posters</a><a class="wide" href="./#player">Playground</a><a class="wide" href="https://github.com/charlfourie/hush-engine">GitHub</a></header>
 <main class="wrap">
   <header>
-    <a class="label" href="./">← hush engine</a>
     <h1>How generative music works</h1>
-    <p class="lede">Sixteen short lessons you can play with. Each one is a single idea, heard through the engine itself. <strong>Headphones help</strong>, and only one lesson plays at a time.</p>
-    <p class="lede">Generative music is music made by a system: <strong>the composer chooses the materials and the rules, and the system chooses the combinations</strong>. Brian Eno, who named it, asked for two things: that it keeps changing and never repeats exactly, and that it can last forever. A more useful test is whether <strong>nobody listening can hear it repeat</strong>, for however long they listen. These lessons are about meeting that test.</p>
+    <p class="lead">Sixteen short lessons you can play with. Each one is a single idea, heard through the engine itself. <strong>Headphones help</strong>, and only one lesson plays at a time.</p>
+    <p class="lead">Generative music is music made by a system: <strong>the composer chooses the materials and the rules, and the system chooses the combinations</strong>. Brian Eno, who named it, asked for two things: that it keeps changing and never repeats exactly, and that it can last forever. A more useful test is whether <strong>nobody listening can hear it repeat</strong>, for however long they listen. These lessons are about meeting that test.</p>
   </header>
 
   <nav aria-label="Lessons">
     <ol>
-      <li><a href="#loops"><span>1</span>loops that never line up</a></li>
-      <li><a href="#rules"><span>2</span>rules, not notes</a></li>
-      <li><a href="#modes"><span>3</span>modes are colours</a></li>
-      <li><a href="#qa"><span>4</span>question and answer</a></li>
-      <li><a href="#keys"><span>5</span>one note at a time</a></li>
-      <li><a href="#game"><span>6</span>music that follows the game</a></li>
-      <li><a href="#space"><span>7</span>silence and other clocks</a></li>
-      <li><a href="#drift"><span>8</span>never wearing thin</a></li>
-      <li><a href="#walls"><span>9</span>random, within walls</a></li>
-      <li><a href="#markov"><span>10</span>what comes next</a></li>
-      <li><a href="#storm"><span>11</span>storm and calm</a></li>
-      <li><a href="#memory"><span>12</span>music that remembers</a></li>
-      <li><a href="#moments"><span>13</span>moments, not a story</a></li>
-      <li><a href="#harmonics"><span>14</span>two melodies in one note</a></li>
-      <li><a href="#cinema"><span>15</span>generated or generative</a></li>
-      <li><a href="#taste"><span>16</span>teach it your taste</a></li>
+      <li><a href="#loops"><span>1</span>Loops that never line up</a></li>
+      <li><a href="#rules"><span>2</span>Rules, not notes</a></li>
+      <li><a href="#modes"><span>3</span>Modes are colours</a></li>
+      <li><a href="#qa"><span>4</span>Question and answer</a></li>
+      <li><a href="#keys"><span>5</span>One note at a time</a></li>
+      <li><a href="#game"><span>6</span>Music that follows the game</a></li>
+      <li><a href="#space"><span>7</span>Silence and other clocks</a></li>
+      <li><a href="#drift"><span>8</span>Never wearing thin</a></li>
+      <li><a href="#walls"><span>9</span>Random, within walls</a></li>
+      <li><a href="#markov"><span>10</span>What comes next</a></li>
+      <li><a href="#storm"><span>11</span>Storm and calm</a></li>
+      <li><a href="#memory"><span>12</span>Music that remembers</a></li>
+      <li><a href="#moments"><span>13</span>Moments, not a story</a></li>
+      <li><a href="#harmonics"><span>14</span>Two melodies in one note</a></li>
+      <li><a href="#cinema"><span>15</span>Generated or generative</a></li>
+      <li><a href="#taste"><span>16</span>Teach it your taste</a></li>
     </ol>
   </nav>
 
@@ -126,7 +66,7 @@ blockquote cite { display: block; color: var(--muted); font-size: 0.875rem; font
     <header><span class="label"><span>1</span> · after Music for Airports</span><h2 id="l1">Loops that never line up</h2></header>
     <p>In 1978 Eno made "2/1" on <em>Ambient 1: Music for Airports</em> from a few tape loops, each holding one sung note, each a different length: about <strong>23.5, 25.9 and 29.9 seconds</strong>. Played together, they drift in and out of each other, and the combinations keep changing because the lengths share no simple ratio.</p>
     <p>Loops of 3, 4 and 6 seconds are the opposite. All three come back together every 12 seconds, and your ear finds the cycle at once.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="loops" aria-pressed="false" aria-label="Play lesson 1"></button>
         <div class="chips" role="group" aria-label="Loop lengths">
@@ -148,7 +88,7 @@ blockquote cite { display: block; color: var(--muted); font-size: 0.875rem; font
     <header><span class="label"><span>2</span> · the composer is a set of rules</span><h2 id="l2">Rules, not notes</h2></header>
     <p>Hush stores no melodies. It stores rules: the notes of the scale, that a motif is three to five notes that mostly step and sometimes leap, rising then falling back, and that a phrase is answered by one that comes home. Every time a rule could go more than one way, a <strong>seeded random number</strong> decides.</p>
     <p>So a new seed is a new piece, written by the same rules. The same seed is the same piece, note for note, which is why a saved game can sound exactly as it did.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="rules" aria-pressed="false" aria-label="Play lesson 2"></button>
         <div class="chips">
@@ -166,7 +106,7 @@ blockquote cite { display: block; color: var(--muted); font-size: 0.875rem; font
   <section class="lesson" id="modes" aria-labelledby="l3">
     <header><span class="label"><span>3</span> · scales and moods</span><h2 id="l3">Modes are colours</h2></header>
     <p>Every note comes from one scale. Keep the home note and change which seven notes surround it, and the mood changes: <strong>Lydian</strong> is bright and floating, <strong>Ionian</strong> (major) is plain daylight, <strong>Dorian</strong> is wistful, <strong>Aeolian</strong> (minor) is dark. Neighbouring modes differ by a single note, shown below as it changes.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="modes" aria-pressed="false" aria-label="Play lesson 3"></button>
         <div class="chips" id="mode-chips" role="group" aria-label="Mode"></div>
@@ -180,7 +120,7 @@ blockquote cite { display: block; color: var(--muted); font-size: 0.875rem; font
   <section class="lesson" id="qa" aria-labelledby="l4">
     <header><span class="label"><span>4</span> · tension and resolution</span><h2 id="l4">Question and answer</h2></header>
     <p>Phrases come in pairs. The first, the <strong>question</strong>, stops on a note of the chord underneath, often away from home, so it feels unfinished. The second, the <strong>answer</strong>, comes back to a note of the home chord. Do this over and over and the music always seems to be going somewhere, even when nothing much is happening.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar"><button class="play" type="button" data-lesson="qa" aria-pressed="false" aria-label="Play lesson 4"></button><span class="readout">each row is a phrase; the last note is ringed, and filled when it lands home</span></div>
       <div class="phrases" id="qa-list" aria-live="polite"></div>
     </div>
@@ -190,7 +130,7 @@ blockquote cite { display: block; color: var(--muted); font-size: 0.875rem; font
   <section class="lesson" id="keys" aria-labelledby="l5">
     <header><span class="label"><span>5</span> · changing key like a musician</span><h2 id="l5">One note at a time</h2></header>
     <p>A game moves from a harbour to the deep sea, and the music should follow without lurching. Hush finds the <strong>shortest route around the circle of fifths and along the ladder of modes</strong> in which every step changes just one note, then walks it, a step every few seconds. Pad notes that stop fitting fade out instead of clashing.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="keys" aria-pressed="false" aria-label="Play lesson 5"></button>
         <div class="chips" id="key-chips" role="group" aria-label="Go to"></div>
@@ -203,7 +143,7 @@ blockquote cite { display: block; color: var(--muted); font-size: 0.875rem; font
   <section class="lesson" id="game" aria-labelledby="l6">
     <header><span class="label"><span>6</span> · adaptive music</span><h2 id="l6">Music that follows the game</h2></header>
     <p>Generative music can listen. One control, <strong>intensity</strong>, makes the melody busier and higher, keeps chords away from home longer and opens the filters, without ever changing key. <strong>Cues</strong> are short phrases written as scale degrees, so they're in key wherever the music is; they're played over the chord sounding and wait for the next beat. And it can step back under dialogue.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="game" aria-pressed="false" aria-label="Play lesson 6"></button>
         <label class="slider"><span class="head"><span class="label">intensity</span><span class="val" id="int-val">0%</span></span><input type="range" id="int" min="0" max="100" value="0"></label>
@@ -220,7 +160,7 @@ hush.duckFrom(dialogueBus);             // dip under any speech</code></pre>
   <section class="lesson" id="space" aria-labelledby="l7">
     <header><span class="label"><span>7</span> · space, polymeter and tape echo</span><h2 id="l7">Silence and other clocks</h2></header>
     <p>Three more ways to keep music from settling into a pattern. <strong>Breath:</strong> now and then a whole section rests, the melody stops and the pads fall back, and the silence makes what comes next sound new. <strong>Polymeter:</strong> the melody's cell repeats every 5, 7 or 11 eighth notes against a 16-step phrase, so it lands somewhere different each time round, as in Steve Reich. <strong>Free echoes:</strong> long tape echoes, timed to nothing, as on Eno's <em>Discreet Music</em>.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="space" aria-pressed="false" aria-label="Play lesson 7"></button>
         <div class="chips" role="group" aria-label="Cycle"><span class="label" style="align-self:center">cycle</span>
@@ -245,7 +185,7 @@ hush.duckFrom(dialogueBus);             // dip under any speech</code></pre>
     <header><span class="label"><span>8</span> · the long run</span><h2 id="l8">Never wearing thin</h2></header>
     <p>Notes that never repeat exactly aren't enough. A listener recognises the <strong>shape</strong> of a phrase, its rises and falls, even moved up or down. If every A section restates the same motif, an hour in, the music has become a loop you can hum. That doesn't matter in a five-minute demo, but it does in a game played all evening.</p>
     <p>So Hush lets its motifs <strong>drift</strong>: after each full form (A A B A C A, five to fifteen minutes), a note steps up or down, a note moves to another beat, and now and then a motif is retired for a new one. Leitmotifs stay put. Below, the engine plays three hours silently in a few seconds and counts how many of the last hour's phrase shapes were already heard in the first half hour.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="chip" type="button" id="sim">listen to three hours, silently</button>
         <label class="slider"><span class="head"><span class="label">drift</span><span class="val" id="drift-val">30%</span></span><input type="range" id="drift-in" min="0" max="100" value="30"></label>
@@ -269,7 +209,7 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
     <header><span class="label"><span>9</span> · after GENDY3</span><h2 id="l9">Random, within walls</h2></header>
     <p>In <em>GENDY3</em> each new sound wave is the last one with every corner nudged by a random amount, so the sound wanders like a particle in water, a <strong>random walk</strong>. Two choices give it its character. The first is the <strong>shape of the chance</strong>: Xenakis could pick a uniform, normal, exponential or Cauchy distribution. They can have the same typical step and still sound nothing alike. A Cauchy walk mostly creeps, then every so often takes a huge jump.</p>
     <p>The second is the <strong>walls</strong>. A walk left alone eventually wanders off, out of hearing or out of range, so Xenakis put "elastic barriers" around it: a step that would cross one is reflected back, like a ball off a cushion. Here the walk moves through the notes of D Dorian, eight notes at a time, played by Hush as cues while its own melody stays out of the way.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="walls" aria-pressed="false" aria-label="Play lesson 9"></button>
         <div class="chips" id="dist-chips" role="group" aria-label="Shape of the chance"></div>
@@ -293,7 +233,7 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
     </table>
     <p>That table mostly flips between X and Y. Wherever it starts, after about eight steps it settles into spending half its time in each, its <strong>stationary state</strong>. Change the numbers and the balance moves: Xenakis's other table settled at 73% and 27%. He also measured each table's <strong>entropy</strong>, how unpredictable the next step is, from 0 for a machine to the most for a fair die. That gave him a single number for how orderly a passage would sound.</p>
     <p>Below, the table is for melody notes. Press play and Hush improvises in A Dorian while the page writes down which note follows which (the first twenty minutes are heard silently, in a blink, so the table starts full). Then switch to <strong>the table plays</strong>: Hush stops its melody, and the page improvises from what it learned.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="markov" aria-pressed="false" aria-label="Play lesson 10"></button>
         <div class="chips" role="group" aria-label="Who plays">
@@ -314,7 +254,7 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
     <header><span class="label"><span>11</span> · perturbation and equilibrium</span><h2 id="l11">Storm and calm</h2></header>
     <p>Chance on its own has no direction. Over a whole piece Xenakis steered it with what he called an <strong>exchange protocol</strong>: the eight sections of <em>Analogique B</em> alternate between <strong>perturbations</strong>, where the tables are set for rising entropy and the texture churns, and <strong>equilibrium</strong>, where they're set to settle. The small scale is random, and the large scale is planned.</p>
     <p>Hush 1.0 does the same with its <strong>form</strong>. Each seed has a favourite sequence of section roles, varied each time round. Calm roles (intro, statement, breakdown, coda) keep the tension low, so chords stay near home, the melody is sparse and the sound is darker and roomier. A contrast or a swell lets it climb, so the harmony wanders, the melody gets busier, and the sound gets brighter and drier. Every section ends on a planned cadence, so the music arrives instead of just stopping.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="storm" aria-pressed="false" aria-label="Play lesson 11"></button>
         <div class="chips"><button class="chip" type="button" id="storm-seed">another seed's form</button></div>
@@ -333,7 +273,7 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
     <blockquote>"Even though a statistic process may have a direction, it is always moving towards the mean, and this is exactly what evolution is not."<cite>Edgar Morin, quoted by Agostino Di Scipio</cite></blockquote>
     <p>That's why the pieces needed simple overall shapes, with the composer resetting the machine for each section. For music that lasts hours, it's the central problem: without memory, the second hour is statistically the same as the first.</p>
     <p>Hush 1.0's deep composer tries both halves. <strong>Where it starts</strong> is the seed, which sets a personality: how much it swings and bends time, how adventurous its harmony is, how often it answers itself, how much silence it likes, and the shape of its forms. <strong>Memory</strong>: it remembers the cells it has played and brings them back changed, moved up or down, slowed, cut to a fragment, played backwards or turned upside down. And it <strong>listens to itself</strong>: its Markov chain learns from what it plays, a crowded mix makes it play less, and a surprise spent now makes the next one wait.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="memory" aria-pressed="false" aria-label="Play lesson 12"></button>
         <div class="chips"><button class="chip" type="button" id="mem-seed">meet another composer</button></div>
@@ -343,7 +283,7 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
       <div class="phrases" id="mem-list" aria-live="polite"></div>
       <div class="readout" id="mem-read"></div>
     </div>
-    <p class="try"><strong>Try:</strong> watch for the green rows. Each one is a cell from earlier coming back changed, and its shape on the right shows how: a retrograde is the mirror of something you heard a minute ago. Then meet another composer and compare their traits.</p>
+    <p class="try"><strong>Try:</strong> watch for the yellow rows. Each one is a cell from earlier coming back changed, and its shape on the right shows how: a retrograde is the mirror of something you heard a minute ago. Then meet another composer and compare their traits.</p>
     <p>It's still not the self-organising system Di Scipio wanted. The rules don't rewrite themselves. Since 1.1 a moment can leave a trace, though: a big leap makes its motif more likely to return, and a form full of surprises tilts the next one toward storm. The music now has a past, and what it plays depends on it.</p>
     <pre><code>create({ seed: 8 });                 // one seed, one composer
 hush.state.persona;                  // { swing, rubato, adventure, answer, space, form }
@@ -362,7 +302,7 @@ create({ composer: 'classic' });     // the 0.9 composer, note for note</code></
     <header><span class="label"><span>13</span> · after Stockhausen and Eigenfeldt</span><h2 id="l13">Moments, not a story</h2></header>
     <p>Most music is a journey: it sets out, builds and comes home. Lesson 11 gave Hush that kind of form. Stockhausen proposed another, <strong>moment form</strong>, where each section is "something individual, independent and centred in itself". A moment doesn't develop or head anywhere. It holds one state, then the next moment is a different state. The piece seems to start in the middle of music already playing and to stop without a cadence, as if it carried on out of earshot.</p>
     <p>Arne Eigenfeldt's <em>Moments</em> generates pieces like this, and notes that ambient music is often one long moment. His system sets each moment's length in a <strong>3:2 or 2:3 proportion</strong> to the one before, since proportion is about the only thing holding a moment form together. For each setting it gives a <strong>tendency mask</strong>: a value and a range, either fixed or sliding slowly across the moment. Below, the page does the same over Hush. Each moment changes timbre, brightness, density and space, never the harmony.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="moments" aria-pressed="false" aria-label="Play lesson 13"></button>
         <div class="chips"><button class="chip" type="button" id="mom-new">plan another piece</button></div>
@@ -379,7 +319,7 @@ create({ composer: 'classic' });     // the 0.9 composer, note for note</code></
     <header><span class="label"><span>14</span> · after Deruty and Grachten</span><h2 id="l14">Two melodies in one note</h2></header>
     <p>A note on most instruments isn't one frequency. It's a <strong>fundamental</strong> plus harmonics at two, three, four and more times its frequency, and normally we hear them all as one pitch with a colour. Researchers at Sony CSL Paris gave music producers an AI that writes bass lines, built as a synthesiser that chooses how loud each harmonic is. The producers found that it was writing <strong>two or three melodies inside one note</strong>. When some upper harmonics are loud enough, especially with a weak fundamental and only odd harmonics, the ear hears them as separate pitches, and if the loud harmonic changes, a melody appears above the bass.</p>
     <p>Below is one low A, repeating, built from twelve harmonics (this lesson uses its own small synthesiser, not the engine). A <strong>spotlight</strong> walks between the upper harmonics, making one louder at a time.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="harmonics" aria-pressed="false" aria-label="Play lesson 14"></button>
         <div class="chips" role="group" aria-label="The tone">
@@ -400,7 +340,7 @@ create({ composer: 'classic' });     // the 0.9 composer, note for note</code></
     <header><span class="label"><span>15</span> · generative cinema</span><h2 id="l15">Generated or generative</h2></header>
     <p>An essay asking whether cinema could be generative starts from a philosopher's two kinds of time. A <strong>recording</strong> lives in fixed time, seen from outside: every event sits at its place, and replaying it gives the same thing. <strong>Live generative work</strong> lives in time as it's lived: events arrive from the future, happen once and pass. A piece made by a system and then recorded is <em>generated</em>. One that is still making itself as you watch is <em>generative</em>.</p>
     <p>The essay's simplest example of generative cinema is the old bouncing DVD logo screensaver: a few rules (speed, size, change colour on each bounce), different on every screen, and never finished. It adds that it would be complete cinema with a tone on every bounce. Here it is, with Hush playing the tones: where it hits a wall chooses the note, and a perfect corner gets a cue of its own.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="cinema" aria-pressed="false" aria-label="Play lesson 15"></button>
         <label class="slider"><span class="head"><span class="label">speed</span><span class="val" id="dvd-val">1×</span></span><input type="range" id="dvd-in" min="25" max="300" value="100"></label>
@@ -419,7 +359,7 @@ const wav = await H.renderWav({ seed: 4, seconds: 600 });  // generated: ten fix
     <header><span class="label"><span>16</span> · preference, control and the black box</span><h2 id="l16">Teach it your taste</h2></header>
     <p>Large AI music models learn from huge numbers of recordings, and three recent papers look at what that leaves out. Dorien Herremans and Abhinaba Roy point out that copying the statistics of the training music doesn't make music people like, and survey ways of teaching models from <strong>human preferences</strong>. MusicRL, for example, was tuned on about 300,000 cases of a listener choosing the better of two clips. A Barcelona team rates models for musicians by whether they can be <strong>adapted, used and controlled in musically meaningful ways</strong>, and finds that typing a prompt is a poor way to say anything about timing or structure. And a team in Amsterdam had to take MusicGen apart, layer by layer, just to find <strong>where</strong> it decides that a sound should be a guitar.</p>
     <p>Hush is the opposite kind of system: small rules you can read, controls named in musical terms, and every decision reported as an event. But the preference idea works on it in miniature. Every seed is a composer with five traits. Listen to two, pick the one you like better, and repeat. The page fits a tiny preference model to your choices and then searches a thousand seeds for the composer you'd pick.</p>
-    <div class="lab">
+    <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="taste" aria-pressed="false" aria-label="Play lesson 16"></button>
         <div class="chips" role="group" aria-label="Listen to">
@@ -437,12 +377,11 @@ const wav = await H.renderWav({ seed: 4, seconds: 600 });  // generated: ten fix
     <p class="try"><strong>Try:</strong> give each composer twenty seconds or so. After five or six choices, the bars show what you seem to like (to the right) and avoid (to the left), and <strong>find my composer</strong> plays the best match. Hush keeps nothing: the choices stay on this page.</p>
   </section>
 
-  <footer>
-    <span>The loops lesson follows Alex Bainter's <a href="https://medium.com/@alexbainter/introduction-to-generative-music-91e00e4dba11">Introduction to Generative Music</a>; for more, Tero Parviainen's <a href="https://teropa.info/loop/">How Generative Music Works</a>. Lessons 9 to 12 follow Agostino Di Scipio, "Compositional Models in Xenakis's Electroacoustic Music", <em>Perspectives of New Music</em> 36(2), 1998. Lessons 13 to 16 follow Arne Eigenfeldt, "Exploring Moment-form in Generative Music" (2016); Emmanuel Deruty and Maarten Grachten, "Insights on Harmonic Tones from a Generative Music Experiment" (2024); "Generative Music as a Framework for Cinema"; Dorien Herremans and Abhinaba Roy, "Aligning Generative Music AI with Human Preferences" (2025); Ibáñez-Martínez, Batlle-Roca, Serra and Rocamora, "MusGU+" (AIMC 2026); and Vélez Vásquez, Pouw, Burgoyne and Zuidema, "Exploring the Inner Mechanisms of Large Generative Music Models" (ISMIR 2024).</span>
-    <a href="./">Playground</a>
-    <a href="https://github.com/charlfourie/hush-engine">Source on GitHub</a>
-  </footer>
+  
+  <p class="sources">The loops lesson follows Alex Bainter's <a href="https://medium.com/@alexbainter/introduction-to-generative-music-91e00e4dba11">Introduction to Generative Music</a>; for more, Tero Parviainen's <a href="https://teropa.info/loop/">How Generative Music Works</a>. Lessons 9 to 12 follow Agostino Di Scipio, "Compositional Models in Xenakis's Electroacoustic Music", <em>Perspectives of New Music</em> 36(2), 1998. Lessons 13 to 16 follow Arne Eigenfeldt, "Exploring Moment-form in Generative Music" (2016); Emmanuel Deruty and Maarten Grachten, "Insights on Harmonic Tones from a Generative Music Experiment" (2024); "Generative Music as a Framework for Cinema"; Dorien Herremans and Abhinaba Roy, "Aligning Generative Music AI with Human Preferences" (2025); Ibáñez-Martínez, Batlle-Roca, Serra and Rocamora, "MusGU+" (AIMC 2026); and Vélez Vásquez, Pouw, Burgoyne and Zuidema, "Exploring the Inner Mechanisms of Large Generative Music Models" (ISMIR 2024).</p>
 </main>
+<footer class="kin"><span>Made by <a href="https://charl.space">Charl Fourie</a>. MIT, free forever.</span><a href="./"><svg class="mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="5" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="25" cy="5" r="1.5"/><circle cx="35" cy="5" r="1.5"/><circle cx="45" cy="5" r="1.5"/><circle cx="5" cy="15" r="1.5"/><circle cx="15" cy="15" r="1.5"/><circle cx="25" cy="15" r="1.5"/><circle cx="35" cy="15" r="1.5"/><circle cx="45" cy="15" r="1.5"/><circle cx="5" cy="25" r="2.6"/><circle cx="15" cy="25" r="2.6"/><circle cx="25" cy="25" r="2.6"/><circle cx="35" cy="25" r="2.6"/><circle cx="45" cy="25" r="2.6"/><circle cx="5" cy="35" r="3.7"/><circle cx="15" cy="35" r="3.7"/><circle cx="25" cy="35" r="3.7"/><circle cx="35" cy="35" r="3.7"/><circle cx="45" cy="35" r="3.7"/><circle cx="5" cy="45" r="4.8"/><circle cx="15" cy="45" r="4.8"/><circle cx="25" cy="45" r="4.8"/><circle cx="35" cy="45" r="4.8"/><circle cx="45" cy="45" r="4.8"/></svg>Hush Engine</a><a href="https://ongoing.charl.space"><svg class="mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="15" cy="15" r="1.5"/><circle cx="25" cy="15" r="2.6"/><circle cx="35" cy="15" r="1.5"/><circle cx="5" cy="25" r="2.6"/><circle cx="15" cy="25" r="3.7"/><circle cx="25" cy="25" r="4.8"/><circle cx="35" cy="25" r="3.7"/><circle cx="45" cy="25" r="2.6"/><circle cx="15" cy="35" r="1.5"/><circle cx="25" cy="35" r="2.6"/><circle cx="35" cy="35" r="1.5"/></svg>Ongoing</a><a href="https://github.com/charlfourie/hush-drone"><svg class="mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="5" cy="5" r="4.8"/><circle cx="25" cy="5" r="4.8"/><circle cx="45" cy="5" r="4.8"/><circle cx="5" cy="25" r="4.8"/><circle cx="25" cy="25" r="4.8"/><circle cx="45" cy="25" r="4.8"/><circle cx="5" cy="45" r="4.8"/><circle cx="25" cy="45" r="4.8"/><circle cx="45" cy="45" r="4.8"/></svg>Hush Drone</a></footer>
+<script src="site/dials.js"></script>
 
 <script type="module">
 import H from './dist/hush.mjs';
@@ -534,16 +473,16 @@ readLoops(null);
   const L = e ? e.loops : loopChoice === 'seed' ? [] : loopChoice.split(',').map((p) => ({ period: +p, next: 0 }));
   const now = ctx ? ctx.currentTime : 0, maxR = Math.min(W, Hh) / 2 - 14 * d;
   // a mark at the top: where every loop starts
-  g.strokeStyle = '#262c35'; g.lineWidth = 1 * d; g.beginPath(); g.moveTo(cx, cy - maxR - 8 * d); g.lineTo(cx, cy); g.stroke();
+  g.strokeStyle = '#56635a'; g.lineWidth = 1 * d; g.beginPath(); g.moveTo(cx, cy - maxR - 8 * d); g.lineTo(cx, cy); g.stroke();
   L.forEach((l, i) => {
     const r = maxR * (0.4 + 0.6 * (i + 1) / L.length);
     const phase = e && e.playing ? (((now - l.next) / l.period) % 1 + 1) % 1 : 0;
     const lit = e && e.playing && flashes[i] != null ? Math.max(0, 1 - (now - flashes[i]) / 1.2) : 0;
-    g.strokeStyle = lit ? `rgba(143,211,199,${0.3 + 0.7 * lit})` : '#262c35'; g.lineWidth = (1.5 + 2 * lit) * d;
+    g.strokeStyle = lit ? `rgba(238,240,90,${0.3 + 0.7 * lit})` : '#56635a'; g.lineWidth = (1.5 + 2 * lit) * d;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
     const a = phase * Math.PI * 2 - Math.PI / 2;
-    g.fillStyle = '#c9b8ff'; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5 * d, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#8d95a3'; g.font = `${11 * d}px ui-monospace, monospace`; g.textAlign = 'left';
+    g.fillStyle = '#cdd3c6'; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5 * d, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#b3bdae'; g.font = `${14 * d}px Jost, sans-serif`; g.textAlign = 'left';
     // each length sits beside its own ring, at a slant, so the labels never overlap
     g.fillText(`${+l.period.toFixed(2)} s`, cx + Math.cos(Math.PI / 5) * r + 8 * d, cy + Math.sin(Math.PI / 5) * r + 4 * d);
   });
@@ -568,7 +507,7 @@ $('seed-same').addEventListener('click', () => { roll = []; remake('rules'); if 
   for (const b of roll) {
     if (b.time > now) continue;
     const x = W - ((now - b.time) / span) * W, y = Hh - ((b.note - lo) / (hi - lo)) * Hh;
-    g.fillStyle = `rgba(201,184,255,${0.35 + 0.65 * Math.max(0, 1 - (now - b.time) / span)})`;
+    g.fillStyle = now - b.time < 2 ? '#eef05a' : `rgba(205,211,198,${0.35 + 0.65 * Math.max(0, 1 - (now - b.time) / span)})`;
     g.beginPath(); g.arc(x, y, (2 + 30 * b.level) * d, 0, Math.PI * 2); g.fill();
   }
   requestAnimationFrame(drawRoll);
@@ -595,7 +534,7 @@ function paintModes() {
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2 - Math.PI / 2, x = 160 + Math.cos(a) * 78, y = 100 + Math.sin(a) * 78;
     const on = sc.includes(i), gone = !on && was.includes(i), fresh = on && !was.includes(i);
-    const fill = i === 0 ? 'var(--accent)' : on ? (fresh ? 'var(--accent-2)' : '#2c2742') : 'var(--bg)';
+    const fill = i === 0 ? 'var(--accent)' : on ? (fresh ? 'var(--accent-2)' : '#465248') : 'var(--bg)';
     const stroke = gone ? 'var(--warm)' : on ? 'var(--accent)' : 'var(--line)';
     s += `<circle cx="${x}" cy="${y}" r="15" fill="${fill}" stroke="${stroke}" stroke-width="1.5" ${gone ? 'stroke-dasharray="3 3"' : ''}/>`;
     s += `<text x="${x}" y="${y}" fill="${i === 0 || fresh ? 'var(--bg)' : on ? 'var(--fg)' : 'var(--muted)'}" font-family="var(--mono)" font-size="11" text-anchor="middle" dominant-baseline="central">${NAMES[(root + i) % 12]}</text>`;
@@ -711,7 +650,7 @@ function paintCycle() {
   let s = '';
   for (let ph = 0; ph < 3; ph++) for (let k = 0; k < 16; k++) {
     const abs = ph * 16 + k, x = 10 + abs * 6.25, on = cycle ? abs % cycle === 0 : k === 0;
-    s += `<rect x="${x}" y="${on ? 22 : 30}" width="4.5" height="${on ? 36 : 20}" rx="1.5" fill="${on ? 'var(--accent)' : k === 0 ? '#3a4250' : 'var(--line)'}"/>`;
+    s += `<rect x="${x}" y="${on ? 22 : 30}" width="4.5" height="${on ? 36 : 20}" rx="1.5" fill="${on ? 'var(--accent)' : k === 0 ? '#7b8a7a' : 'var(--line)'}"/>`;
   }
   for (let ph = 0; ph < 3; ph++) s += `<text x="${10 + ph * 100}" y="76" fill="var(--muted)" font-family="var(--mono)" font-size="6">phrase ${ph + 1}</text>`;
   $('cycle-viz').innerHTML = s + `<text x="10" y="13" fill="var(--muted)" font-family="var(--mono)" font-size="6.5">${cycle ? `a ${cycle}-step cell lands on a different step of each phrase` : 'cycle off: the melody restarts with each phrase'}</text>`;
@@ -822,7 +761,7 @@ readWalls();
   g.clearRect(0, 0, W, Hh);
   const lo = -5, hi = 11, y = (v) => Hh - 10 * d - ((v - lo) / (hi - lo)) * (Hh - 20 * d), now = ctx ? ctx.currentTime : 0, span = 40;
   const [a, b] = wallsOf();
-  g.setLineDash([5 * d, 5 * d]); g.strokeStyle = '#f2c48d'; g.lineWidth = 1 * d;
+  g.setLineDash([5 * d, 5 * d]); g.strokeStyle = '#93a58f'; g.lineWidth = 1 * d;
   for (const v of [a, b]) { g.beginPath(); g.moveTo(0, y(v)); g.lineTo(W, y(v)); g.stroke(); }
   g.setLineDash([]);
   walk = walk.filter((p) => p.t == null || p.t > now - span - 2);
@@ -830,9 +769,9 @@ readWalls();
   for (const p of walk) {
     if (p.t == null || p.t > now) break;
     const x = W - ((now - p.t) / span) * W, yy = y(p.d);
-    if (prev) { g.strokeStyle = 'rgba(201,184,255,0.35)'; g.lineWidth = 1.5 * d; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, yy); g.stroke(); }
-    g.fillStyle = '#c9b8ff'; g.beginPath(); g.arc(x, yy, 3.5 * d, 0, Math.PI * 2); g.fill();
-    if (p.hit) { g.strokeStyle = '#f2c48d'; g.lineWidth = 1.5 * d; g.beginPath(); g.arc(x, yy, 8 * d, 0, Math.PI * 2); g.stroke(); }
+    if (prev) { g.strokeStyle = 'rgba(205,211,198,0.35)'; g.lineWidth = 1.5 * d; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, yy); g.stroke(); }
+    g.fillStyle = '#cdd3c6'; g.beginPath(); g.arc(x, yy, 3.5 * d, 0, Math.PI * 2); g.fill();
+    if (p.hit) { g.strokeStyle = '#eef05a'; g.lineWidth = 1.5 * d; g.beginPath(); g.arc(x, yy, 8 * d, 0, Math.PI * 2); g.stroke(); }
     prev = [x, yy];
   }
   requestAnimationFrame(drawWalls);
@@ -912,7 +851,7 @@ function paintMarkov() {
     const p = rowP(i);
     p.forEach((v, j) => {
       const on = mkLast && mkLast[0] === i && mkLast[1] === j;
-      s += `<rect x="${c0 + j * sz + 1}" y="${r0 + i * sz + 1}" width="${sz - 2}" height="${sz - 2}" rx="3" fill="rgba(201,184,255,${(0.06 + 0.94 * Math.sqrt(v)).toFixed(3)})" stroke="${on ? 'var(--accent-2)' : 'none'}" stroke-width="2.5"/>`;
+      s += `<rect x="${c0 + j * sz + 1}" y="${r0 + i * sz + 1}" width="${sz - 2}" height="${sz - 2}" rx="3" fill="rgba(205,211,198,${(0.06 + 0.94 * Math.sqrt(v)).toFixed(3)})" stroke="${on ? 'var(--accent-2)' : 'none'}" stroke-width="2.5"/>`;
       if (v >= 0.15) s += `<text x="${c0 + j * sz + sz / 2}" y="${r0 + i * sz + sz / 2 + 3}" fill="var(--bg)" font-family="var(--mono)" font-size="9" text-anchor="middle">${Math.round(v * 100)}</text>`;
     });
   });
@@ -954,28 +893,28 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
   const now = playing ? ctx.currentTime - stormOffset : null;
   const f = stormForms.find((x) => now != null && now >= x.start && now < x.end) || stormForms[0];
   const x = (t) => 8 * d + ((t - f.start) / (f.end - f.start)) * (W - 16 * d), top = 8 * d, bandH = 30 * d, y0 = top + bandH + 16 * d, y1 = Hh - 18 * d;
-  // the sections, calm in teal, stormy in amber
+  // the sections, calm darkest, stormy lightest
   let t = f.start; const perPh = (f.end - f.start) / f.sections.reduce((a, s) => a + s.phrases, 0);
-  g.font = `${10 * d}px ui-monospace, monospace`; g.textBaseline = 'middle';
+  g.font = `${13 * d}px Jost, sans-serif`; g.textBaseline = 'middle';
   for (const s of f.sections) {
     const a = x(t), b = x(t + s.phrases * perPh);
-    g.fillStyle = CALM[s.role] ? 'rgba(143,211,199,0.22)' : s.role === 'return' ? 'rgba(201,184,255,0.25)' : 'rgba(242,196,141,0.32)';
+    g.fillStyle = CALM[s.role] ? '#3a453b' : s.role === 'return' ? '#56635a' : '#71826f';
     g.fillRect(a + 1 * d, top, b - a - 2 * d, bandH);
-    g.fillStyle = '#e6e8ec'; g.textAlign = 'center';
+    g.fillStyle = '#e4e9de'; g.textAlign = 'center';
     const label = b - a > 64 * d ? s.role : b - a > 26 * d ? s.role.slice(0, 3) : '';
     g.fillText(label, (a + b) / 2, top + bandH / 2);
     t += s.phrases * perPh;
   }
   // tension, 0 to 1
-  g.strokeStyle = '#262c35'; g.lineWidth = 1 * d;
+  g.strokeStyle = '#56635a'; g.lineWidth = 1 * d;
   for (const v of [0, 0.5, 1]) { const yy = y1 - v * (y1 - y0); g.beginPath(); g.moveTo(8 * d, yy); g.lineTo(W - 8 * d, yy); g.stroke(); }
-  g.fillStyle = '#8d95a3'; g.textAlign = 'right'; g.fillText('tension ↑', W - 8 * d, y0 - 8 * d);
-  g.strokeStyle = '#c9b8ff'; g.lineWidth = 2 * d; g.beginPath();
+  g.fillStyle = '#b3bdae'; g.textAlign = 'right'; g.fillText('tension ↑', W - 8 * d, y0 - 8 * d);
+  g.strokeStyle = '#cdd3c6'; g.lineWidth = 2 * d; g.beginPath();
   f.ph.forEach((p, i) => { const xx = x(p.t), yy = y1 - p.v * (y1 - y0); i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); });
   g.stroke();
-  g.fillStyle = '#8d95a3'; g.textAlign = 'right'; g.fillText(mmss(f.end - f.start), W - 8 * d, Hh - 7 * d); g.textAlign = 'left'; g.fillText(`form ${stormForms.indexOf(f) + 1}`, 8 * d, Hh - 7 * d);
+  g.fillStyle = '#b3bdae'; g.textAlign = 'right'; g.fillText(mmss(f.end - f.start), W - 8 * d, Hh - 7 * d); g.textAlign = 'left'; g.fillText(`form ${stormForms.indexOf(f) + 1}`, 8 * d, Hh - 7 * d);
   if (playing) {
-    const xx = x(now); g.strokeStyle = '#8fd3c7'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(xx, top); g.lineTo(xx, y1); g.stroke();
+    const xx = x(now); g.strokeStyle = '#eef05a'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(xx, top); g.lineTo(xx, y1); g.stroke();
     if (performance.now() - stormRead > 500) {
       stormRead = performance.now();
       const s = e.state, fm = s.form;
@@ -1021,7 +960,7 @@ const HOW = { transposed: 'moved up or down', augmented: 'slowed down', fragment
 function paintMem() {
   $('mem-list').innerHTML = mem.map((p) => {
     const n = p.degrees.length, lo = Math.min(...p.degrees), hi = Math.max(...p.degrees, lo + 4);
-    const col = p.recall ? 'var(--accent-2)' : p.theme ? 'var(--accent)' : '#5b6372';
+    const col = p.recall ? 'var(--accent-2)' : p.theme ? 'var(--accent)' : '#93a58f';
     const dots = p.degrees.map((dg, k) => `<circle cx="${12 + (k / Math.max(1, n - 1)) * 270}" cy="${28 - ((dg - lo) / (hi - lo)) * 22}" r="3.5" fill="${col}"/>`).join('');
     const tag = p.recall ? `<span class="tag recall">back, ${HOW[p.recall]}</span>` : p.theme ? `<span class="tag theme">theme, ${p.theme}</span>` : `<span class="tag new">${p.role || 'new'}</span>`;
     return `<div class="phrase">${tag}<svg viewBox="0 0 300 34" preserveAspectRatio="xMinYMid meet">${dots}</svg></div>`;
@@ -1071,24 +1010,24 @@ $('mom-new').addEventListener('click', () => { momPlan = planMoments(); if (curr
   g.clearRect(0, 0, W, Hh);
   const total = momPlan.at(-1).t + momPlan.at(-1).len, x = (t) => 6 * d + (t / total) * (W - 12 * d);
   const top = 24 * d, bot = Hh - 22 * d, y = (v) => bot - v * (bot - top);
-  g.font = `${10 * d}px ui-monospace, monospace`; g.textBaseline = 'middle';
+  g.font = `${13 * d}px Jost, sans-serif`; g.textBaseline = 'middle';
   const playing = current === 'moments' && momT0 != null, now = playing ? ctx.currentTime - momT0 : null;
   momPlan.forEach((m, i) => {
     const a = x(m.t), b = x(m.t + m.len);
-    g.fillStyle = i === momAt && playing ? '#1d222a' : '#12161b'; g.fillRect(a + 1 * d, top, b - a - 2 * d, bot - top);
-    for (const [k, col] of [['bright', '201,184,255'], ['density', '143,211,199']]) {
+    g.fillStyle = i === momAt && playing ? '#465248' : '#364037'; g.fillRect(a + 1 * d, top, b - a - 2 * d, bot - top);
+    for (const [k, col] of [['bright', '205,211,198'], ['density', '147,165,143']]) {
       const M = m[k];
       g.fillStyle = `rgba(${col},0.16)`; g.beginPath();
       g.moveTo(a + 1 * d, y(clamp01(M.a + M.r))); g.lineTo(b - 1 * d, y(clamp01(M.b + M.r))); g.lineTo(b - 1 * d, y(clamp01(M.b - M.r))); g.lineTo(a + 1 * d, y(clamp01(M.a - M.r))); g.fill();
       g.strokeStyle = `rgb(${col})`; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(a + 1 * d, y(M.va)); g.lineTo(b - 1 * d, y(M.vb)); g.stroke();
     }
-    g.fillStyle = '#e6e8ec'; g.textAlign = 'center';
+    g.fillStyle = '#e4e9de'; g.textAlign = 'center';
     if (b - a > 44 * d) g.fillText(m.style, (a + b) / 2, top - 11 * d);
-    g.fillStyle = '#8d95a3'; if (m.ratio && b - a > 26 * d) g.fillText(m.ratio, (a + b) / 2, bot - 9 * d);
+    g.fillStyle = '#b3bdae'; if (m.ratio && b - a > 26 * d) g.fillText(m.ratio, (a + b) / 2, bot - 9 * d);
   });
-  g.textAlign = 'left'; g.fillStyle = '#c9b8ff'; g.fillText('bright', 8 * d, Hh - 6 * d); g.fillStyle = '#8fd3c7'; g.fillText('density', 60 * d, Hh - 6 * d);
-  g.fillStyle = '#8d95a3'; g.textAlign = 'right'; g.fillText(mmss(total), W - 8 * d, Hh - 6 * d);
-  if (playing && now <= total) { const xx = x(now); g.strokeStyle = '#f2c48d'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(xx, top); g.lineTo(xx, bot); g.stroke(); }
+  g.textAlign = 'left'; g.fillStyle = '#cdd3c6'; g.fillText('bright', 8 * d, Hh - 6 * d); g.fillStyle = '#93a58f'; g.fillText('density', 60 * d, Hh - 6 * d);
+  g.fillStyle = '#b3bdae'; g.textAlign = 'right'; g.fillText(mmss(total), W - 8 * d, Hh - 6 * d);
+  if (playing && now <= total) { const xx = x(now); g.strokeStyle = '#eef05a'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(xx, top); g.lineTo(xx, bot); g.stroke(); }
   const m = momPlan[momAt];
   $('mom-read').innerHTML = playing && m ? `moment <strong>${momAt + 1}</strong> of ${momPlan.length} · <strong>${m.style}</strong> · ${Math.round(m.len)} s${m.ratio ? ` · ${m.ratio} to the moment before` : ''} · next change in ${Math.max(0, Math.round(m.t + m.len - now))} s`
     : `${momPlan.length} moments in ${mmss(total)}, each ${momPlan.slice(1).map((p) => p.ratio).join(', ')} to the one before`;
@@ -1163,7 +1102,7 @@ function paintHm() {
 paintHm();
 
 // ---------- 15. the bouncing screensaver, scored by Hush ----------
-const DVD_COLS = ['#c9b8ff', '#8fd3c7', '#f2c48d', '#f29db0', '#9fc6ff', '#e6e8ec'];
+const DVD_COLS = ['#cdd3c6', '#eef05a', '#93a58f', '#e4e9de', '#b3bdae', '#c9cf6a'];
 let dvd = { x: 30, y: 30, vx: 1, vy: 0.72, col: 0, bounces: 0, corners: 0, last: '' }, dvdSpeed = 1, dvdT = null;
 lesson('cinema', () => make({ seed: 15, ...quiet('G', 'lydian', 'chime') }));
 $('dvd-in').addEventListener('input', (ev) => { dvdSpeed = ev.target.value / 100; $('dvd-val').textContent = +dvdSpeed.toFixed(2) + '×'; });
@@ -1193,7 +1132,7 @@ function dvdHit(wall, frac, corner) {
   g.clearRect(0, 0, W, Hh);
   const c = DVD_COLS[dvd.col];
   g.strokeStyle = c; g.lineWidth = 2 * d; g.beginPath(); g.roundRect ? g.roundRect(dvd.x + d, dvd.y + d, bw - 2 * d, bh - 2 * d, 10 * d) : g.rect(dvd.x + d, dvd.y + d, bw - 2 * d, bh - 2 * d); g.stroke();
-  g.fillStyle = c; g.font = `600 ${20 * d}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('hush', dvd.x + bw / 2, dvd.y + bh / 2 + 1 * d);
+  g.fillStyle = c; g.font = `600 ${20 * d}px Jost, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('hush', dvd.x + bw / 2, dvd.y + bh / 2 + 1 * d);
   $('dvd-read').innerHTML = current === 'cinema' ? `<strong>${dvd.bounces}</strong> bounce${dvd.bounces === 1 ? '' : 's'} · <strong>${dvd.corners}</strong> corner${dvd.corners === 1 ? '' : 's'}${dvd.last ? ' · last: ' + dvd.last : ''}` : 'press play to set it moving';
   requestAnimationFrame(drawDvd);
 })(performance.now());
