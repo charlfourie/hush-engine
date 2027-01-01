@@ -1,7 +1,7 @@
 /* The look shared by the home page and the lessons: lichen greens, Jost, and yellow only for what's sounding or yours to choose. */
 @font-face { font-family: Jost; font-weight: 300 600; font-display: swap; src: url(fonts/jost.woff2) format("woff2"); }
 :root {
-  --bg: #e4e9de; --panel: #d8dfd1; --line: #b9c3b2; --fg: #2c352d; --muted: #4b564c; --accent: #2c352d; --dot: #2c352d; --lit: #eef05a; --page: 1160px; --side: max(40px, calc((100vw - var(--page)) / 2));
+  --bg: #e4e9de; --panel: #d8dfd1; --line: #b9c3b2; --fg: #2c352d; --muted: #4b564c; --accent: #2c352d; --dot: #2c352d; --lit: #eef05a; --page: clamp(1160px, 58vw, 1360px); --side: max(40px, calc((100vw - var(--page)) / 2));
   --sans: Jost, Futura, "Century Gothic", sans-serif; --mono: var(--sans); --code: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   color-scheme: light;
 }
@@ -29,6 +29,8 @@ code, pre { font-family: var(--code); font-size: 15px; } p code, dd code { overf
 input[type=range] { appearance: none; width: 100%; height: 40px; margin: 0; background: none; cursor: pointer; --dots: radial-gradient(circle, transparent 3px, var(--bg) 3.7px) 0 50% / 11px 11px repeat-x, linear-gradient(90deg, var(--fg) var(--v, 0%), var(--line) var(--v, 0%)); }
 input[type=range]::-webkit-slider-runnable-track { height: 11px; background: var(--dots); } input[type=range]::-moz-range-track { height: 11px; background: var(--dots); }
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -5.5px; border-radius: 50%; background: var(--fg); border: 0; } input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--fg); border: 0; }
-.kin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 34px; padding: 24px var(--side); background: #cdd3c6; } .kin span { margin-right: auto; } .kin a { display: flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; } .kin a:hover { text-decoration: underline; } .kin span a { display: inline; text-decoration: underline; text-decoration-thickness: 1px; } .kin .mark { width: 17px; height: 17px; }
-@media (max-width: 640px) { :root { --side: 18px; } .bar { min-height: 68px; gap: 0 18px; } .bar .wide { display: none; } .lead { font-size: 19px; margin-top: 18px; } h2 { font-size: 30px; } .kin span { width: 100%; } }
+.kin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 34px; margin: 0 var(--side); padding: 24px 0 34px; border-top: 1px solid var(--line); } .kin span { margin-right: auto; } .kin a { display: flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; } .kin a:hover { text-decoration: underline; } .kin span a { display: inline; text-decoration: underline; text-decoration-thickness: 1px; } .kin .mark { width: 17px; height: 17px; }
+/* coloured panels stop at the column; on a phone they run edge to edge */
+.panel { --in: 32px; margin-inline: var(--side); padding-inline: var(--in); }
+@media (max-width: 640px) { .panel { --in: var(--side); margin-inline: 0; } :root { --side: 18px; } .bar { min-height: 68px; gap: 0 18px; } .bar .wide { display: none; } .lead { font-size: 19px; margin-top: 18px; } h2 { font-size: 30px; } .kin span { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

@@ -13,9 +13,9 @@
 <link rel="stylesheet" href="site/site.css">
 <style>
 .hero { padding: clamp(30px, 6vh, 72px) var(--side) clamp(40px, 7vh, 76px); }
-.player { --gap: 40px; } .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; min-height: 76px; padding: 12px var(--side) 6px; background: var(--bg); transition: background .3s; }
+.player { --gap: 40px; } .stagebox { margin: 0 var(--side); } .stagebox .ink, .stagebox #strip.ink { background: var(--bg); } .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; min-height: 84px; padding: 14px 32px 8px; background: var(--panel); transition: background .3s; }
 .play { display: flex; align-items: center; gap: 13px; min-height: 48px; font-size: 26px; letter-spacing: -0.015em; } .play svg { width: 20px; height: 20px; flex: none; } .play:disabled { opacity: 0.5; }
-#status { margin-left: auto; } #strip { height: 300px; background: var(--bg); cursor: pointer; transition: background .3s; }
+#status { margin-left: auto; } #strip { height: 300px; background: var(--panel); cursor: pointer; transition: background .3s; }
 .say { padding: 56px var(--side) 30px; font-size: clamp(30px, 4.6vw, 62px); line-height: 1.42; letter-spacing: -0.03em; margin: 0; }
 .say select { appearance: none; field-sizing: content; max-width: 100%; border: 0; border-radius: 0; background: var(--lit); color: #2c352d; padding: 0 0.16em; line-height: 1.2; letter-spacing: inherit; cursor: pointer; text-overflow: ellipsis; } .say select:hover { background: #f8fa8b; } .say option { font-size: 17px; letter-spacing: 0; background: #fff; }
 .under { display: flex; flex-wrap: wrap; align-items: end; gap: 20px 50px; padding: 0 var(--side) 30px; } .under .slider { width: min(100%, 340px); } .view { margin-left: auto; min-height: 44px; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; } .view:hover { text-decoration-thickness: 2px; }
@@ -30,11 +30,11 @@
 .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 22px 50px; }
 details { border-top: 1px solid var(--line); } details:last-of-type { border-bottom: 1px solid var(--line); } summary { cursor: pointer; font-size: 24px; letter-spacing: -0.015em; padding: 16px 0; list-style: none; display: flex; justify-content: space-between; gap: 20px; } summary::-webkit-details-marker { display: none; } summary::after { content: "+"; font-size: 28px; line-height: 1.2; } [open] > summary::after { content: "\2212"; } summary small { font-size: 18px; letter-spacing: 0; color: var(--muted); margin-left: auto; align-self: center; } details[open] { padding-bottom: 30px; } .deep summary { font-size: 18px; letter-spacing: 0; } .deep .controls { padding-top: 6px; }
 .note { font-size: 17px; color: var(--muted); margin-top: 14px; } .export { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 0 var(--side) 64px; }
-.rooms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; padding: 56px var(--side) 60px; background: var(--panel); } .rooms h3 { margin-bottom: 6px; } .rooms p { color: var(--muted); margin: 0; }
+.rooms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; padding-block: 40px 44px; background: var(--panel); } .rooms h3 { margin-bottom: 6px; } .rooms p { color: var(--muted); margin: 0; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 20px 40px; padding: 84px var(--side) 0; } .split:last-of-type { padding-bottom: 100px; }
 .theory { margin: 0; } .theory div { display: grid; grid-template-columns: 10.5em minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; } .theory dt { font-weight: 500; } .theory dd { margin: 0; color: var(--muted); max-width: 40em; } .theory dd strong { color: var(--fg); }
 @media (max-width: 900px) { .rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } .split { grid-template-columns: minmax(0, 1fr); } .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .top { position: sticky; top: 0; z-index: 2; min-height: 64px; } #status { width: 100%; margin: 0; } .play { font-size: 24px; } #strip { height: 210px; } .say { padding-top: 38px; } .view { margin-left: 0; } .deep { padding-top: 16px; } .tabs { gap: 0; justify-content: space-between; margin-bottom: 28px; } .tabs button { font-size: 18px; line-height: 46px; } .line { grid-template-columns: minmax(0, 1fr); gap: 2px; } .line > .label { line-height: 34px; } .stage { grid-template-columns: minmax(0, 1fr); gap: 30px; } .wheel { max-width: 290px; margin: 0 auto; } .split { padding-top: 64px; } .theory div { grid-template-columns: minmax(0, 1fr); } summary { flex-wrap: wrap; } summary small { order: 3; width: 100%; margin: 0; } pre { margin-inline: calc(var(--side) * -1); padding-inline: var(--side); } }
+@media (max-width: 640px) { .stagebox { display: contents; } .top { padding-inline: var(--side); position: sticky; top: 0; z-index: 2; min-height: 64px; } #status { width: 100%; margin: 0; } .play { font-size: 24px; } #strip { height: 210px; } .say { padding-top: 38px; } .view { margin-left: 0; } .deep { padding-top: 16px; } .tabs { gap: 0; justify-content: space-between; margin-bottom: 28px; } .tabs button { font-size: 18px; line-height: 46px; } .line { grid-template-columns: minmax(0, 1fr); gap: 2px; } .line > .label { line-height: 34px; } .stage { grid-template-columns: minmax(0, 1fr); gap: 30px; } .wheel { max-width: 290px; margin: 0 auto; } .split { padding-top: 64px; } .theory div { grid-template-columns: minmax(0, 1fr); } summary { flex-wrap: wrap; } summary small { order: 3; width: 100%; margin: 0; } pre { margin-inline: calc(var(--side) * -1); padding-inline: var(--side); } }
 @media (max-width: 480px) { .rooms { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 </style>
 </head>
@@ -44,11 +44,11 @@ details { border-top: 1px solid var(--line); } details:last-of-type { border-bot
   <div class="hero"><h1>Ambient music that writes itself as you listen</h1><p class="lead">Hush Engine is free and open source. Put it in a game, an app or a web page and it plays for as long as you let it, and never loops.</p></div>
 
   <section class="player is-simple" id="player" aria-label="Playground">
-    <div class="top">
+    <div class="stagebox"><div class="top">
       <button class="play" id="play" type="button" aria-pressed="false" aria-label="Play"><svg id="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg><span id="desc">D Dorian</span></button>
       <span class="label" id="status" aria-live="polite">press play, headphones help</span>
     </div>
-    <canvas id="strip" aria-hidden="true"></canvas>
+    <canvas id="strip" aria-hidden="true"></canvas></div>
 
     <div class="simple" id="simple">
       <p class="say">Play <select id="sounds" aria-label="Sound"></select> and keep it <select id="s-mood" aria-label="Mood"><option value="0">calm</option><option value="28">gentle</option><option value="55">stirring</option><option value="85">lively</option></select></p>
@@ -159,7 +159,7 @@ details { border-top: 1px solid var(--line); } details:last-of-type { border-bot
     </div>
   </section>
 
-  <nav class="rooms" aria-label="More of Hush">
+  <nav class="rooms panel" aria-label="More of Hush">
     <div><h3><a href="live.html">Hush Live</a></h3><p>One endless piece, on air all day, the same for everyone.</p></div>
     <div><h3><a href="learn.html">Lessons</a></h3><p>How it works, in sixteen short lessons you can play.</p></div>
     <div><h3><a href="posters.html">Seed posters</a></h3><p>Every piece of music draws its own.</p></div>
