@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 const server = createServer(async (req, res) => {
   const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
   if (!path.startsWith(root)) { res.writeHead(403).end(); return; }
@@ -51,6 +51,13 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webk
   await page.waitForFunction(() => document.getElementById('form').children.length > 0);
   const sheet = await page.evaluate(() => { const c = document.querySelector('.sheet.up'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); for (let i = 0; i < d.length; i += 404) seen.add((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4); return seen.size; });
   if (sheet < 4) problems.push(`live: only ${sheet} colours drawn`);
+  // the home page: the strip is drawn, pressing play turns it dark, and the lessons load
+  await page.goto(new URL('/index.html', url).href);
+  const inked = () => page.evaluate(() => { const c = document.getElementById('strip'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  if (!(await inked())) problems.push('home: the strip is empty');
+  await page.click('#play');
+  if (!(await page.evaluate(() => document.getElementById('strip').classList.contains('ink')))) problems.push('home: play did not start');
+  await page.goto(new URL('/learn.html', url).href);
   problems.push(...errors);
   console.log(`${name.padEnd(8)} ${problems.length ? 'FAIL' : 'ok'}  RMS ${Math.min(...levels)} … ${Math.max(...levels)} dB, poster ${poster.colours} colours${poster.video ? '' : ', no video'}`);
   for (const p of problems) console.log(`  - ${p}`);
