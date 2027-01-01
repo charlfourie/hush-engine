@@ -16,23 +16,25 @@
 .player { --gap: 40px; } .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; min-height: 76px; padding: 12px var(--side) 6px; background: var(--bg); transition: background .3s; }
 .play { display: flex; align-items: center; gap: 13px; min-height: 48px; font-size: 26px; letter-spacing: -0.015em; } .play svg { width: 20px; height: 20px; flex: none; } .play:disabled { opacity: 0.5; }
 #status { margin-left: auto; } #strip { height: 300px; background: var(--bg); cursor: pointer; transition: background .3s; }
-.say { padding: 56px var(--side) 30px; font-size: clamp(30px, 4.6vw, 62px); line-height: 1.42; letter-spacing: -0.03em; max-width: 17em; margin: 0; }
+.say { padding: 56px var(--side) 30px; font-size: clamp(30px, 4.6vw, 62px); line-height: 1.42; letter-spacing: -0.03em; margin: 0; }
 .say select { appearance: none; field-sizing: content; max-width: 100%; border: 0; border-radius: 0; background: var(--lit); color: #2c352d; padding: 0 0.16em; line-height: 1.2; letter-spacing: inherit; cursor: pointer; text-overflow: ellipsis; } .say select:hover { background: #f8fa8b; } .say option { font-size: 17px; letter-spacing: 0; background: #fff; }
 .under { display: flex; flex-wrap: wrap; align-items: end; gap: 20px 50px; padding: 0 var(--side) 30px; } .under .slider { width: min(100%, 340px); } .view { margin-left: auto; min-height: 44px; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; } .view:hover { text-decoration-thickness: 2px; }
-.player.is-simple .deep { display: none; } .player:not(.is-simple) .simple { display: none; }
-.deep { padding: 40px var(--side) 20px; display: grid; gap: 40px; } .row { display: grid; gap: 10px; align-content: start; } .moments { gap: 28px; } .row > .label { color: var(--fg); font-size: 18px; }
-.stage { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 50px; align-items: center; } .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 50px; }
+.player.is-simple .deep { display: none; } .player:not(.is-simple) .under { padding-top: 34px; } .player:not(.is-simple) .simple { display: none; }
+.deep { padding: 30px var(--side) 40px; } .group { display: grid; gap: 30px; align-content: start; } .group[hidden] { display: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 34px; margin-bottom: 38px; border-bottom: 1px solid var(--line); } .tabs button { font-size: 24px; letter-spacing: -0.015em; line-height: 56px; color: var(--muted); } .tabs button:hover { color: var(--fg); } .tabs button[aria-selected="true"] { color: var(--fg); box-shadow: inset 0 -2px var(--fg); }
+.line { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 8px 20px; } .line > .label { color: var(--fg); font-size: 18px; line-height: 44px; } .line .slider { max-width: 420px; } .line .slider .head { justify-content: flex-end; }
+.stage { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 60px; align-items: center; }
 .wheel { width: 100%; display: block; } .wheel .k { cursor: pointer; } .wheel .k circle { fill: var(--panel); stroke: transparent; stroke-width: 2; transition: fill .4s, stroke .4s; } .wheel text { fill: var(--fg); font: 13px var(--sans); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .wheel .k.target circle { stroke: var(--fg); stroke-dasharray: 3 3; } .wheel .k.path circle { fill: var(--line); } .wheel .k.cur circle { fill: var(--fg); } .wheel .k.cur text { fill: var(--bg); } .on .wheel .k.cur circle { fill: var(--lit); } .on .wheel .k.cur text { fill: #2c352d; } .wheel .k:hover circle, .wheel .k:focus-visible circle { stroke: var(--fg); } .wheel .k:focus { outline: none; }
 .readout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 30px; margin: 0; } .readout dt { color: var(--muted); font-size: 17px; } .readout dd { margin: 0; font-size: 30px; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
-.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 22px 50px; }
-details { border-top: 1px solid var(--line); } details:last-of-type { border-bottom: 1px solid var(--line); } summary { cursor: pointer; font-size: 24px; letter-spacing: -0.015em; padding: 16px 0; list-style: none; display: flex; justify-content: space-between; gap: 20px; } summary::-webkit-details-marker { display: none; } summary::after { content: "+"; font-size: 28px; line-height: 1.2; } [open] > summary::after { content: "\2212"; } summary small { font-size: 18px; letter-spacing: 0; color: var(--muted); margin-left: auto; align-self: center; } details[open] { padding-bottom: 30px; } details .row { margin-top: 26px; } .deep > .folds { display: block; }
+.controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 22px 50px; }
+details { border-top: 1px solid var(--line); } details:last-of-type { border-bottom: 1px solid var(--line); } summary { cursor: pointer; font-size: 24px; letter-spacing: -0.015em; padding: 16px 0; list-style: none; display: flex; justify-content: space-between; gap: 20px; } summary::-webkit-details-marker { display: none; } summary::after { content: "+"; font-size: 28px; line-height: 1.2; } [open] > summary::after { content: "\2212"; } summary small { font-size: 18px; letter-spacing: 0; color: var(--muted); margin-left: auto; align-self: center; } details[open] { padding-bottom: 30px; } .deep summary { font-size: 18px; letter-spacing: 0; } .deep .controls { padding-top: 6px; }
 .note { font-size: 17px; color: var(--muted); margin-top: 14px; } .export { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 0 var(--side) 64px; }
 .rooms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; padding: 56px var(--side) 60px; background: var(--panel); } .rooms h3 { margin-bottom: 6px; } .rooms p { color: var(--muted); margin: 0; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 20px 40px; padding: 84px var(--side) 0; } .split:last-of-type { padding-bottom: 100px; }
 .theory { margin: 0; } .theory div { display: grid; grid-template-columns: 10.5em minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; } .theory dt { font-weight: 500; } .theory dd { margin: 0; color: var(--muted); max-width: 40em; } .theory dd strong { color: var(--fg); }
 @media (max-width: 900px) { .rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } .split { grid-template-columns: minmax(0, 1fr); } .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .top { position: sticky; top: 0; z-index: 2; min-height: 64px; } #status { width: 100%; margin: 0; } .play { font-size: 24px; } #strip { height: 210px; } .say { padding-top: 38px; } .view { margin-left: 0; } .deep { padding-top: 24px; gap: 34px; } .stage, .two { grid-template-columns: minmax(0, 1fr); gap: 30px; } .wheel { max-width: 290px; margin: 0 auto; } .split { padding-top: 64px; } .theory div { grid-template-columns: minmax(0, 1fr); } summary { flex-wrap: wrap; } summary small { order: 3; width: 100%; margin: 0; } pre { margin-inline: calc(var(--side) * -1); padding-inline: var(--side); } }
+@media (max-width: 640px) { .top { position: sticky; top: 0; z-index: 2; min-height: 64px; } #status { width: 100%; margin: 0; } .play { font-size: 24px; } #strip { height: 210px; } .say { padding-top: 38px; } .view { margin-left: 0; } .deep { padding-top: 16px; } .tabs { gap: 0; justify-content: space-between; margin-bottom: 28px; } .tabs button { font-size: 18px; line-height: 46px; } .line { grid-template-columns: minmax(0, 1fr); gap: 2px; } .line > .label { line-height: 34px; } .stage { grid-template-columns: minmax(0, 1fr); gap: 30px; } .wheel { max-width: 290px; margin: 0 auto; } .split { padding-top: 64px; } .theory div { grid-template-columns: minmax(0, 1fr); } summary { flex-wrap: wrap; } summary small { order: 3; width: 100%; margin: 0; } pre { margin-inline: calc(var(--side) * -1); padding-inline: var(--side); } }
 @media (max-width: 480px) { .rooms { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 </style>
 </head>
@@ -51,174 +53,100 @@ details { border-top: 1px solid var(--line); } details:last-of-type { border-bot
     <div class="simple" id="simple">
       <p class="say">Play <select id="sounds" aria-label="Sound"></select> and keep it <select id="s-mood" aria-label="Mood"><option value="0">calm</option><option value="28">gentle</option><option value="55">stirring</option><option value="85">lively</option></select></p>
     </div>
-    <div class="under"><label class="slider"><span class="head"><span class="label">volume</span><span class="val" id="v-vol"></span></span><input type="range" id="vol" min="0" max="100" value="50"></label><button class="view" id="view" type="button" aria-controls="deep">Show every control</button></div>
+    <div class="under"><label class="slider"><span class="head"><span class="label">volume</span><span class="val" id="v-vol"></span></span><input type="range" id="vol" min="0" max="100" value="50"></label><button class="view" id="view" type="button" aria-controls="deep">More controls</button></div>
 
     <div class="deep" id="deep">
-    <div class="stage">
-      <svg class="wheel" id="wheel" viewBox="0 0 220 220" role="group" aria-label="Circle of fifths: pick a key. Neighbouring keys share all but one note."></svg>
-      <div>
-        <dl class="readout">
-          <div><dt>tempo</dt><dd id="r-tempo">50 bpm</dd></div>
-          <div><dt>section</dt><dd id="r-section">–</dd></div>
-          <div><dt>bar</dt><dd id="r-bar">–</dd></div>
-          <div><dt>chord</dt><dd id="r-chord">–</dd></div>
-        </dl>
-      </div>
-    </div>
-
-    <div class="moments row">
-      <label class="slider big"><span class="head"><span class="label">intensity, calm to tense</span><span class="val" id="v-intensity">0%</span></span>
-        <input type="range" id="intensity" min="0" max="100" value="0">
-        <span class="ends"><span>exploring</span><span>danger</span></span></label>
-      <div class="row">
-        <span class="label">game moments, cues land on the next beat, in key, over the chord</span>
-        <div class="chips" id="stingers" role="group" aria-label="Stingers"></div>
-      </div>
-      <div class="row">
-        <span class="label">story</span>
-        <div class="chips">
-          <button class="chip" id="motif" type="button" title="the place's own melody, as the next phrase">play this place's theme</button>
-          <button class="chip" id="talk" type="button" aria-pressed="false" title="hold to dip the music, as it would under a character speaking">hold to talk</button>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Controls"><button type="button" role="tab" id="t-place" aria-controls="g-place" aria-selected="true">Place</button><button type="button" role="tab" id="t-sound" aria-controls="g-sound" aria-selected="false" tabindex="-1">Sound</button><button type="button" role="tab" id="t-writing" aria-controls="g-writing" aria-selected="false" tabindex="-1">Writing</button><button type="button" role="tab" id="t-game" aria-controls="g-game" aria-selected="false" tabindex="-1">In a game</button><button type="button" role="tab" id="t-rest" aria-controls="g-rest" aria-selected="false" tabindex="-1">For rest</button></div>
+    <div class="group" id="g-place" role="tabpanel" aria-labelledby="t-place">
+      <div class="stage">
+        <svg class="wheel" id="wheel" viewBox="0 0 220 220" role="group" aria-label="Circle of fifths: pick a key. Neighbouring keys share all but one note."></svg>
+        <div class="group">
+      <div class="line"><span class="label">place</span><div class="chips" id="places" role="group" aria-label="Places"></div></div>
+      <div class="line"><span class="label">mode, bright to dark</span><div class="chips" id="modes" role="group" aria-label="Mode"></div></div>
+      <div class="line"><span class="label">tempo</span><label class="slider"><span class="head"><span class="val" id="v-tempo"></span></span>
+          <input type="range" id="tempo" min="30" max="120" value="50">
+          <span class="ends"><span>slow</span><span>lively</span></span></label></div>
+      <div class="line"><span class="label">changing place</span><div class="chips"><button class="chip" id="travel" type="button" aria-pressed="false" title="change place on the next bar, through the keys between over eight seconds, with an arrival cue when the new key lands">travel through the keys between</button></div></div>
         </div>
       </div>
+      <input type="range" id="key" min="0" max="11" step="1" value="2" hidden><span id="v-key" hidden></span>
+      <p class="note">Pick a key on the circle. The music walks there one note at a time, about every three seconds, and the circle shows the route.</p>
     </div>
-
-    <div class="row">
-      <span class="label">start from a place</span>
-      <div class="chips" id="places" role="group" aria-label="Places"></div>
-      <div class="chips">
-        <button class="chip" id="travel" type="button" aria-pressed="false" title="change place on the next bar, through the keys between over eight seconds, with an arrival cue when the new key lands">travel on the bar, with an arrival cue</button>
-      </div>
-    </div>
-
-    <div class="row">
-      <span class="label">style, the instruments</span>
-      <div class="chips" id="styles" role="group" aria-label="Style"></div>
-    </div>
-
-    <div class="row">
-      <span class="label">room, where it's played</span>
-      <div class="chips" id="rooms" role="group" aria-label="Room"></div>
-    </div>
-
-    <div class="row">
-      <span class="label">mode, brightest to darkest</span>
-      <div class="chips" id="modes" role="group" aria-label="Mode"></div>
-    </div>
-    <div class="row">
-      <span class="label">harmony</span>
-      <div class="chips" id="harmonies" role="group" aria-label="Harmony">
-        <button class="chip" type="button" data-harmony="colour">colour, progressions, 7ths &amp; 9ths</button>
-        <button class="chip" type="button" data-harmony="plain">plain, tonic, predominant, dominant</button>
-      </div>
-    </div>
-    <div class="row">
-      <span class="label">form, changes at the next section</span>
-      <div class="chips" id="forms" role="group" aria-label="Form">
-        <button class="chip" type="button" data-form="journey">journey, sections that build and arrive</button>
-        <button class="chip" type="button" data-form="moments">moments, still states, no cadences</button>
-      </div>
-    </div>
-    <div class="row">
-      <span class="label">time, beats in a bar</span>
-      <div class="chips" id="meters" role="group" aria-label="Time signature">
-        <button class="chip" type="button" data-meter="3">3/4, waltz</button>
-        <button class="chip" type="button" data-meter="4">4/4</button>
-        <button class="chip" type="button" data-meter="5">5/4, 3 + 2</button>
-      </div>
-    </div>
-
-    <div class="controls">
-      <label class="slider"><span class="head"><span class="label">key, around the circle</span><span class="val" id="v-key"></span></span>
-        <input type="range" id="key" min="0" max="11" step="1" value="2">
-        <span class="ends"><span>C</span><span>F</span></span></label>
-      <label class="slider"><span class="head"><span class="label">tempo</span><span class="val" id="v-tempo"></span></span>
-        <input type="range" id="tempo" min="30" max="120" step="1" value="50">
-        <span class="ends"><span>slow</span><span>lively</span></span></label>
-      <label class="slider"><span class="head"><span class="label">light</span><span class="val" id="v-bright"></span></span>
-        <input type="range" id="bright" min="0" max="100" value="45">
-        <span class="ends"><span>muffled</span><span>glassy</span></span></label>
-      <label class="slider"><span class="head"><span class="label">activity</span><span class="val" id="v-density"></span></span>
-        <input type="range" id="density" min="0" max="100" value="30">
-        <span class="ends"><span>sparse</span><span>busy</span></span></label>
-      <label class="slider"><span class="head"><span class="label">wind</span><span class="val" id="v-noise"></span></span>
-        <input type="range" id="noise" min="0" max="100" value="30">
-        <span class="ends"><span>still</span><span>gusty</span></span></label>
-      <label class="slider"><span class="head"><span class="label">space</span><span class="val" id="v-space"></span></span>
-        <input type="range" id="space" min="0" max="100" value="85">
-        <span class="ends"><span>close</span><span>vast</span></span></label>
-    </div>
-
-    <div class="folds">
-    <details>
-      <summary>Eno's toolkit<small>loops, echoes, polymeter, breath, drift, weather, width</small></summary>
+    <div class="group" id="g-sound" role="tabpanel" aria-labelledby="t-sound" hidden>
+      <div class="line"><span class="label">instruments</span><div class="chips" id="styles" role="group" aria-label="Style"></div></div>
+      <div class="line"><span class="label">room</span><div class="chips" id="rooms" role="group" aria-label="Room"></div></div>
+      <div class="line"><span class="label">echoes</span><div class="chips" id="echoes" role="group" aria-label="Echoes"><button class="chip" type="button" data-echoes="">style's own</button><button class="chip" type="button" data-echoes="beat">on the beat</button><button class="chip" type="button" data-echoes="free">free tape echoes</button></div></div>
       <div class="controls">
-        <label class="slider"><span class="head"><span class="label">tape loops</span><span class="val" id="v-loops">style</span></span>
-          <input type="range" id="loops" min="0" max="100" value="0">
-          <span class="ends"><span>none</span><span>full</span></span></label>
-        <label class="slider"><span class="head"><span class="label">breath, rests</span><span class="val" id="v-breath">0%</span></span>
-          <input type="range" id="breath" min="0" max="100" value="0">
-          <span class="ends"><span>never</span><span>often</span></span></label>
-        <label class="slider"><span class="head"><span class="label">drift, themes move on</span><span class="val" id="v-drift">30%</span></span>
-          <input type="range" id="drift" min="0" max="100" value="30">
-          <span class="ends"><span>same all session</span><span>restless</span></span></label>
-        <label class="slider"><span class="head"><span class="label">weather, slow change</span><span class="val" id="v-weather">50%</span></span>
-          <input type="range" id="weather" min="0" max="100" value="50">
-          <span class="ends"><span>still</span><span>changeable</span></span></label>
+        <label class="slider"><span class="head"><span class="label">light</span><span class="val" id="v-bright"></span></span>
+          <input type="range" id="bright" min="0" max="100" value="45">
+          <span class="ends"><span>muffled</span><span>glassy</span></span></label>
+        <label class="slider"><span class="head"><span class="label">space</span><span class="val" id="v-space"></span></span>
+          <input type="range" id="space" min="0" max="100" value="85">
+          <span class="ends"><span>close</span><span>vast</span></span></label>
+        <label class="slider"><span class="head"><span class="label">wind</span><span class="val" id="v-noise"></span></span>
+          <input type="range" id="noise" min="0" max="100" value="30">
+          <span class="ends"><span>still</span><span>gusty</span></span></label>
         <label class="slider"><span class="head"><span class="label">width</span><span class="val" id="v-width">100%</span></span>
           <input type="range" id="width" min="0" max="200" value="100">
           <span class="ends"><span>mono</span><span>wide</span></span></label>
       </div>
-      <div class="row">
-        <span class="label">echoes</span>
-        <div class="chips" id="echoes" role="group" aria-label="Echoes">
-          <button class="chip" type="button" data-echoes="">style's own</button>
-          <button class="chip" type="button" data-echoes="beat">on the beat</button>
-          <button class="chip" type="button" data-echoes="free">free tape echoes</button>
-        </div>
-      </div>
-      <div class="row">
-        <span class="label">polymeter, melody cell length in eighth notes</span>
-        <div class="chips" id="cycles" role="group" aria-label="Polymeter">
-          <button class="chip" type="button" data-cycle="0">off</button>
-          <button class="chip" type="button" data-cycle="5">5</button>
-          <button class="chip" type="button" data-cycle="7">7</button>
-          <button class="chip" type="button" data-cycle="9">9</button>
-          <button class="chip" type="button" data-cycle="11">11</button>
-        </div>
-      </div>
-    </details>
-
-    <details>
-      <summary>For listening<small>gentle, slow drift, fade out</small></summary>
+      <details><summary>Level of each layer</summary><div class="controls" id="mix"></div></details>
+    </div>
+    <div class="group" id="g-writing" role="tabpanel" aria-labelledby="t-writing" hidden>
+      <dl class="readout">
+        <div><dt>tempo</dt><dd id="r-tempo">50 bpm</dd></div>
+        <div><dt>section</dt><dd id="r-section">–</dd></div>
+        <div><dt>bar</dt><dd id="r-bar">–</dd></div>
+        <div><dt>chord</dt><dd id="r-chord">–</dd></div>
+      </dl>
+      <div class="line"><span class="label">harmony</span><div class="chips" id="harmonies" role="group" aria-label="Harmony"><button class="chip" type="button" data-harmony="colour" title="progressions, 7ths and 9ths">colour</button><button class="chip" type="button" data-harmony="plain" title="tonic, predominant, dominant">plain</button></div></div>
+      <div class="line"><span class="label">form</span><div class="chips" id="forms" role="group" aria-label="Form"><button class="chip" type="button" data-form="journey" title="sections that build and arrive">journey</button><button class="chip" type="button" data-form="moments" title="still states, no cadences; changes at the next section">moments</button></div></div>
+      <div class="line"><span class="label">time</span><div class="chips" id="meters" role="group" aria-label="Time signature"><button class="chip" type="button" data-meter="3">3/4</button><button class="chip" type="button" data-meter="4">4/4</button><button class="chip" type="button" data-meter="5" title="3 + 2">5/4</button></div></div>
+      <div class="line"><span class="label">polymeter</span><div class="chips" id="cycles" role="group" aria-label="Polymeter, melody cell length in eighth notes"><button class="chip" type="button" data-cycle="0">off</button><button class="chip" type="button" data-cycle="5">5</button><button class="chip" type="button" data-cycle="7">7</button><button class="chip" type="button" data-cycle="9">9</button><button class="chip" type="button" data-cycle="11">11</button></div></div>
       <div class="controls">
-        <label class="slider"><span class="head"><span class="label">gentle, nothing catches the ear</span><span class="val" id="v-gentle">0%</span></span>
+        <label class="slider"><span class="head"><span class="label">activity</span><span class="val" id="v-density"></span></span>
+          <input type="range" id="density" min="0" max="100" value="30">
+          <span class="ends"><span>sparse</span><span>busy</span></span></label>
+        <label class="slider"><span class="head"><span class="label">rests</span><span class="val" id="v-breath">0%</span></span>
+          <input type="range" id="breath" min="0" max="100" value="0">
+          <span class="ends"><span>never</span><span>often</span></span></label>
+        <label class="slider"><span class="head"><span class="label">tape loops</span><span class="val" id="v-loops">style</span></span>
+          <input type="range" id="loops" min="0" max="100" value="0">
+          <span class="ends"><span>none</span><span>full</span></span></label>
+        <label class="slider"><span class="head"><span class="label">new themes</span><span class="val" id="v-drift">30%</span></span>
+          <input type="range" id="drift" min="0" max="100" value="30">
+          <span class="ends"><span>same all session</span><span>restless</span></span></label>
+        <label class="slider"><span class="head"><span class="label">slow change</span><span class="val" id="v-weather">50%</span></span>
+          <input type="range" id="weather" min="0" max="100" value="50">
+          <span class="ends"><span>still</span><span>changeable</span></span></label>
+      </div>
+    </div>
+    <div class="group" id="g-game" role="tabpanel" aria-labelledby="t-game" hidden>
+      <div class="controls">
+        <label class="slider"><span class="head"><span class="label">intensity</span><span class="val" id="v-intensity">0%</span></span>
+          <input type="range" id="intensity" min="0" max="100" value="0">
+          <span class="ends"><span>exploring</span><span>danger</span></span></label>
+      </div>
+      <div class="line"><span class="label">moments</span><div class="chips" id="stingers" role="group" aria-label="Stingers"></div></div>
+      <div class="line"><span class="label">story</span><div class="chips">
+        <button class="chip" id="motif" type="button" title="the place's own melody, as the next phrase">play this place's theme</button>
+        <button class="chip" id="talk" type="button" aria-pressed="false" title="hold to dip the music, as it would under a character speaking">hold to talk</button></div></div>
+      <div class="line"><span class="label">scene</span><div class="chips">
+        <button class="chip" id="motion" type="button" aria-pressed="false">in motion</button>
+        <button class="chip" id="near" type="button" aria-pressed="false">up close</button></div></div>
+      <p class="note">While it plays, a moment lands on the next beat, in key, over the chord.</p>
+    </div>
+    <div class="group" id="g-rest" role="tabpanel" aria-labelledby="t-rest" hidden>
+      <div class="controls">
+        <label class="slider"><span class="head"><span class="label">gentle</span><span class="val" id="v-gentle">0%</span></span>
           <input type="range" id="gentle" min="0" max="100" value="0">
           <span class="ends"><span>as written</span><span>soft and even</span></span></label>
       </div>
-      <div class="row">
-        <span class="label">long glides</span>
-        <div class="chips" id="glides">
-          <button class="chip" id="drift-sleep" type="button" title="darker, sparser, slower and gentle, gliding there over ten minutes">drift towards sleep, 10 min</button>
-          <button class="chip" id="fade-out" type="button" aria-pressed="false" title="fade the volume to silence over a minute, on a smooth curve">fade out, 1 min</button>
-        </div>
-      </div>
-      <p class="note">What a sleep or focus app wants: the same notes, with no loud ones, and changes that take minutes, run on the audio clock so a locked phone can't make them jumpy.</p>
-    </details>
-
-    <details>
-      <summary>Layers and scene</summary>
-      <div class="controls" id="mix"></div>
-      <div class="row">
-        <span class="label">scene</span>
-        <div class="chips">
-          <button class="chip" id="motion" type="button" aria-pressed="false">in motion</button>
-          <button class="chip" id="near" type="button" aria-pressed="false">up close</button>
-        </div>
-      </div>
-    </details>
+      <div class="line"><span class="label">long glides</span><div class="chips" id="glides">
+        <button class="chip" id="drift-sleep" type="button" title="darker, sparser, slower and gentle, gliding there over ten minutes">drift towards sleep, 10 min</button>
+        <button class="chip" id="fade-out" type="button" aria-pressed="false" title="fade the volume to silence over a minute, on a smooth curve">fade out, 1 min</button></div></div>
+      <p class="note">For sleep or focus: the same notes, with no loud ones, and changes that take minutes.</p>
     </div>
-    <p class="note">Changes wait half a second for you to stop dragging, then move off. A key or mode change walks one note at a time, about every three seconds, and the circle shows the route.</p>
     </div>
     <div class="export" role="group" aria-label="Save as WAV">
       <span class="label">save as WAV</span>
@@ -625,10 +553,18 @@ import { follow } from './site/strip.mjs';
     }
   }));
 
+  // the full controls come in five groups, one at a time
+  const tabs = [...$('tabs').children];
+  const openTab = (t) => tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; $(x.getAttribute('aria-controls')).hidden = !on; });
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => openTab(t));
+    t.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const n = tabs[(i + d + tabs.length) % tabs.length]; openTab(n); n.focus(); });
+  });
+
   const player = $('player'), viewBtn = $('view');
   function setView(simpleView) {
     player.classList.toggle('is-simple', simpleView);
-    viewBtn.textContent = simpleView ? 'Show every control' : 'Show fewer controls';
+    viewBtn.textContent = simpleView ? 'More controls' : 'Fewer controls';
     viewBtn.setAttribute('aria-expanded', String(!simpleView));
     if (simpleView) soundPressed(); else pressed();
     try { localStorage.setItem('hush-view', simpleView ? 'simple' : 'full'); } catch (e) { /* private mode */ }

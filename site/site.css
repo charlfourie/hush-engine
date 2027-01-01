@@ -1,7 +1,7 @@
 /* The look shared by the home page and the lessons: lichen greens, Jost, and yellow only for what's sounding or yours to choose. */
 @font-face { font-family: Jost; font-weight: 300 600; font-display: swap; src: url(fonts/jost.woff2) format("woff2"); }
 :root {
-  --bg: #e4e9de; --panel: #d8dfd1; --line: #b9c3b2; --fg: #2c352d; --muted: #4b564c; --accent: #2c352d; --dot: #2c352d; --lit: #eef05a; --side: 40px;
+  --bg: #e4e9de; --panel: #d8dfd1; --line: #b9c3b2; --fg: #2c352d; --muted: #4b564c; --accent: #2c352d; --dot: #2c352d; --lit: #eef05a; --page: 1160px; --side: max(40px, calc((100vw - var(--page)) / 2));
   --sans: Jost, Futura, "Century Gothic", sans-serif; --mono: var(--sans); --code: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   color-scheme: light;
 }

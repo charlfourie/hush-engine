@@ -12,13 +12,15 @@
 <link rel="preload" href="site/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site/site.css">
 <style>
+/* one centred column for reading; the bars at the top and bottom keep to the wider page */
+.wrap { --page: 760px; --side: max(40px, calc((100vw - var(--page)) / 2)); }
 .wrap { padding: 0 var(--side) 90px; } .wrap > header { padding: clamp(24px, 5vh, 56px) 0 56px; } h1 { max-width: 11em; }
 nav ol { list-style: none; padding: 34px var(--side) 38px; margin: 0 calc(var(--side) * -1); background: var(--panel); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 0 30px; } nav li a { display: flex; gap: 14px; line-height: 1.3; padding: 9px 0; text-decoration: none; } nav li a:hover { text-decoration: underline; } nav a span { min-width: 1.3em; color: var(--muted); }
 .lesson { padding-top: 96px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); } .lesson h2, .part h2 { font-size: clamp(32px, 4.2vw, 54px); letter-spacing: -0.03em; margin-top: 4px; } .lesson p { margin: 0; } .part { padding-top: 120px; } .part h2 { margin-bottom: 14px; }
 p code { background: var(--panel); padding: 0 0.3em; }
 .lab { margin: 14px calc(var(--side) * -1); padding: 26px var(--side) 30px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .lab .bar { display: flex; flex-wrap: wrap; gap: 14px 20px; min-height: 0; padding: 0; } .play { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--bg); } .play[aria-pressed="true"] { background: var(--lit); } .play svg { width: 18px; height: 18px; }
-.readout { color: var(--muted); font-size: 18px; } .readout strong { color: var(--fg); } .big { font-size: 30px; } svg.viz { display: block; width: 100%; max-width: 640px; } .slider { min-width: 210px; flex: 1; }
+.readout { color: var(--muted); font-size: 18px; } .readout strong { color: var(--fg); } .big { font-size: 30px; } svg.viz { display: block; width: 100%; max-width: 640px; justify-self: center; } .slider { min-width: 210px; flex: 1; }
 .try { color: var(--muted); } .try strong { color: var(--fg); }
 .route { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .route .step { padding: 6px 12px; background: var(--panel); color: var(--muted); } .route .step.done { color: var(--fg); } .route .step.now { background: var(--lit); color: #2c352d; } .route .step small { display: block; font-size: 15px; }
 .phrases, .results, .traits { display: grid; gap: 8px; } .phrase { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 14px; font-size: 17px; color: var(--muted); } .phrase svg { height: 34px; width: 100%; }
@@ -28,7 +30,7 @@ table.tpm { justify-self: start; border-collapse: collapse; margin: 0; } table.t
 blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; letter-spacing: -0.015em; } blockquote cite { display: block; margin-top: 8px; color: var(--muted); font-size: 17px; letter-spacing: 0; font-style: normal; }
 .sources { margin: 110px 0 0; font-size: 17px; color: var(--muted); max-width: 46em; }
 .tag.recall { color: var(--lit); } .tag.theme { color: var(--fg); } #mk-grid { max-width: 30rem; justify-self: center; }
-@media (max-width: 640px) { .lesson { padding-top: 72px; } .part { padding-top: 84px; } .res { grid-template-columns: 7.6em minmax(0, 1fr) 2.8em; gap: 10px; font-size: 16px; } .phrase { grid-template-columns: 104px minmax(0, 1fr); font-size: 16px; } blockquote { font-size: 23px; } }
+@media (max-width: 640px) { .wrap { --side: 18px; } .lesson { padding-top: 72px; } .part { padding-top: 84px; } .res { grid-template-columns: 7.6em minmax(0, 1fr) 2.8em; gap: 10px; font-size: 16px; } .phrase { grid-template-columns: 104px minmax(0, 1fr); font-size: 16px; } blockquote { font-size: 23px; } }
 </style>
 </head>
 <body>
