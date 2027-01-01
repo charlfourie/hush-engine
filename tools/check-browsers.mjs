@@ -55,6 +55,14 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webk
   await page.goto(new URL('/index.html', url).href);
   const inked = () => page.evaluate(() => { const c = document.getElementById('strip'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
   if (!(await inked())) problems.push('home: the strip is empty');
+  // the menu behind a yellow word is the page's own, at a normal size, and choosing from it changes the music
+  await page.click('#sounds');
+  const menu = await page.evaluate(() => { const m = document.querySelector('.pick'); return m && { size: parseFloat(getComputedStyle(m).fontSize), rows: m.children.length, all: document.getElementById('sounds').options.length }; });
+  if (!menu || menu.size > 20 || menu.rows !== menu.all) problems.push(`home: the sound menu is wrong (${JSON.stringify(menu)})`);
+  else {
+    await page.click('.pick div:last-child');
+    if (!(await page.evaluate(() => !document.querySelector('.pick') && document.getElementById('sounds').selectedIndex === document.getElementById('sounds').options.length - 1))) problems.push('home: choosing a sound from the menu did nothing');
+  }
   await page.click('#play');
   if (!(await page.evaluate(() => document.getElementById('strip').classList.contains('ink')))) problems.push('home: play did not start');
   await page.goto(new URL('/learn.html', url).href);
