@@ -1,9 +1,10 @@
 // The picture on Hush Live: each form of the music draws itself as a poster while it plays, in the
-// colours and layouts of the seed posters (posters/draw.mjs), but wide enough to fill a television.
+// layouts of the seed posters (posters/draw.mjs), but in its own colours (colours.mjs) and wide enough to fill a television.
 // posterAt() works out what the poster is from what has been played; Scene draws it.
 import { PLACES, SLOT } from './schedule.mjs';
 import { compose } from '../posters/compose.mjs';
-import { paletteOf, LAYOUTS, NOTE, TAU, clamp, lerp, pc, ease, css, mix, fifths } from '../posters/draw.mjs';
+import { LAYOUTS, TAU, clamp, lerp, pc, ease } from '../posters/draw.mjs';
+import { paletteOf, NOTE, css, mix, fifths } from './colours.mjs';
 
 const SHORT = 120, GUESS = 420; // a poster shorter than this many seconds runs on into the next form
 

@@ -5,7 +5,7 @@ import { create } from '../dist/hush.mjs';
 import { MockAudioContext, advance } from './mock-audio.mjs';
 import { PLACES } from '../live/schedule.mjs';
 import { compose, optionsFor } from '../posters/compose.mjs';
-import { draw, layoutOf, LAYOUTS } from '../posters/draw.mjs';
+import { draw, dotsOf, paperOf, layoutOf, LAYOUTS } from '../posters/draw.mjs';
 
 test('posters: the poster holds the notes a listener hears', () => {
   for (const place of ['harbour', 'deepsea', 'dawn']) {
@@ -35,4 +35,15 @@ test('posters: every layout draws, part way and whole, with no broken numbers', 
   });
   for (const place of Object.keys(PLACES)) for (const layout of LAYOUTS) for (const part of [0, 0.4, 1]) { const d = compose(9, place); draw(ctx, d, { layout, time: d.end * part, pop: 2 }); }
   assert.deepEqual(bad, []);
+});
+
+test('posters: yellow is only for what is sounding, and a playing poster is never pale', () => {
+  for (const place of Object.keys(PLACES)) for (const layout of LAYOUTS) {
+    const d = compose(207, place), used = (o) => { const list = []; let style = ''; const ctx = { canvas: { width: 500 }, measureText: () => ({ width: 100 }), save() {}, restore() {}, setTransform() {}, fillRect() {}, beginPath() {}, moveTo() {}, arc() { list.push(style); }, fill() {}, fillText() {}, set fillStyle(v) { style = v; } }; draw(ctx, d, { layout, ...o }); return list; };
+    const { lit } = paperOf(d), t = d.chords[3].t + 1;
+    assert.ok(!used({}).includes(lit), `${place} ${layout}: a finished poster has one ink`);
+    assert.ok(used({ time: t, pop: 1, on: true }).includes(lit), `${place} ${layout}: lit while playing`);
+    assert.ok(dotsOf(d, layout).every(([x, y, r, at]) => x > 0 && x < 1000 && y > 0 && y < 1414 && r > 0 && at >= 0 && at <= d.end), `${place} ${layout}: on the sheet`);
+  }
+  for (const place of Object.keys(PLACES)) assert.ok(parseInt(paperOf({ place }, true).paper.slice(1, 3), 16) < 0xb0, place);
 });

@@ -4,7 +4,7 @@
 import { create } from '../dist/hush.mjs';
 import { PLACES, SLOT, SLOTS, DAY, dayOf, optionsFor, timelineFor } from './schedule.mjs';
 import { posterAt, Scene } from './poster.mjs';
-import { paletteOf, css } from '../posters/draw.mjs';
+import { paletteOf, css } from './colours.mjs';
 import { TIPS, NOTES, READ, RINGS, COLOUR } from './notes.mjs';
 import { visitStats, tracker, HOST } from './stats.mjs';
 import { gapWatch } from './gaps.mjs';
