@@ -13,12 +13,15 @@
 <link rel="stylesheet" href="site/site.css">
 <style>
 .wrap { padding: 0 var(--side) 90px; } .wrap > header { padding: clamp(24px, 5vh, 56px) 0 56px; } h1 { max-width: 11em; }
-nav ol { list-style: none; padding: 34px var(--side) 38px; margin: 0 calc(var(--side) * -1); background: var(--panel); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 0 30px; } nav li a { display: flex; gap: 14px; line-height: 1.3; padding: 9px 0; text-decoration: none; } nav li a:hover { text-decoration: underline; } nav a span { min-width: 1.3em; color: var(--muted); }
-.lesson { padding-top: 96px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); } .lesson h2, .part h2 { font-size: clamp(32px, 4.2vw, 54px); letter-spacing: -0.03em; margin-top: 4px; } .lesson p { margin: 0; } .part { padding-top: 120px; } .part h2 { margin-bottom: 14px; }
+nav ol { list-style: none; padding: 30px 32px 34px; margin: 0; background: var(--panel); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0 30px; } nav li a { display: flex; gap: 14px; line-height: 1.3; padding: 9px 0; text-decoration: none; } nav li a:hover { text-decoration: underline; } nav a span { min-width: 1.3em; color: var(--muted); }
+.lesson { padding-top: 96px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); } .lesson h2, .part h2 { font-size: clamp(32px, 4.2vw, 54px); letter-spacing: -0.03em; margin-top: 4px; text-wrap: balance; } .lesson p { margin: 0; } .part { padding-top: 120px; } .part h2 { margin-bottom: 14px; }
 p code { background: var(--panel); padding: 0 0.3em; }
-.lab { margin: 14px calc(var(--side) * -1); padding: 26px var(--side) 30px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.lesson > div { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-content: start; } .lesson pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* wide screens: the lesson on the left, its instrument beside it */
+@media (min-width: 1000px) { .lesson { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 56px; } .lesson .work { align-self: start; position: sticky; top: 24px; } .lab { margin-top: 0 !important; } :is(#qa, #keys) .play + * { flex: 1 1 0; } }
+.lab { margin: 14px 0; padding: 26px 32px 30px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .lab .bar { display: flex; flex-wrap: wrap; gap: 14px 20px; min-height: 0; padding: 0; } .play { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--bg); } .play[aria-pressed="true"] { background: var(--lit); } .play svg { width: 18px; height: 18px; }
-.readout { color: var(--muted); font-size: 18px; } .readout strong { color: var(--fg); } .big { font-size: 30px; } svg.viz { display: block; width: 100%; max-width: 640px; } .slider { min-width: 210px; flex: 1; }
+.readout { color: var(--muted); font-size: 18px; } .readout strong { color: var(--fg); } .big { font-size: 30px; } svg.viz { display: block; width: 100%; max-width: 640px; justify-self: center; } .slider { min-width: 210px; flex: 1; }
 .try { color: var(--muted); } .try strong { color: var(--fg); }
 .route { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .route .step { padding: 6px 12px; background: var(--panel); color: var(--muted); } .route .step.done { color: var(--fg); } .route .step.now { background: var(--lit); color: #2c352d; } .route .step small { display: block; font-size: 15px; }
 .phrases, .results, .traits { display: grid; gap: 8px; } .phrase { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 14px; font-size: 17px; color: var(--muted); } .phrase svg { height: 34px; width: 100%; }
@@ -28,7 +31,7 @@ table.tpm { justify-self: start; border-collapse: collapse; margin: 0; } table.t
 blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; letter-spacing: -0.015em; } blockquote cite { display: block; margin-top: 8px; color: var(--muted); font-size: 17px; letter-spacing: 0; font-style: normal; }
 .sources { margin: 110px 0 0; font-size: 17px; color: var(--muted); max-width: 46em; }
 .tag.recall { color: var(--lit); } .tag.theme { color: var(--fg); } #mk-grid { max-width: 30rem; justify-self: center; }
-@media (max-width: 640px) { .lesson { padding-top: 72px; } .part { padding-top: 84px; } .res { grid-template-columns: 7.6em minmax(0, 1fr) 2.8em; gap: 10px; font-size: 16px; } .phrase { grid-template-columns: 104px minmax(0, 1fr); font-size: 16px; } blockquote { font-size: 23px; } }
+@media (max-width: 640px) { nav ol, .lab { margin-inline: calc(var(--side) * -1); padding-inline: var(--side); } .lesson { padding-top: 72px; } .part { padding-top: 84px; } .res { grid-template-columns: 7.6em minmax(0, 1fr) 2.8em; gap: 10px; font-size: 16px; } .phrase { grid-template-columns: 104px minmax(0, 1fr); font-size: 16px; } blockquote { font-size: 23px; } }
 </style>
 </head>
 <body>
@@ -63,9 +66,12 @@ blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; lett
 
   <!-- 1 -->
   <section class="lesson" id="loops" aria-labelledby="l1">
+    <div class="text">
     <header><span class="label"><span>1</span> · after Music for Airports</span><h2 id="l1">Loops that never line up</h2></header>
     <p>In 1978 Eno made "2/1" on <em>Ambient 1: Music for Airports</em> from a few tape loops, each holding one sung note, each a different length: about <strong>23.5, 25.9 and 29.9 seconds</strong>. Played together, they drift in and out of each other, and the combinations keep changing because the lengths share no simple ratio.</p>
     <p>Loops of 3, 4 and 6 seconds are the opposite. All three come back together every 12 seconds, and your ear finds the cycle at once.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="loops" aria-pressed="false" aria-label="Play lesson 1"></button>
@@ -81,13 +87,17 @@ blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; lett
     <p class="try"><strong>Try:</strong> listen to 3 · 4 · 6 for half a minute, then switch to Eno's lengths. Watch the hands: with even lengths they keep meeting at the top; with Eno's they almost never do.</p>
     <pre><code>create({ loopLengths: [23.5, 25.875, 29.9375], places: { p: { style: 'airports' } } });
 // or any style: hush.setMood({ loops: 0.8 })</code></pre>
+    </div>
   </section>
 
   <!-- 2 -->
   <section class="lesson" id="rules" aria-labelledby="l2">
+    <div class="text">
     <header><span class="label"><span>2</span> · the composer is a set of rules</span><h2 id="l2">Rules, not notes</h2></header>
     <p>Hush stores no melodies. It stores rules: the notes of the scale, that a motif is three to five notes that mostly step and sometimes leap, rising then falling back, and that a phrase is answered by one that comes home. Every time a rule could go more than one way, a <strong>seeded random number</strong> decides.</p>
     <p>So a new seed is a new piece, written by the same rules. The same seed is the same piece, note for note, which is why a saved game can sound exactly as it did.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="rules" aria-pressed="false" aria-label="Play lesson 2"></button>
@@ -100,12 +110,16 @@ blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; lett
       <canvas id="roll-cv" height="150" aria-label="The melody as it plays: time runs left to right, pitch bottom to top"></canvas>
     </div>
     <p class="try"><strong>Try:</strong> play a seed for a while, then press <strong>same seed again</strong>: the same opening comes back. <strong>New seed</strong> gives a different tune in the same style.</p>
+    </div>
   </section>
 
   <!-- 3 -->
   <section class="lesson" id="modes" aria-labelledby="l3">
+    <div class="text">
     <header><span class="label"><span>3</span> · scales and moods</span><h2 id="l3">Modes are colours</h2></header>
-    <p>Every note comes from one scale. Keep the home note and change which seven notes surround it, and the mood changes: <strong>Lydian</strong> is bright and floating, <strong>Ionian</strong> (major) is plain daylight, <strong>Dorian</strong> is wistful, <strong>Aeolian</strong> (minor) is dark. Neighbouring modes differ by a single note, shown below as it changes.</p>
+    <p>Every note comes from one scale. Keep the home note and change which seven notes surround it, and the mood changes: <strong>Lydian</strong> is bright and floating, <strong>Ionian</strong> (major) is plain daylight, <strong>Dorian</strong> is wistful, <strong>Aeolian</strong> (minor) is dark. Neighbouring modes differ by a single note, shown here as it changes.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="modes" aria-pressed="false" aria-label="Play lesson 3"></button>
@@ -114,22 +128,30 @@ blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; lett
       <svg class="viz" id="mode-clock" viewBox="0 0 320 200" role="img" aria-label="The twelve notes around a clock, with the notes of the current scale lit"></svg>
       <div class="readout" id="mode-read" aria-live="polite"></div>
     </div>
+    </div>
   </section>
 
   <!-- 4 -->
   <section class="lesson" id="qa" aria-labelledby="l4">
+    <div class="text">
     <header><span class="label"><span>4</span> · tension and resolution</span><h2 id="l4">Question and answer</h2></header>
     <p>Phrases come in pairs. The first, the <strong>question</strong>, stops on a note of the chord underneath, often away from home, so it feels unfinished. The second, the <strong>answer</strong>, comes back to a note of the home chord. Do this over and over and the music always seems to be going somewhere, even when nothing much is happening.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar"><button class="play" type="button" data-lesson="qa" aria-pressed="false" aria-label="Play lesson 4"></button><span class="readout">each row is a phrase; the last note is ringed, and filled when it lands home</span></div>
       <div class="phrases" id="qa-list" aria-live="polite"></div>
+    </div>
     </div>
   </section>
 
   <!-- 5 -->
   <section class="lesson" id="keys" aria-labelledby="l5">
+    <div class="text">
     <header><span class="label"><span>5</span> · changing key like a musician</span><h2 id="l5">One note at a time</h2></header>
     <p>A game moves from a harbour to the deep sea, and the music should follow without lurching. Hush finds the <strong>shortest route around the circle of fifths and along the ladder of modes</strong> in which every step changes just one note, then walks it, a step every few seconds. Pad notes that stop fitting fade out instead of clashing.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="keys" aria-pressed="false" aria-label="Play lesson 5"></button>
@@ -137,12 +159,16 @@ blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; lett
       </div>
       <div class="route" id="route" aria-live="polite"><span class="readout">pick where to go</span></div>
     </div>
+    </div>
   </section>
 
   <!-- 6 -->
   <section class="lesson" id="game" aria-labelledby="l6">
+    <div class="text">
     <header><span class="label"><span>6</span> · adaptive music</span><h2 id="l6">Music that follows the game</h2></header>
     <p>Generative music can listen. One control, <strong>intensity</strong>, makes the melody busier and higher, keeps chords away from home longer and opens the filters, without ever changing key. <strong>Cues</strong> are short phrases written as scale degrees, so they're in key wherever the music is; they're played over the chord sounding and wait for the next beat. And it can step back under dialogue.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="game" aria-pressed="false" aria-label="Play lesson 6"></button>
@@ -154,12 +180,16 @@ blockquote { margin: 0; max-width: 24em; font-size: 26px; line-height: 1.3; lett
     <pre><code>hush.setIntensity(0.8, { ramp: 2 });   // a fight starts
 hush.cue('discovery');                 // found something: on the next beat, in key, over the chord
 hush.duckFrom(dialogueBus);             // dip under any speech</code></pre>
+    </div>
   </section>
 
   <!-- 7 -->
   <section class="lesson" id="space" aria-labelledby="l7">
+    <div class="text">
     <header><span class="label"><span>7</span> · space, polymeter and tape echo</span><h2 id="l7">Silence and other clocks</h2></header>
     <p>Three more ways to keep music from settling into a pattern. <strong>Breath:</strong> now and then a whole section rests, the melody stops and the pads fall back, and the silence makes what comes next sound new. <strong>Polymeter:</strong> the melody's cell repeats every 5, 7 or 11 eighth notes against a 16-step phrase, so it lands somewhere different each time round, as in Steve Reich. <strong>Free echoes:</strong> long tape echoes, timed to nothing, as on Eno's <em>Discreet Music</em>.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="space" aria-pressed="false" aria-label="Play lesson 7"></button>
@@ -178,13 +208,17 @@ hush.duckFrom(dialogueBus);             // dip under any speech</code></pre>
       <svg class="viz" id="cycle-viz" viewBox="0 0 320 90" role="img" aria-label="The 16 steps of a phrase, with the steps where the cycle lands lit"></svg>
       <div class="readout" id="space-read" aria-live="polite"></div>
     </div>
+    </div>
   </section>
 
   <!-- 8 -->
   <section class="lesson" id="drift" aria-labelledby="l8">
+    <div class="text">
     <header><span class="label"><span>8</span> · the long run</span><h2 id="l8">Never wearing thin</h2></header>
     <p>Notes that never repeat exactly aren't enough. A listener recognises the <strong>shape</strong> of a phrase, its rises and falls, even moved up or down. If every A section restates the same motif, an hour in, the music has become a loop you can hum. That doesn't matter in a five-minute demo, but it does in a game played all evening.</p>
-    <p>So Hush lets its motifs <strong>drift</strong>: after each full form (A A B A C A, five to fifteen minutes), a note steps up or down, a note moves to another beat, and now and then a motif is retired for a new one. Leitmotifs stay put. Below, the engine plays three hours silently in a few seconds and counts how many of the last hour's phrase shapes were already heard in the first half hour.</p>
+    <p>So Hush lets its motifs <strong>drift</strong>: after each full form (A A B A C A, five to fifteen minutes), a note steps up or down, a note moves to another beat, and now and then a motif is retired for a new one. Leitmotifs stay put. Here, the engine plays three hours silently in a few seconds and counts how many of the last hour's phrase shapes were already heard in the first half hour.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="chip" type="button" id="sim">listen to three hours, silently</button>
@@ -195,6 +229,7 @@ hush.duckFrom(dialogueBus);             // dip under any speech</code></pre>
     </div>
     <pre><code>create({ drift: 0.3 });   // the default; 0 keeps the same themes all session
 hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
+    </div>
   </section>
 
   <section class="part" aria-labelledby="part2">
@@ -206,9 +241,12 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
 
   <!-- 9 -->
   <section class="lesson" id="walls" aria-labelledby="l9">
+    <div class="text">
     <header><span class="label"><span>9</span> · after GENDY3</span><h2 id="l9">Random, within walls</h2></header>
     <p>In <em>GENDY3</em> each new sound wave is the last one with every corner nudged by a random amount, so the sound wanders like a particle in water, a <strong>random walk</strong>. Two choices give it its character. The first is the <strong>shape of the chance</strong>: Xenakis could pick a uniform, normal, exponential or Cauchy distribution. They can have the same typical step and still sound nothing alike. A Cauchy walk mostly creeps, then every so often takes a huge jump.</p>
     <p>The second is the <strong>walls</strong>. A walk left alone eventually wanders off, out of hearing or out of range, so Xenakis put "elastic barriers" around it: a step that would cross one is reflected back, like a ball off a cushion. Here the walk moves through the notes of D Dorian, eight notes at a time, played by Hush as cues while its own melody stays out of the way.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="walls" aria-pressed="false" aria-label="Play lesson 9"></button>
@@ -220,10 +258,12 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
     </div>
     <p class="try"><strong>Try:</strong> listen to <strong>normal</strong> for a minute, then switch to <strong>Cauchy</strong> and wait for the leaps. Then narrow the walls to three notes and hear the walk get trapped into a little ostinato.</p>
     <p>Hush walks in a few places. Its <strong>weather</strong> is a slow random walk of brightness, reverb and stereo width, pulled gently back towards the middle. Its motifs walk between walls (nothing below a low note, nothing above G6). And the <strong>surprise budget</strong> is its answer to Cauchy: wide leaps do happen, but each one spends from a budget that refills slowly, so they never come in clusters.</p>
+    </div>
   </section>
 
   <!-- 10 -->
   <section class="lesson" id="markov" aria-labelledby="l10">
+    <div class="text">
     <header><span class="label"><span>10</span> · after Analogique B</span><h2 id="l10">What comes next</h2></header>
     <p>A random walk only knows where it is. For <em>Analogique B</em> (1959), made of thousands of 40-millisecond sine-wave grains, Xenakis used a <strong>Markov chain</strong>: a table of the chances that each state is followed by each other one. With two states, X and Y:</p>
     <table class="tpm" aria-label="A transition table: X is followed by X 20% of the time and by Y 80%; Y is followed by X 80% and by Y 20%">
@@ -232,7 +272,9 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
       <tr><th>Y</th><td>0.8</td><td>0.2</td></tr>
     </table>
     <p>That table mostly flips between X and Y. Wherever it starts, after about eight steps it settles into spending half its time in each, its <strong>stationary state</strong>. Change the numbers and the balance moves: Xenakis's other table settled at 73% and 27%. He also measured each table's <strong>entropy</strong>, how unpredictable the next step is, from 0 for a machine to the most for a fair die. That gave him a single number for how orderly a passage would sound.</p>
-    <p>Below, the table is for melody notes. Press play and Hush improvises in A Dorian while the page writes down which note follows which (the first twenty minutes are heard silently, in a blink, so the table starts full). Then switch to <strong>the table plays</strong>: Hush stops its melody, and the page improvises from what it learned.</p>
+    <p>Here, the table is for melody notes. Press play and Hush improvises in A Dorian while the page writes down which note follows which (the first twenty minutes are heard silently, in a blink, so the table starts full). Then switch to <strong>the table plays</strong>: Hush stops its melody, and the page improvises from what it learned.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="markov" aria-pressed="false" aria-label="Play lesson 10"></button>
@@ -247,13 +289,17 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
     </div>
     <p class="try"><strong>Try:</strong> let the table play at <strong>as learned</strong>; it sounds like a cousin of Hush's melody. Drag to <strong>order</strong> and it falls into a loop within seconds. Drag to <strong>disorder</strong> and it turns into dice: in key, but saying nothing.</p>
     <p>Hush 1.0 keeps a chain like this for its own melody steps. Each seed starts it with its own favourite intervals, then it learns from every step the melody plays, so new motifs grow out of the music's own habits. The seed's starting table is always mixed back in, so the chain can never collapse into one note going round.</p>
+    </div>
   </section>
 
   <!-- 11 -->
   <section class="lesson" id="storm" aria-labelledby="l11">
+    <div class="text">
     <header><span class="label"><span>11</span> · perturbation and equilibrium</span><h2 id="l11">Storm and calm</h2></header>
     <p>Chance on its own has no direction. Over a whole piece Xenakis steered it with what he called an <strong>exchange protocol</strong>: the eight sections of <em>Analogique B</em> alternate between <strong>perturbations</strong>, where the tables are set for rising entropy and the texture churns, and <strong>equilibrium</strong>, where they're set to settle. The small scale is random, and the large scale is planned.</p>
     <p>Hush 1.0 does the same with its <strong>form</strong>. Each seed has a favourite sequence of section roles, varied each time round. Calm roles (intro, statement, breakdown, coda) keep the tension low, so chords stay near home, the melody is sparse and the sound is darker and roomier. A contrast or a swell lets it climb, so the harmony wanders, the melody gets busier, and the sound gets brighter and drier. Every section ends on a planned cadence, so the music arrives instead of just stopping.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="storm" aria-pressed="false" aria-label="Play lesson 11"></button>
@@ -264,15 +310,19 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
       <div class="readout" id="storm-read" aria-live="polite"></div>
     </div>
     <p class="try"><strong>Try:</strong> the whole form is drawn before you press play (the engine plays it silently first). Press play and wait for a swell: as the line climbs, the music gets busier and brighter, and then it falls back to a cadence.</p>
+    </div>
   </section>
 
   <!-- 12 -->
   <section class="lesson" id="memory" aria-labelledby="l12">
+    <div class="text">
     <header><span class="label"><span>12</span> · what Xenakis's machines lacked</span><h2 id="l12">Music that remembers</h2></header>
     <p>Di Scipio ends with a criticism. Xenakis's processes are <strong>sensitive to where they start</strong>: change the settings and the piece behaves differently, but always in character. But they're <strong>memoryless</strong>. Nothing that happens changes what happens next, and a striking moment is forgotten at once. He quotes the philosopher Edgar Morin:</p>
     <blockquote>"Even though a statistic process may have a direction, it is always moving towards the mean, and this is exactly what evolution is not."<cite>Edgar Morin, quoted by Agostino Di Scipio</cite></blockquote>
     <p>That's why the pieces needed simple overall shapes, with the composer resetting the machine for each section. For music that lasts hours, it's the central problem: without memory, the second hour is statistically the same as the first.</p>
     <p>Hush 1.0's deep composer tries both halves. <strong>Where it starts</strong> is the seed, which sets a personality: how much it swings and bends time, how adventurous its harmony is, how often it answers itself, how much silence it likes, and the shape of its forms. <strong>Memory</strong>: it remembers the cells it has played and brings them back changed, moved up or down, slowed, cut to a fragment, played backwards or turned upside down. And it <strong>listens to itself</strong>: its Markov chain learns from what it plays, a crowded mix makes it play less, and a surprise spent now makes the next one wait.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="memory" aria-pressed="false" aria-label="Play lesson 12"></button>
@@ -289,6 +339,7 @@ hush.on('drift', ({ changed }) =&gt; console.log(changed));</code></pre>
 hush.state.persona;                  // { swing, rubato, adventure, answer, space, form }
 hush.on('phrase', (p) =&gt; p.recall);  // 'transposed', 'augmented', 'fragment', 'retrograde' or 'inverted'
 create({ composer: 'classic' });     // the 0.9 composer, note for note</code></pre>
+    </div>
   </section>
 
   <section class="part" aria-labelledby="part3">
@@ -299,9 +350,12 @@ create({ composer: 'classic' });     // the 0.9 composer, note for note</code></
 
   <!-- 13 -->
   <section class="lesson" id="moments" aria-labelledby="l13">
+    <div class="text">
     <header><span class="label"><span>13</span> · after Stockhausen and Eigenfeldt</span><h2 id="l13">Moments, not a story</h2></header>
     <p>Most music is a journey: it sets out, builds and comes home. Lesson 11 gave Hush that kind of form. Stockhausen proposed another, <strong>moment form</strong>, where each section is "something individual, independent and centred in itself". A moment doesn't develop or head anywhere. It holds one state, then the next moment is a different state. The piece seems to start in the middle of music already playing and to stop without a cadence, as if it carried on out of earshot.</p>
-    <p>Arne Eigenfeldt's <em>Moments</em> generates pieces like this, and notes that ambient music is often one long moment. His system sets each moment's length in a <strong>3:2 or 2:3 proportion</strong> to the one before, since proportion is about the only thing holding a moment form together. For each setting it gives a <strong>tendency mask</strong>: a value and a range, either fixed or sliding slowly across the moment. Below, the page does the same over Hush. Each moment changes timbre, brightness, density and space, never the harmony.</p>
+    <p>Arne Eigenfeldt's <em>Moments</em> generates pieces like this, and notes that ambient music is often one long moment. His system sets each moment's length in a <strong>3:2 or 2:3 proportion</strong> to the one before, since proportion is about the only thing holding a moment form together. For each setting it gives a <strong>tendency mask</strong>: a value and a range, either fixed or sliding slowly across the moment. Here, the page does the same over Hush. Each moment changes timbre, brightness, density and space, never the harmony.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="moments" aria-pressed="false" aria-label="Play lesson 13"></button>
@@ -312,13 +366,17 @@ create({ composer: 'classic' });     // the 0.9 composer, note for note</code></
     </div>
     <p class="try"><strong>Try:</strong> listen across one change of moment. Nothing leads up to it; the music just becomes something else, and the new moment doesn't explain the last one. This lesson uses Hush's classic composer, which has no form heading for a cadence.</p>
     <p>One more idea from <em>Moments</em> is useful for Hush. Eigenfeldt's agents, called musebots, tell each other their <strong>intentions</strong> as well as their current state, so the others can plan around them. Hush already does some of this: its <code>form</code> event announces the whole form before it's played, so visuals or a game can prepare for the swell before it arrives.</p>
+    </div>
   </section>
 
   <!-- 14 -->
   <section class="lesson" id="harmonics" aria-labelledby="l14">
+    <div class="text">
     <header><span class="label"><span>14</span> · after Deruty and Grachten</span><h2 id="l14">Two melodies in one note</h2></header>
     <p>A note on most instruments isn't one frequency. It's a <strong>fundamental</strong> plus harmonics at two, three, four and more times its frequency, and normally we hear them all as one pitch with a colour. Researchers at Sony CSL Paris gave music producers an AI that writes bass lines, built as a synthesiser that chooses how loud each harmonic is. The producers found that it was writing <strong>two or three melodies inside one note</strong>. When some upper harmonics are loud enough, especially with a weak fundamental and only odd harmonics, the ear hears them as separate pitches, and if the loud harmonic changes, a melody appears above the bass.</p>
-    <p>Below is one low A, repeating, built from twelve harmonics (this lesson uses its own small synthesiser, not the engine). A <strong>spotlight</strong> walks between the upper harmonics, making one louder at a time.</p>
+    <p>Here is one low A, repeating, built from twelve harmonics (this lesson uses its own small synthesiser, not the engine). A <strong>spotlight</strong> walks between the upper harmonics, making one louder at a time.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="harmonics" aria-pressed="false" aria-label="Play lesson 14"></button>
@@ -333,13 +391,17 @@ create({ composer: 'classic' });     // the 0.9 composer, note for note</code></
     </div>
     <p class="try"><strong>Try:</strong> with the spotlight off, it's one buzzy note. Turn the spotlight on and listen above the bass: a slow tune appears, though every sound is still the same low A. Turn on <strong>weak fundamental</strong> and <strong>odd harmonics only</strong> and the upper line gets easier to hear.</p>
     <p>It works because the harmonic series already contains a scale of sorts: harmonics 6, 7, 8, 9, 10 and 12 of A are E, a flat G, A, B, C♯ and E. The 7th is the odd one out, sitting between G and G♯, which is why the tune has a slightly bluesy note in it.</p>
+    </div>
   </section>
 
   <!-- 15 -->
   <section class="lesson" id="cinema" aria-labelledby="l15">
+    <div class="text">
     <header><span class="label"><span>15</span> · generative cinema</span><h2 id="l15">Generated or generative</h2></header>
     <p>An essay asking whether cinema could be generative starts from a philosopher's two kinds of time. A <strong>recording</strong> lives in fixed time, seen from outside: every event sits at its place, and replaying it gives the same thing. <strong>Live generative work</strong> lives in time as it's lived: events arrive from the future, happen once and pass. A piece made by a system and then recorded is <em>generated</em>. One that is still making itself as you watch is <em>generative</em>.</p>
     <p>The essay's simplest example of generative cinema is the old bouncing DVD logo screensaver: a few rules (speed, size, change colour on each bounce), different on every screen, and never finished. It adds that it would be complete cinema with a tone on every bounce. Here it is, with Hush playing the tones: where it hits a wall chooses the note, and a perfect corner gets a cue of its own.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="cinema" aria-pressed="false" aria-label="Play lesson 15"></button>
@@ -352,13 +414,17 @@ create({ composer: 'classic' });     // the 0.9 composer, note for note</code></
     <p>Hush is both kinds. Played live, it's generative: what you hear next is being decided now, and a game can still change it. With <code>render()</code> or <code>renderWav()</code> it becomes generated: the same seed gives the same file, fixed, replayable, a recording.</p>
     <pre><code>hush.start();                                       // generative: deciding as it plays
 const wav = await H.renderWav({ seed: 4, seconds: 600 });  // generated: ten fixed minutes</code></pre>
+    </div>
   </section>
 
   <!-- 16 -->
   <section class="lesson" id="taste" aria-labelledby="l16">
+    <div class="text">
     <header><span class="label"><span>16</span> · preference, control and the black box</span><h2 id="l16">Teach it your taste</h2></header>
     <p>Large AI music models learn from huge numbers of recordings, and three recent papers look at what that leaves out. Dorien Herremans and Abhinaba Roy point out that copying the statistics of the training music doesn't make music people like, and survey ways of teaching models from <strong>human preferences</strong>. MusicRL, for example, was tuned on about 300,000 cases of a listener choosing the better of two clips. A Barcelona team rates models for musicians by whether they can be <strong>adapted, used and controlled in musically meaningful ways</strong>, and finds that typing a prompt is a poor way to say anything about timing or structure. And a team in Amsterdam had to take MusicGen apart, layer by layer, just to find <strong>where</strong> it decides that a sound should be a guitar.</p>
     <p>Hush is the opposite kind of system: small rules you can read, controls named in musical terms, and every decision reported as an event. But the preference idea works on it in miniature. Every seed is a composer with five traits. Listen to two, pick the one you like better, and repeat. The page fits a tiny preference model to your choices and then searches a thousand seeds for the composer you'd pick.</p>
+    </div>
+    <div class="work">
     <div class="lab ink">
       <div class="bar">
         <button class="play" type="button" data-lesson="taste" aria-pressed="false" aria-label="Play lesson 16"></button>
@@ -375,6 +441,7 @@ const wav = await H.renderWav({ seed: 4, seconds: 600 });  // generated: ten fix
       <div class="bar"><button class="chip" type="button" id="tk-find" disabled>find my composer</button><span class="readout" id="tk-read" aria-live="polite"></span></div>
     </div>
     <p class="try"><strong>Try:</strong> give each composer twenty seconds or so. After five or six choices, the bars show what you seem to like (to the right) and avoid (to the left), and <strong>find my composer</strong> plays the best match. Hush keeps nothing: the choices stay on this page.</p>
+    </div>
   </section>
 
   
