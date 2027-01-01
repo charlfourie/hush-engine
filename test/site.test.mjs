@@ -5,9 +5,9 @@ import { readFileSync, existsSync } from 'node:fs';
 import { grid } from '../site/strip.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-for (const page of ['index.html', 'learn.html']) test(`${page}: ids and files used all exist`, () => {
-  const html = read(page), ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
-  for (const [, id] of html.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.has(id), `#${id}`);
+for (const page of ['index.html', 'learn.html', 'posters.html']) test(`${page}: ids and files used all exist`, () => {
+  const html = read(page), code = html + (page === 'posters.html' ? read('posters/app.mjs') : ''), ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  for (const [, id] of code.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.has(id), `#${id}`);
   assert.equal(ids.size, [...html.matchAll(/\sid="([^"$]+)"/g)].length, 'no id twice');
   for (const [, f] of html.matchAll(/(?:href|src)="((?:site|dist|live|posters|learn|index)[^"#?]*)"/g)) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
 });

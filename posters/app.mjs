@@ -3,35 +3,37 @@ import { PLACES } from '../live/schedule.mjs';
 import { compose, optionsFor } from './compose.mjs';
 import { draw, layoutOf, LAYOUTS, W, H, minutes } from './draw.mjs';
 
-const $ = (id) => document.getElementById(id), FILM = 20, HOLD = 2.5;
+const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)'), FILM = 20, HOLD = 2.5;
 const canvas = $('poster'), ctx = canvas.getContext('2d');
 const LABEL = { orbit: 'Orbit', loom: 'Loom', bloom: 'Bloom', dunes: 'Dunes' };
 const READ = {
-  orbit: ['One turn is the whole form, clockwise from the top.', ['Bands', 'chords, low notes near the middle'], ['Dots', 'melody notes, bigger when louder'], ['Wedges', 'sections, reaching further out when tense']],
-  loom: ['Time runs from top to bottom, and pitch from left to right.', ['Stripes', 'chord notes, as long as they are held'], ['Dots', 'melody notes, bigger when louder'], ['Background', 'sections, stronger when tense']],
-  bloom: ['The twelve notes stand round a clock with the home note at the top. Time runs from the rim to the middle.', ['Shapes', 'chords, each joining its notes'], ['Dots', 'melody notes, bigger when louder'], ['Strength of colour', 'how tense the section is']],
-  dunes: ['Each ridge is one section, the first furthest away. Time runs from left to right.', ['Ridge height', 'how high the melody climbs, and how tense it is'], ['Dots', 'melody notes, bigger when louder'], ['Line along the ridge', 'the chords'], ['Disc', 'the home note, further right for a higher one']],
+  orbit: 'One turn is the whole piece, clockwise from the top. Low notes sit near the middle and high ones near the rim.',
+  loom: 'Time runs from top to bottom, and low notes are on the left.',
+  bloom: 'The twelve notes stand round a clock with the home note at the top. The piece opens from the middle out.',
+  dunes: 'Each ridge is one section, the first furthest away, and time runs left to right. The ridges climb with the melody. Its notes are the loose dots above them, and the disc is the home note.',
 };
+const BODY = ['Long runs are chords, swells are melody notes, and louder notes are bigger. Everything thickens where the music is tense.', 'Dots are thickest where the music is tense, and louder notes are bigger.'];
 let seed = 1, place = 'harbour', chosen = null, d, playing = null, raf = 0, film = null, wallRun = 0;
 const past = [];
 const say = (t) => { $('msg').textContent = t; };
 const layout = () => chosen || layoutOf(d);
 const paint = (o) => draw(ctx, d, { layout: layout(), ...o });
+const words = (id, text) => { ($(id).querySelector('span') ?? $(id)).textContent = text; if (id === 'listen') $('icon').setAttribute('d', text === 'Stop' ? 'M4 4h12v12H4z' : 'M6 3.5v13l11-6.5z'); };
 
 function size() { const w = Math.round(canvas.clientWidth * Math.min(3, devicePixelRatio || 1)); if (!film && w && canvas.width !== w) { canvas.width = w; canvas.height = Math.round(w * H / W); if (d && !raf) paint(); } }
 function halt() {
   cancelAnimationFrame(raf); raf = 0;
   if (film) { film.cancelled = true; if (film.rec.state !== 'inactive') film.rec.stop(); film = null; }
   if (playing) { const p = playing; playing = null; p.hush.stop(); setTimeout(() => { p.hush.dispose(); p.audio.close(); }, 5000); }
-  $('listen').textContent = 'Listen'; $('animate').textContent = 'Animate'; $('film').textContent = 'Save video';
+  words('listen', 'Listen'); words('animate', 'Watch in 20 seconds'); words('film', 'Save video');
 }
 function show() {
   halt(); say('');
   d = compose(seed, place); size(); paint();
   $('seed').value = seed; $('back').disabled = !past.length;
   canvas.setAttribute('aria-label', `Poster for ${d.name}, seed ${seed}: ${d.key} ${d.mode}, ${minutes(d.end)}, ${d.chords.length} chords and ${d.notes.length} melody notes`);
-  for (const b of $('layouts').children) b.setAttribute('aria-pressed', b.dataset.id === (chosen || 'seed'));
-  $('read').replaceChildren(...[...READ[layout()], ...(layout() === 'dunes' ? [] : [d.loops.length && ['Open rings', 'tape loops coming round'], d.overs.length && ['Small squares', 'the harmonic voice, from the overtones of the drone'], ['Colour', 'the root note picks the hue, and the mode how light the paper is']]).filter(Boolean)].map((r) => { const li = document.createElement('li'); if (typeof r === 'string') li.textContent = r; else { const b = document.createElement('b'); b.textContent = r[0]; li.append(b, `: ${r[1]}`); } return li; }));
+  $('place').value = place; $('layout').value = chosen || 'seed'; $('layout').options[0].textContent = `${LABEL[layoutOf(d)]}, its own shape`;
+  $('read').replaceChildren(...[READ[layout()], BODY[layout() === 'dunes' ? 1 : 0], `${d.key} ${d.mode} chose the paper: the darker the mode, the darker the sheet.`].map((t) => Object.assign(document.createElement('p'), { textContent: t })));
   try { history.replaceState(null, '', `#${place}-${seed}${chosen ? `-${chosen}` : ''}`); } catch { /* the frame may refuse */ }
   wall();
 }
@@ -49,18 +51,18 @@ function run(done) {
   const t0 = performance.now(), rate = d.end / (FILM - HOLD);
   const step = (now) => {
     const s = (now - t0) / 1000;
-    paint({ time: Math.max(0, s) * rate, pop: rate * 0.5 });
+    paint({ time: Math.max(0, s) * rate, pop: rate * 0.5, glow: rate * 0.5, on: true });
     if (film) $('film').textContent = `Filming, ${Math.max(0, Math.ceil(FILM - s))} s`;
     if (s < FILM) raf = requestAnimationFrame(step); else { raf = 0; paint(); done(); }
   };
   raf = requestAnimationFrame(step);
 }
-$('animate').onclick = () => { const was = raf && !playing && !film; halt(); if (was) return paint(); $('animate').textContent = 'Stop'; say(''); run(halt); };
+$('animate').onclick = () => { const was = raf && !playing && !film; halt(); if (was) return paint(); words('animate', 'Stop'); say(''); run(halt); };
 
 // ---------- listening: the same seed played by the engine, with the poster drawn as it goes ----------
 $('listen').onclick = async () => {
   if (playing) { halt(); paint(); say(''); return; }
-  halt(); say('Loading the instruments.'); $('listen').textContent = 'Stop';
+  halt(); say('Loading the instruments.'); words('listen', 'Stop');
   const audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
   const hush = create({ ...optionsFor(seed, place), context: audio, samples: new URL('../samples/', import.meta.url).href, volume: 0.7 }), me = playing = { audio, hush }, piece = d;
   hush.setMix({ texture: 0 });
@@ -69,7 +71,7 @@ $('listen').onclick = async () => {
   if (playing !== me) return;
   let zero = audio.currentTime; hush.on('start', (e) => { zero = e.time; });
   hush.start(); say(`Playing. The poster fills in over ${minutes(piece.end)}.`);
-  const step = () => { if (playing !== me) return; const t = audio.currentTime - zero; paint({ time: Math.max(0, t), pop: 0.7 }); if (t >= piece.end) { halt(); say('That was the whole form.'); } else raf = requestAnimationFrame(step); };
+  const step = () => { if (playing !== me) return; const t = audio.currentTime - zero; paint({ time: Math.max(0, t), pop: 0.7, on: true }); if (t >= piece.end) { halt(); say('That was the whole form.'); } else raf = requestAnimationFrame(step); };
   step();
 };
 
@@ -94,13 +96,16 @@ $('film').onclick = () => {
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   rec.onstop = () => { if (!me.cancelled) { film = null; halt(); size(); paint(); save(name, new Blob(chunks, { type: TYPE.split(';')[0] })); } };
   say('Filming takes 20 seconds. Keep this page in view.');
-  paint({ time: 0 }); rec.start(1000); run(() => { if (rec.state !== 'inactive') rec.stop(); });
+  paint({ time: 0, on: true }); rec.start(1000); run(() => { if (rec.state !== 'inactive') rec.stop(); });
 };
 
 // ---------- set the page up ----------
-const button = (id, text) => { const b = document.createElement('button'); b.dataset.id = id; b.textContent = text; return b; };
-for (const id of ['seed', ...LAYOUTS]) { const b = button(id, id === 'seed' ? 'Seed’s own' : LABEL[id]); b.onclick = () => { chosen = id === 'seed' ? null : id; show(); }; $('layouts').append(b); }
-for (const [id, p] of Object.entries(PLACES)) { const b = button(id, ''), s = document.createElement('span'); s.textContent = p.name; b.append(document.createElement('canvas'), s); b.onclick = () => { go(seed, id); canvas.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; $('places').append(b); }
+const option = (id, text) => new Option(text, id);
+$('layout').append(option('seed', ''), ...LAYOUTS.map((id) => option(id, LABEL[id])));
+$('place').append(...Object.entries(PLACES).map(([id, p]) => option(id, p.name)));
+$('layout').onchange = () => { chosen = $('layout').value === 'seed' ? null : $('layout').value; show(); };
+$('place').onchange = () => go(seed, $('place').value);
+for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), s = document.createElement('span'); b.type = 'button'; b.dataset.id = id; s.textContent = p.name; b.append(document.createElement('canvas'), s); b.onclick = () => { go(seed, id); canvas.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); }; $('places').append(b); }
 $('dice').onclick = () => go(1 + Math.floor(Math.random() * 9999));
 $('back').onclick = () => { const p = past.pop(); if (p) { [seed, place] = p; show(); } };
 $('seed').onchange = () => { const n = Number($('seed').value.replace(/\D/g, '')); if (n >= 1 && n <= 4294967295) go(n); else { $('seed').value = seed; say('A seed is a whole number from 1 up.'); } };
@@ -109,6 +114,6 @@ function fromHash() { const [p, s, l] = location.hash.slice(1).split('-'); if (P
 addEventListener('hashchange', () => { if (fromHash()) show(); });
 new ResizeObserver(size).observe(canvas);
 if (!fromHash()) { place = 'tundra'; seed = 207; }
-await document.fonts.load('640 150px Inter').catch(() => {});
+await document.fonts.load('400 160px Jost').catch(() => {});
 show();
 if (TYPE && canvas.captureStream) $('film').hidden = false;

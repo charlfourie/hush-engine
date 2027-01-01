@@ -1,10 +1,12 @@
 // Draws a composed piece as a poster on any canvas. The page is 1000 x 1414 units (an A sheet).
-// draw(ctx, d, { layout, time, pop }): `time` is how far into the piece to draw, in seconds.
+// Everything is a field of dots, one ink on one paper: a dot swells where the music is.
+// draw(ctx, d, { layout, time, pop, glow }): `time` is how far into the piece to draw, in seconds.
+// Dots the music hasn't reached stay small, and what is sounding at `time` is yellow.
+// With `on`, for a poster that is playing, pale papers swap with their ink so the yellow shows.
 import { PLACES } from '../live/schedule.mjs';
 
 export const W = 1000, H = 1414;
 export const LAYOUTS = ['orbit', 'loom', 'bloom', 'dunes'];
-export const NOTE = { C: 0, 'C♯': 1, D: 2, 'E♭': 3, E: 4, F: 5, 'F♯': 6, G: 7, 'A♭': 8, A: 9, 'B♭': 10, B: 11 };
 export const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, x) => a + (b - a) * x, pc = (m) => ((Math.round(m) % 12) + 12) % 12;
 export const ease = (x) => 1 - (1 - clamp(x)) ** 3;
 
@@ -12,127 +14,119 @@ export const ease = (x) => 1 - (1 - clamp(x)) ** 3;
 const SHAPES = ['intro statement statement contrast return breakdown swell return coda', 'intro statement contrast statement swell breakdown return coda', 'intro statement contrast swell return breakdown statement coda', 'intro statement breakdown contrast swell return coda'];
 export const layoutOf = (d) => LAYOUTS[Math.max(0, SHAPES.indexOf(d.persona.form))];
 
-// ---------- colour: the root chooses the hue, the mode how light the paper is, the seed the accent ----------
-const PAPER = { lydian: [0.93, 0.035], ionian: [0.86, 0.075], majpenta: [0.79, 0.115], dorian: [0.4, 0.1], aeolian: [0.21, 0.055] };
-export const css = ([l, c, h], a = 1) => `oklch(${l.toFixed(4)} ${c.toFixed(4)} ${h.toFixed(1)} / ${a})`;
-export const mix = (p, q, x) => { const dh = ((q[2] - p[2] + 540) % 360) - 180; return [lerp(p[0], q[0], x), lerp(p[1], q[1], x), p[2] + dh * x]; };
-export function paletteOf(d) {
-  const h = 265 + NOTE[d.key] * 30, [l, c] = PAPER[PLACES[d.place].mode], dark = l < 0.6;
-  const turn = 70 + 200 * clamp(d.persona.adventure); // an adventurous composer strays further from home
-  return { dark, ground: [l, c, h], main: dark ? [0.66, 0.17, h] : [0.52, 0.19, h], accent: dark ? [0.82, 0.16, h + turn] : [0.66, 0.2, h + turn], ink: dark ? [0.97, 0.015, h] : [0.2, 0.05, h] };
-}
-export const fifths = (a, b) => { const x = pc((a - b) * 7); return Math.min(x, 12 - x); };
+/** One green from pale to near black: the darker the mode, the darker the paper. */
+const PAPER = { lydian: ['#f6f8f1', '#2c352d'], ionian: ['#cdd3c6', '#2c352d'], majpenta: ['#a4b09d', '#1d241e'], dorian: ['#445046', '#dfe5da'], aeolian: ['#141914', '#b9c5b4'] };
+export const paperOf = (d, on = false) => { const mode = PLACES[d.place].mode, [paper, ink] = PAPER[mode], pale = mode === 'lydian' || mode === 'ionian'; return on && pale ? { paper: ink, ink: paper, lit: LIT } : { paper, ink, lit: LIT }; };
+const LIT = '#eef05a';
 
-export function draw(ctx, d, { layout = layoutOf(d), time = Infinity, pop = 0.001 } = {}) {
-  const P = paletteOf(d), T = Math.min(time, d.end), root = NOTE[d.key], scale = ctx.canvas.width / W;
-  const lows = [...d.drones.flatMap((x) => x.notes), ...d.chords.flatMap((x) => x.notes)], highs = [...d.notes, ...d.loops, ...d.overs].map((n) => n.m);
-  const lo = Math.min(...lows), hi = Math.max(...lows, ...highs);
-  const levels = d.notes.map((n) => n.level).sort((a, b) => a - b), soft = levels[0] || 0, loud = levels[Math.floor(levels.length * 0.97)] || 1;
-  const S = {
-    ctx, d, P, T, root, lo, hi,
-    grow: (t) => ease((T - t) / pop),
-    pitch: (m) => (m - lo) / (hi - lo || 1),
-    // chords near home take the main colour, and lean to the accent as they move round the circle of fifths
-    chord: (c) => mix(P.main, P.accent, fifths(c.root, root) / 7),
-    tense: (s, amount = 0.6) => mix(P.ground, P.main, 0.08 + amount * clamp(s.tension)),
-    size: (n) => 3.5 + 9.5 * clamp((n.level - soft) / (loud - soft || 1)) ** 1.4,
-    fill: (c, a) => { ctx.fillStyle = css(c, a); }, line: (c, w, a) => { ctx.strokeStyle = css(c, a); ctx.lineWidth = w; },
-    dot: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); },
-  };
-  ctx.save();
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  S.fill(P.ground); ctx.fillRect(0, 0, W, H);
-  ({ orbit, loom, bloom, dunes })[layout](S);
+const P = 11, TAIL = 2.6, HOME = { C: 0, 'C♯': 1, D: 2, 'E♭': 3, E: 4, F: 5, 'F♯': 6, G: 7, 'A♭': 8, A: 9, 'B♭': 10, B: 11 };
+
+/** What the music gives a layout to draw with. */
+function score(d) {
+  const melody = [...d.notes, ...d.loops.map((n) => ({ ...n, soft: 1 })), ...d.overs.map((n) => ({ ...n, soft: 1 }))].sort((a, b) => a.t - b.t);
+  const all = [...d.chords.flatMap((c) => c.notes), ...melody.map((n) => n.m)], lo = Math.min(...all), hi = Math.max(...all);
+  const levels = d.notes.map((n) => n.level).sort((a, b) => a - b), quiet = levels[0] || 0, loud = levels[Math.floor(levels.length * 0.97)] || 1;
+  const weight = (n) => (n.soft ? 0.5 : 0.55 + 0.45 * clamp((n.level - quiet) / (loud - quiet || 1)));
+  const strain = d.sections.map((c) => clamp(c.tension)), calm = Math.min(...strain), most = Math.max(...strain);
+  return { melody, weight, tense: (c) => (clamp(c.tension) - calm) / Math.max(0.15, most - calm), pitch: (m) => (m - lo) / (hi - lo || 1), home: HOME[d.key], section: (t) => d.sections.findLast((s) => s.t <= t + 0.01) || d.sections[0] };
+}
+
+/**
+ * How big one dot is, from the music around it. `t` is the dot's moment, `per` how many seconds its neighbour
+ * is away, and off(m) how many dots it sits from the pitch m. Returns [size 0 to 1, lit from, lit until];
+ * a melody note has no end of its own, so that is 0.
+ */
+function tone(d, s, t, per, off) {
+  const tense = s.tense(s.section(t)); let v = 0, from = 0, to = 0;
+  const c = d.chords.findLast((x) => x.t <= t);
+  if (c) { const edge = clamp((t - c.t) / per + 0.6) * clamp((c.end - t) / per); for (const m of c.notes) { const o = off(m), x = edge * (0.6 + 0.2 * tense) * Math.exp(-o * o / 1.3); if (x > v) { v = x; from = c.t; to = c.end + per; } } } // lit until the next chord has a dot to light
+  for (const n of s.melody) {
+    const a = (t - n.t) / per; if (a < -2.5) break; if (a > TAIL * 4) continue;
+    const o = off(n.m), x = s.weight(n) * (a < 0 ? Math.exp(-a * a / 1.3) : Math.exp(-a / TAIL)) * Math.exp(-o * o / (a < 1.5 ? 2 : 0.8));
+    if (x > v) { v = x; from = n.t; to = 0; }
+  }
+  const base = 0.1 + 0.24 * tense;
+  return [base + (0.97 - base) * v, v > 0.2 ? from : -1, to];
+}
+
+// Each layout gives a list of dots: [x, y, radius, moment, lit from, lit until].
+const LAY = {
+  // One turn of the circle is the whole form, clockwise from the top. Pitch runs outwards.
+  orbit(d, s) {
+    const out = [], X = W / 2, Y = 530, first = 7, last = 41, ring = (m) => lerp(first + 2, last - 2, s.pitch(m));
+    for (let k = first; k <= last; k++) { const n = Math.round(TAU * k); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, a = u * TAU - Math.PI / 2, [v, from, to] = tone(d, s, u * d.end, d.end / n, (m) => k - ring(m)); out.push([X + k * P * Math.cos(a), Y + k * P * Math.sin(a), v * P / 2, u * d.end, from, to]); } }
+    return out;
+  },
+  // Time runs down the cloth, low notes on the left.
+  loom(d, s) {
+    const out = [], Q = 13.5, cols = 66, rows = 76, x0 = (W - (cols - 1) * Q) / 2, y0 = 64;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const t = (j + 0.5) / rows * d.end, [v, from, to] = tone(d, s, t, d.end / rows, (m) => i - lerp(2, cols - 3, s.pitch(m))); out.push([x0 + i * Q, y0 + j * Q, v * Q / 2, t, from, to]); }
+    return out;
+  },
+  // The twelve notes stand round a clock with home at the top. The piece opens from the middle, like a seed head.
+  bloom(d, s) {
+    const out = [], X = W / 2, Y = 530, R = 452, step = P / Math.sqrt(Math.PI), n = Math.floor((R / step) ** 2), turn = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 4; i < n; i++) {
+      const r = step * Math.sqrt(i), a = i * turn, t = (r / R) ** 1.25 * d.end, per = P / R * d.end * 1.25 * (r / R) ** 0.25;
+      const [v, from, to] = tone(d, s, t, per, (m) => { const b = TAU * pc(m - s.home) / 12, gap = Math.abs(((a - b) % TAU + TAU + Math.PI) % TAU - Math.PI); return gap * r / P / (1 + r / 130); });
+      out.push([X + r * Math.sin(a), Y - r * Math.cos(a), v * P / 2, t, from, to]);
+    }
+    return out;
+  },
+  // One ridge for each section, the first furthest away. The melody's height shapes the ridge, and its notes rise off it.
+  dunes(d, s) {
+    const out = [], n = d.sections.length, cols = 81, x0 = (W - (cols - 1) * P) / 2, top = 560, low = H - 64, ridges = d.sections.map((c, i) => {
+      const len = c.end - c.t, base = lerp(top, low - 40, (i + 0.6) / n), amp = 120 + 110 * s.tense(c), mine = s.melody.filter((o) => o.t >= c.t && o.t < c.end);
+      const y = (x) => { const u = (x - x0) / (W - 2 * x0); let a = 0.5, b = 0.12; for (const o of mine) { const g = Math.exp(-(((o.t - c.t) / len - u) ** 2) / 0.006); a += g; b += g * s.pitch(o.m); } return base - amp * (b / a) * Math.min(1, 0.45 + a / 5); };
+      return { c, len, mine, y };
+    });
+    const hidden = (i, x, y) => ridges.slice(i + 1).some((r) => y > r.y(x) - P * 0.8), moment = (r, x) => r.c.t + r.len * clamp((x - x0) / (W - 2 * x0)), taken = [];
+    ridges.forEach((r, i) => {
+      for (const o of r.mine) { const x = x0 + (o.t - r.c.t) / r.len * (W - 2 * x0), y = r.y(x) - 16 - 62 * s.pitch(o.m); if (!hidden(i, x, y)) { const size = P * (0.3 + 0.62 * s.weight(o) ** 2); out.push([x, y, size, o.t, o.t, 0]); taken.push([x, y, size]); } }
+    });
+    const free = (x, y, r) => taken.every((q) => Math.hypot(q[0] - x, q[1] - y) > q[2] + r + 1.5); // room round each note, so it stays round
+    ridges.forEach((r, i) => {
+      for (let k = 0; k < 40; k++) for (let c = 0; c < cols; c++) {
+        const x = x0 + c * P, y = r.y(x) + k * P; if (y > low || hidden(i, x, y)) continue;
+        const t = moment(r, x), held = d.chords.findLast((q) => q.t <= t), size = P / 2 * (0.12 + 0.84 * Math.exp(-k / (1.8 + 3.4 * s.tense(r.c))));
+        if (free(x, y, size)) out.push([x, y, size, t, k < 1 && held ? held.t : -1, held?.end ?? 0]);
+      }
+    });
+    // the home note is a low sun, further right for a higher one
+    const R = 15, X = lerp(x0 + R * P, W - x0 - R * P, s.home / 11), Y = 455;
+    for (let k = 0; k <= R; k++) { const m = Math.max(1, Math.round(TAU * k)); for (let i = 0; i < m; i++) { const a = TAU * i / m, x = X + k * P * Math.cos(a), y = Y + k * P * Math.sin(a); if (!hidden(-1, x, y) && free(x, y, P * 0.44)) out.push([x, y, P * 0.44, 0, -1, 0]); } }
+    return out;
+  },
+};
+
+const kept = new WeakMap();
+/** A layout's dots, worked out once for each piece. */
+export function dotsOf(d, layout = layoutOf(d)) { let k = kept.get(d); if (!k) kept.set(d, k = {}); return k[layout] ??= LAY[layout](d, score(d)); }
+
+export function draw(ctx, d, { layout = layoutOf(d), time = Infinity, pop = 0.001, glow = 4, on = false } = {}) {
+  const { paper, ink, lit } = paperOf(d, on), T = Math.min(time, d.end), live = time < d.end, scale = ctx.canvas.width / W, bright = [];
+  const fill = (list, colour) => { ctx.fillStyle = colour; for (let i = 0; i < list.length; i += 400) { ctx.beginPath(); for (const [x, y, r] of list.slice(i, i + 400)) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); } ctx.fill(); } };
+  ctx.save(); ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.fillStyle = paper; ctx.fillRect(0, 0, W, H);
+  const dim = [];
+  for (const [x, y, r, t, from, to] of dotsOf(d, layout)) {
+    const small = Math.min(r, P * 0.045), size = t > T ? small : lerp(small, r, ease((T - t) / pop));
+    if (live && from >= 0 && t <= T && from <= T && T < (to || from + glow)) bright.push([x, y, Math.min(size * 1.35, Math.max(size, P * 0.56))]); else dim.push([x, y, size]);
+  }
+  fill(dim, ink); fill(bright, lit);
+  caption(ctx, d, T, ink, fill, layout === 'dunes');
   ctx.restore();
 }
 
-// One turn of the circle is the whole form. Pitch runs outwards.
-function orbit({ ctx, d, P, T, grow, pitch, chord, tense, size, fill, line, dot, ...S }) {
-  const X = 500, Y = 545, ang = (t) => -Math.PI / 2 + TAU * t / d.end, rad = (m) => lerp(92, 440, pitch(m));
-  const arc = (r, a, b) => { ctx.beginPath(); ctx.arc(X, Y, r, ang(a), ang(b)); };
-  for (const s of d.sections) if (s.t < T) { ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, 385 + 160 * clamp(s.tension, 0, 0.7), ang(s.t), ang(Math.min(s.end, T))); ctx.closePath(); fill(tense(s, 0.75)); ctx.fill(); }
-  for (const c of d.chords) if (c.t < T) for (const m of c.notes) { arc(rad(m), c.t, Math.min(c.end, T)); line(chord(c), 13); ctx.stroke(); }
-  for (const n of d.notes) if (n.t < T) { arc(rad(n.m), n.t, Math.min(n.t + 7, T, d.end)); line(P.accent, 2.5, 0.5); ctx.stroke(); }
-  const at = (n) => [X + rad(n.m) * Math.cos(ang(n.t)), Y + rad(n.m) * Math.sin(ang(n.t))];
-  for (const n of d.notes) if (n.t < T) { dot(...at(n), size(n) * grow(n.t)); fill(P.accent); ctx.fill(); line(P.ground, 1.8); ctx.stroke(); }
-  extras({ ctx, d, P, T, grow, line, dot }, at);
-  dot(X, Y, 58); fill(P.ink); ctx.fill(); dot(X, Y, 9); fill(P.ground); ctx.fill();
-  caption({ ctx, d, P, T, fill, tense });
-}
-
-// Time runs down the cloth, low notes on the left.
-function loom({ ctx, d, P, T, grow, pitch, chord, tense, size, fill, line, dot }) {
-  const y = (t) => 1070 * t / d.end, x = (m) => lerp(70, 930, pitch(m)), w = 860 / (S_range(d)) * 1.5;
-  for (const s of d.sections) if (s.t < T) { fill(tense(s, 0.85)); ctx.fillRect(0, y(s.t), W, y(Math.min(s.end, T)) - y(s.t) + 0.5); }
-  for (const c of d.chords) if (c.t < T) for (const m of c.notes) { fill(chord(c)); ctx.fillRect(x(m) - w / 2, y(c.t) + 1.5, w, Math.max(0, y(Math.min(c.end, T)) - y(c.t) - 3)); }
-  for (const n of d.notes) if (n.t < T) { line(P.accent, 2.5, 0.55); ctx.beginPath(); ctx.moveTo(x(n.m), y(n.t)); ctx.lineTo(x(n.m), y(Math.min(n.t + 9, T, d.end))); ctx.stroke(); }
-  for (const n of d.notes) if (n.t < T) { dot(x(n.m), y(n.t), size(n) * grow(n.t)); fill(P.accent); ctx.fill(); line(P.ground, 1.8); ctx.stroke(); }
-  extras({ ctx, d, P, T, grow, line, dot }, (n) => [x(n.m), y(n.t)]);
-  caption({ ctx, d, P, T, fill, tense });
-}
-const S_range = (d) => { const a = [...d.drones, ...d.chords].flatMap((c) => c.notes), b = [...d.notes, ...d.loops, ...d.overs].map((n) => n.m); return Math.max(...a, ...b) - Math.min(...a) || 1; };
-
-// The twelve notes stand round a clock with home at the top. Each chord joins its notes, first chord outermost.
-function bloom({ ctx, d, P, T, root, grow, chord, tense, size, fill, line, dot }) {
-  const X = 500, Y = 555, R = 480, r = (t) => R * (1 - 0.9 * t / d.end), ang = (m) => -Math.PI / 2 + TAU * pc(m - root) / 12;
-  const sec = (t) => d.sections.findLast((s) => s.t <= t + 0.01) || d.sections[0];
-  dot(X, Y, R); fill(mix(P.ground, P.main, 0.1)); ctx.fill();
-  d.chords.forEach((c, i) => {
-    if (c.t >= T) return;
-    const k = r(c.t) * lerp(0.6, 1, grow(c.t)), pts = [...new Set(c.notes.map((m) => pc(m - root)))].sort((a, b) => a - b).map((p) => -Math.PI / 2 + TAU * p / 12);
-    ctx.beginPath(); pts.forEach((a, j) => ctx[j ? 'lineTo' : 'moveTo'](X + k * Math.cos(a), Y + k * Math.sin(a))); ctx.closePath();
-    const col = mix(chord(c), P.ground, 0.62 - 0.75 * clamp(sec(c.t).tension, 0, 0.75));
-    fill(col, grow(c.t)); ctx.fill(); line(col, 10, grow(c.t)); ctx.lineJoin = 'round'; ctx.stroke(); line(P.ground, 2.2, grow(c.t)); ctx.stroke();
-  });
-  const at = (n) => [X + r(n.t) * Math.cos(ang(n.m)), Y + r(n.t) * Math.sin(ang(n.m))];
-  for (const n of d.notes) if (n.t < T) { dot(...at(n), size(n) * grow(n.t)); fill(P.accent); ctx.fill(); line(P.ground, 1.8); ctx.stroke(); }
-  extras({ ctx, d, P, T, grow, line, dot }, at);
-  caption({ ctx, d, P, T, fill, tense });
-}
-
-// One ridge for each section, the first furthest away. The melody's height shapes the ridge.
-function dunes({ ctx, d, P, T, root, grow, pitch, chord, tense, size, fill, line, dot }) {
-  const n = d.sections.length;
-  dot(lerp(180, 820, root / 11), 560, 175); fill(P.accent); ctx.fill();
-  d.sections.forEach((s, i) => {
-    if (s.t >= T) return;
-    const len = s.end - s.t, base = lerp(650, 1400, (i + 0.4) / n), up = ease((T - s.t) / (len * 0.35)), mine = d.notes.filter((o) => o.t >= s.t && o.t < s.end);
-    const amp = (90 + 210 * clamp(s.tension)) * up, wide = 0.055;
-    const ridge = (u) => { let a = 0.35, b = 0.12; for (const o of mine) { const g = Math.exp(-(((o.t - s.t) / len - u) ** 2) / (2 * wide * wide)); a += g; b += g * pitch(o.m); } return base - amp * (b / a) * Math.min(1, 0.4 + a / 4) - 14 * Math.sin(u * 5 + i * 2.1); };
-    const col = mix(mix(P.ground, P.main, 0.18 + 0.82 * (i + 1) / n), P.ink, P.dark ? 0 : 0.3 * i / n);
-    ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 5) ctx.lineTo(x, ridge(x / W)); ctx.lineTo(W, H); ctx.closePath(); fill(col); ctx.fill();
-    for (const c of d.chords) { const a = Math.max(c.t, s.t), b = Math.min(c.end, s.end, T); if (b <= a) continue; ctx.beginPath(); for (let u = (a - s.t) / len, e = (b - s.t) / len; ; u += 0.006) { const v = Math.min(u, e); ctx.lineTo(v * W, ridge(v) + 9); if (u >= e) break; } line(mix(chord(c), P.ink, 0.12), 6); ctx.stroke(); }
-    for (const o of mine) if (o.t < T) { const u = (o.t - s.t) / len; dot(u * W, ridge(u) - 12 - 46 * pitch(o.m), size(o) * 0.9 * grow(o.t)); fill(P.ink); ctx.fill(); }
-  });
-  caption({ ctx, d, P, T, fill, tense }, true);
-}
-
-// Tape loops are open rings, the harmonic voice a small square ring.
-function extras({ ctx, d, P, T, grow, line, dot }, at) {
-  for (const n of d.loops) if (n.t < T) { dot(...at(n), 9 * grow(n.t)); line(P.ink, 2.5); ctx.stroke(); }
-  for (const n of d.overs) if (n.t < T) { const [x, y] = at(n), r = 7 * grow(n.t); line(P.ink, 2.5); ctx.strokeRect(x - r, y - r, 2 * r, 2 * r); }
-}
-
-const font = (px, weight) => `${weight} ${px}px Inter, system-ui, sans-serif`;
 export const minutes = (s) => `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s`;
-function caption({ ctx, d, P, T, fill, tense }, top = false) {
-  const L = 60, R = W - 60, y = top ? 175 : 1205;
-  fill(P.ink); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  ctx.letterSpacing = '-6px'; ctx.font = font(150, 640); ctx.fillText(d.name, L - 7, y); ctx.letterSpacing = '0px';
-  ctx.font = font(24, 560); ctx.fillText(`Seed ${d.seed}`, L, y + 48);
-  ctx.font = font(24, 420); ctx.fillText(`${d.key} ${d.mode}, ${d.tempo} bpm`, L + 300, y + 48);
-  ctx.textAlign = 'right'; ctx.fillText(minutes(d.end), R, y + 48); ctx.textAlign = 'left';
-  // the chords in order, as many as the line holds
-  ctx.font = font(17, 420);
-  const names = d.chords.map((c) => c.name).filter((x, i, a) => x !== a[i - 1]); let x = L;
-  for (const c of names) { const w = ctx.measureText(c).width; if (x + w > R) break; ctx.fillText(c, x, y + 88); x += w + 16; }
-  // the form, drawn to length
-  const by = y + 112, X = (t) => lerp(L, R, t / d.end);
-  ctx.font = font(15, 420);
-  for (const s of d.sections) {
-    const w = X(s.end) - X(s.t);
-    fill(P.ink, 0.22); ctx.fillRect(X(s.t), by, w - 4, 6);
-    if (T > s.t) { fill(P.ink); ctx.fillRect(X(s.t), by, Math.max(0, Math.min(w - 4, X(T) - X(s.t))), 6); }
-    if (ctx.measureText(s.role).width < w - 4) { fill(P.ink); ctx.fillText(s.role, X(s.t), by + 28); }
-  }
+function caption(ctx, d, T, ink, fill, top) {
+  const L = 60, R = W - 60, y = top ? 172 : 1246, font = (px) => `400 ${px}px Jost, Futura, "Century Gothic", sans-serif`;
+  ctx.fillStyle = ink; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  ctx.letterSpacing = '-6px'; ctx.font = font(160); const wide = ctx.measureText(d.name).width; if (wide > R - L) ctx.font = font(160 * (R - L) / wide); ctx.fillText(d.name, L - 7, y); ctx.letterSpacing = '0px';
+  ctx.font = font(27); ctx.fillText(`Seed ${d.seed}`, L, y + 54); ctx.fillText(`${d.key} ${d.mode}, ${d.tempo} bpm`, L + 300, y + 54);
+  ctx.textAlign = 'right'; ctx.fillText(minutes(d.end), R, y + 54); ctx.textAlign = 'left';
+  // the form: a run of dots for each section, bigger when it is tense
+  const n = 81, dots = [];
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * d.end, k = d.sections.findLastIndex((s) => s.t <= t), cut = i && d.sections.findLastIndex((s) => s.t <= (i - 0.5) / n * d.end) !== k; if (cut) continue; dots.push([L + 5 + i * (R - L - 10) / (n - 1), y + 90, t <= T ? 2 + 3.4 * clamp(d.sections[Math.max(0, k)].tension) : 1]); }
+  fill(dots, ink);
 }
